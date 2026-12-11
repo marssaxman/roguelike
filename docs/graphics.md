@@ -1,0 +1,181 @@
+# Drawing the same castle at 16, 32 or 48 pixels
+
+The proposed renderer uses SDL textures for the map and a tcod console for
+text, menus and the HUD. Keep the current art as the first supported pack.
+A future artist can redraw one room at a time. The upgrade should be a pack
+selection on an existing save.
+
+## Three independent sizes
+
+| Quantity | Example | Who cares |
+| --- | --- | --- |
+| World footprint | A table occupies three cells by one cell | Movement, generation, sight, interaction |
+| Source artwork | A pack supplies 32 pixels per cell | Atlas loader, sprite rectangles, anchors |
+| Display scale | Draw each visible cell at 48 pixels | Camera, viewport, pointer picking |
+
+Give the interface its own font size and layout. Bigger source art adds
+detail. Increasing display size makes everything larger and usually reduces
+how much of the castle fits. Integer enlargement of the existing pack is
+a useful preview of framing. A redraw supplies the extra detail.
+
+The current console is 60×32 cells. The map occupies 60×25 of those cells,
+including padding for a 50-wide map. Scaling that entire console produces the following dimensions.
+
+| Cell pitch | Whole console | Map region alone |
+| --- | ---: | ---: |
+| 16 px | 960×512 | 960×400 |
+| 32 px | 1920×1024 | 1920×800 |
+| 48 px | 2880×1536 | 2880×1200 |
+
+At 1920×1080 a 48-pixel view with 120 pixels reserved for a HUD fits
+40×20 map cells. A 32-pixel view with the same HUD fits 60×30, leaving
+space to center a 50-wide floor. Support scrolling, integer zoom where
+practical and a smaller overview. Keep the character visible near edges.
+A player zooming in should retain situational awareness of nearby threats,
+including cues for events outside the viewport.
+
+### Mapping the pointer
+
+Use one transform for drawing, targeting, inspection and highlighting. Map
+window coordinates to drawable pixels first, including any high-DPI ratio.
+Subtract the map rectangle's origin and the letterbox padding. Divide each
+axis by the displayed cell pitch, round down and add the camera's origin in
+cells. Reject events on UI, outside the viewport and outside the map. Use
+the inverse for rendering a selection. Clamp at map edges and test after
+resizing, changing packs, entering fullscreen and switching floors.
+
+## What persists
+
+Save the actual generated castle and changes to it. A seed helps reproduce
+a bug. Replaying a revised generator is a poor way to recover a particular
+burglar's half-finished trip.
+
+| Durable world data | Derived at load or display time |
+| --- | --- |
+| Generator revision, seed and simulation RNG state | Rendering caches and animation clocks |
+| Per-floor geometry, room IDs, connections and stair coordinates | Viewport, paths and current FOV |
+| Chosen function, formality, named materials and layout | Wall masks, shared edges, texture rectangles and colors |
+| Doors, contents, occupants, facing, learned map and defeated residents | Sprite frames, remembered shading and overlays |
+| Inventory, equipment, XP, alerts, one-time events and run outcome | HUD, fonts, window dimensions and active pack |
+
+Give the save a schema version. Validate a new save before replacing a
+previous good one, using a temporary file in the same directory and an
+atomic rename. Stage migrations on copies. Old saves contain some generated
+glyph numbers that cannot uniquely identify the original graphics after a
+restart. Attempt a neutral redraw where the remaining data suffices.
+Explain an unsupported version and preserve the file if recovery is unsafe.
+Decide how much legacy reconstruction is worthwhile after examining a copy.
+
+## Art pack contract
+
+Use stable keys owned by game content. A cook can keep the same identity
+when drawn in several outfits. A pack maps a requested key, state, facing
+and frame to an image. Keep specific sheet positions in the pack. The
+following is an illustrative entry for discussion.
+
+```yaml
+cell_px: 32
+sprites:
+  resident.cook:
+    sheet: household.png
+    frame_px: [32, 48]
+    feet_px: [16, 48]
+    facing: left
+    mirror_right: true
+    frames_xy: [[0, 0], [32, 0]]
+    frame_ms: 250
+```
+
+Here coordinates start at the upper left. The feet anchor is the bottom
+center on a cell boundary. The top 16 pixels extend into the row above.
+Scale the offset with the image and sort tall objects by the row at their
+feet. Give wide furniture an explicit origin and occupied cells in its room
+recipe. Document when the pack permits mirroring, tinting and role variants.
+
+- Declare atlas dimensions, source rectangles, transparent padding, anchors,
+  allowable transforms, animation order and durations. Check bounds and
+  required keys on load. Handle a missing optional frame deliberately.
+- Keep material connections in north/east/south/west terms and map them
+  to the pack's corner, end, straight, junction and isolated variants. Keep
+  the existing lower-room wall face and left/right split at a boundary.
+  Ask an artist to check the join on unlike materials.
+- Resolve a missing key through the bundled pack using its own source size
+  and anchor. Log the missing key once. Use a conspicuous placeholder for
+  an unknown mandatory key in development. Keep a way to switch back.
+- Cache by pack, source frame and relevant display scale. Rebuild on pack
+  changes. Test repeated switches for leaked textures. Preserve simulation
+  timing and the player's position.
+
+## Migration in playable steps
+
+1. [Retain the plan](../.tickets/rog-chyz.md) when turning the base map into
+   a game map. Let movement read walkability, sight read transparency and
+   both react to door state. Keep the existing renderer usable during the
+   transition.
+2. [Describe the current art](../.tickets/rog-id1l.md), including DawnLike,
+   Redjack, fonts and the existing appearance animations. Verify a new run
+   can be built before loading a tileset. [Version saves](../.tickets/rog-bwnv.md)
+   and test a real process restart.
+3. [Draw map layers](../.tickets/rog-kssu.md) through tcod's SDL bindings.
+   Draw terrain and threshold halves, rugs, fixtures, remains, items,
+   actors and effects in controlled order. Apply shroud and explored-area
+   shading consistently. Hide unseen mobile actors. Preserve low-wall
+   visibility rules. Draw targeting and the interface on top.
+4. [Separate camera and UI](../.tickets/rog-yl8z.md). Check map picking and
+   actual gameplay under every supported display scale. [Exercise all nine
+   size combinations](../.tickets/rog-2t3m.md) and test a partly replaced pack.
+5. [Compare the ordinary launch path](../.tickets/rog-cx7r.md) with the
+   existing game. When the replacement covers controls, rendering and
+   restart, remove the global composite glyph allocator.
+
+## Evidence from the review
+
+The prototype's [allocator](../src/graphics.py) stores a unique glyph for a
+generated wall join or layered tile. Engine saves retain the numbers while
+the tileset that gave them meaning belongs to the old process. With seed
+42, 802 distinct generated map glyphs covering 2,076 cells had empty images
+after a fresh-process reload. Repeated generation also exhausted the
+private-use range in a long-lived test process.
+
+A temporary headless experiment on revision `d921538` recorded the generated
+map and style choices alongside a fresh save. A separate process rebuilt
+the drawing instructions, used SDL textures for individual sprites and
+wall halves, and drew the existing tcod console over them. Six frozen RGB
+views matched exactly with zero new composite glyphs. The views covered
+the start, floors 8, 9 and 10, and inventory on floors 1 and 8. On the upper
+floors the test marked the map explored to exercise dimming.
+
+A second experiment compared the four map views at all nine combinations
+of 16, 32 and 48 pixel source and display cells using enlarged stand-ins.
+Native sizes matched exactly. The tested software SDL path shifted a sample
+column during threefold enlargement. Preparing an enlarged texture once
+using explicit nearest-neighbor sampling before drawing fixed the issue.
+All combinations then matched their expected repeated pixels. Keep a
+regression pattern with asymmetric edges and a two-material wall.
+
+These were temporary feasibility experiments with Python 3.10, tcod 18 and
+the dummy video driver. Future work includes the production implementation,
+interactive mouse and window checks, hardware performance and evaluation
+of genuinely more detailed art.
+
+## An artist's first scene
+
+Wait until the kitchen plays well and major content and animation needs
+are known. Generate an [asset inventory](../.tickets/rog-8y02.md) counting
+unique source drawings and frames. Material joins, legal mirrors, tints and
+layer combinations should be counted separately from original drawings.
+
+Use a single representative scene for the [pilot brief](../.tickets/rog-sr5s.md).
+Include current screenshots and a saved scene at the target camera sizes.
+Request a readable kitchen adjoining a pantry and a formal banquet room,
+with a mixed wall corner, two floor materials, door in both states, hearth,
+table, food, player, cook and rat. Include enough animation to check facing,
+movement and a tall sprite. Agree on perspective, contrast, palette,
+silhouettes, anchor guides, layer order, filenames, editable sources, exports
+and credits. Show both the full scene and the smallest intended view.
+
+Compare 32 and 48 at real playing distance. Can a player recognize a rat
+against a dark floor, pick out the open door and see a potion beside a chair?
+Does the room still read while dimmed? Try swapping just the sample in an
+existing save. Use the result to choose a size and estimate the rest.
+The bundled pack remains a complete option.

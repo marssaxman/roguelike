@@ -1,0 +1,28 @@
+Original development notes. Active work lives in ../../.tickets/ (see ../../README.md).
+
+Graphics, saves and appearances     rog-kssu  rog-bwnv  rog-id1l
+Viewport, targeting and corpses    rog-yl8z  rog-0wdu  rog-sigz
+Doors and consistent materials     rog-mbih  rog-5vvu
+Sneaking and time costs            rog-v2fa  (scheduler ideas in ../design.md)
+
+BUG: if base tile has transparency, console gets a div-by-zero warning
+
+clean up corpses (replace with spatters after N cycles, while not visible?)
+
+improve layout of game window: square viewport, status on the sides?
+
+give actions a sleep time, build a sleep-aware game loop
+this way different speeds of action can be meaningful (more than just 1/2x or 2x)
+
+make doors openable and closeable
+Malcolm says: doors should disappear when you are standing in the doorway
+(should opening a door be an action?)
+
+give contiguous rooms a consistent wall & floor style (or at least corridors?)
+
+save char & tile state so game continuation makes sense
+(no more static global storage in the graphics module; attach to Engine?)
+
+stop exporting codepoints from graphics - use Appearance instances instead
+
+need a better targeting reticule than a black square (for confusion scroll)

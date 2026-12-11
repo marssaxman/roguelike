@@ -1,0 +1,21 @@
+Original room measurements. See ../playtesting.md for the 100-tower
+sample and ../castle.md for furnishing rules at these dimensions.
+
+Room sizes with maze generator using scale factor 4:
+(3, 3):		7	12	24	10	9	10	11
+(4, 3):		2	5	6	1	4	2	5
+(4, 4):		0	0	0	0	1	0	0
+(7, 3):		47	53	42	44	43	55	43
+(7, 4):		10	6	9	5	10	7	13
+(7, 7):		57	34	57	42	43	39	53
+(11, 3):	19	30	35	22	20	21	24
+(11, 4):	6	3	6	2	5	1	1
+(11, 7):	47	59	59	46	37	45	44
+(11, 11):	10	16	13	13	15	14	11
+
+possible dimensions are therefore 3, 4, 7, 11
+
+
+If we used coarse grid scaling factor 3, we'd have more variety:
+possible dimensions would be 2, 3, 5, 6, 8, 9, 11, 12, 14
+

@@ -1,0 +1,209 @@
+# From maze to household
+
+A guest can get from the banquet to the lord's study without passing through
+the scullery. A burglar might prefer the scullery.
+
+## Preserve the building
+
+The existing [generator](../src/maze/create.py) starts with the three rooms
+of the Lair of Bob. It grows the castle downward, using the upper footprint
+to constrain each floor underneath, and reverses the result for play.
+[Connections and stairs](../src/maze/connect.py) provide a connected
+floor, extra loops, vertically aligned stair sites and a preference for
+remote arrivals. Keep that achievement independently reproducible and
+inspectable. The original bottom-up design notes are part of its history.
+
+The new planner takes the completed geometry as input **after** the stairs
+and entrance have been chosen. Today's [dungeon builder](../src/procgen.py)
+chooses styles and populations largely independently. Give both a shared
+room plan. Save the realized plan and any later changes. A revised generator
+should affect a new run without rearranging a run in progress.
+
+## Two axes and an access pattern
+
+Use function and formality to suggest candidates. The table is a vocabulary
+to sample from. Several recipes may fit one cell, one recipe may span ranks,
+and some combinations can carry zero weight.
+
+| Function | Service | Household | Distinguished | Royal |
+| --- | --- | --- | --- | --- |
+| Food | Scullery | Kitchen, mess | Dining room | Banquet hall |
+| Storage | Storeroom | Pantry, larder | Wine cellar | Treasury |
+| Sleeping | Dormitory | Bedroom | Guest suite | Royal bedchamber |
+| Security | Watch station | Guardroom | Officers' quarters | Honor guard hall |
+| Administration | Supply office | Counting room | Study | Council chamber |
+| Recreation | Break room | Common room | Parlor | Grand salon |
+| Circulation | Service passage | Hallway | Gallery | Processional hall |
+| Magic | Reagent closet | Workshop | Laboratory | Ritual chamber |
+| Hygiene | Laundry | Washroom | Bath | Royal baths |
+
+Infer **privacy** from how people move. A lord's bedchamber and an audience
+hall can be equally splendid. A through route belongs in the audience hall.
+Apply a separate access rule for private destinations, public circulation,
+servants' work and restricted areas. A modest room can still be public.
+
+## Planning a floor
+
+1. **Measure each room.** Keep its ID, tiles, bounds, usable wall runs,
+   exterior exposure, openings and their orientation. Record distance in
+   actual connections from both landings, degree, dead ends, rooms whose
+   removal cuts a route, and likely through traffic. On floor one use the
+   interior start tile. On ten use the terminal treasure room. Floor and
+   room ID together identify a room.
+2. **Choose landmarks.** Reserve the entrance suite, stairs and all three
+   summit roles. Select a small number of additional centers appropriate to
+   the [story](design.md#shape-of-a-run). Favor broad, accessible rooms for
+   gathering, and quieter ends for offices. A cramped entrance can lead to
+   a grand hall. Let a small floor combine functions.
+3. **Trace likely journeys.** Connect the receiving rooms, public landmarks
+   and important stairs with plausible circulation. For a private destination,
+   include the threshold leading into its suite. Keep extra routes available
+   for service traffic and exploration. Identify alternate paths that rejoin
+   this route a few rooms later.
+4. **Grow neighborhoods.** Visit constrained rooms first, then expand
+   outward from assigned anchors. Discard recipes that violate a reserved
+   role, required footprint or protected access. Weight the survivors using
+   the factors below and draw from the result. Sort ties by stable ID before
+   sampling. Retain an explanation for the preview.
+5. **Repair the result.** Check complete journeys, including the tests below.
+   Try a local swap or a new assignment on the offending path. Limit retries.
+   A simple compatible hall or vestibule makes a useful fallback. Report any
+   unmet preference with the seed, floor and room.
+6. **Realize the plan.** Choose materials, place furnishing groups, test
+   movement, then assign residents and objects to suitable free tiles.
+   Recheck the entire route up and back. Keep encounter and decorative draws
+   separate so a new tapestry leaves occupants and stairs where they were.
+
+### Local choices
+
+[Room.neighbors and Room.connections](../src/maze/basemap.py) answer
+different questions. A pantry sharing a wall with the kitchen is nearby.
+A pantry with a direct kitchen door is useful. A gallery continuing through
+an open arch is likely to share floor material and rank.
+
+For the first implementation, give eligible recipes a base frequency and
+multiply by small configurable preferences. Expose the individual factors in
+the preview so a surprising choice can be understood and retuned.
+
+| Factor | Example |
+| --- | --- |
+| Story and local purpose | Favor a study near a library, a mess near barracks |
+| Access and traffic | Strongly prefer a gallery over a bedroom at a busy junction |
+| Shape | A 3×11 space can display paintings or a counter and leave room to pass |
+| Connected neighbors | A kitchen favors a pantry, scullery and dining room |
+| Shared wall | Give a smaller bonus for proximity without a direct entrance |
+| Formality change | Keep a suite cohesive, allow a sharp change at a serving door |
+| Variety | Reduce the chance of a fourth consecutive bedroom outside a dormitory |
+
+Keep hard constraints few. Weighted scoring handles taste. Reachability
+requires an actual search. When several scores are equally plausible,
+let the seed decide. Track how often a fallback wins. Frequent fallback
+usually means the vocabulary lacks a room that fits a common situation.
+
+### Route checks
+
+- Search the connection graph with staff-only workrooms removed. Guests
+  should reach the designated public destinations and the lord should reach
+  the relevant private suite from its receiving rooms. Restrict this test
+  to journeys that should exist on this floor.
+- Look for a bedroom, privy or closet that has become obligatory through
+  traffic. Try changing its assignment or promoting a nearby loop to a
+  public route. Keep useful shortcuts that a guest would never take.
+- Check required destinations with each optional secret closed. If a lock
+  is introduced, prove a way to obtain its key before crossing it.
+- Check the final terrain at tile scale too. Include actual diagonal rules,
+  objects operated by bumping, openable doors, and the free tile from which
+  a player can use a stair, container or outside door.
+
+## A real floor with proposed room names
+
+Seed 42, floor nine, default 50×50 footprint, box size 8, ten stories,
+revision `d921538`. The room IDs, sizes and edges are the generated geometry.
+The names are one possible interpretation. Solid links are open passages
+and dotted links are doors.
+
+```mermaid
+graph TD
+    R1["1 · Lord's study · 7×11"] --- R3["3 · Portrait gallery · 11×3"]
+    R3 --- R2["2 · Parlor · 7×7"]
+    R2 -.- R4["4 · Honor guard post · 3×7"]
+    R3 -.- R4
+    R3 -.- R5["5 · Banquet hall · 11×11 · down"]
+    R5 --- R6["6 · Kitchen · 7×7"]
+    R6 -.- R4
+    R4 --- R7["7 · Stair to Bob · 3×3"]
+```
+
+The public approach is 5 → 3 → 4 → 7. The service approach is 5 → 6 → 4 → 7.
+The study is a tempting dead end off the gallery. Rooms 1 and 2 share a
+wall, yet a resident going between them must use the gallery. Room 4 is
+narrow, busy and unavoidable. Give its occupants space to move. On this
+floor the kitchen opens directly into the banquet hall. A serving counter
+at the transition could make that change of status legible.
+
+## Furnishing a space
+
+Use a common recipe describing permitted roles and ranks, space needs,
+neighbor preferences, style families, required arrangements, optional
+clutter, resident jobs and useful loot. Make the defining object easy to see
+from a doorway.
+
+| Kitchen recipe | First interpretation |
+| --- | --- |
+| Role and formality | Food preparation, service through household |
+| Site | Usable wall for a hearth and access to a work surface |
+| Nearby | Strongly favor a pantry and dining access, allow a service route |
+| Style | Worn stone, brick, warm hearth, repeat the wing's detailing |
+| Required | Wall hearth and counter with a free working face |
+| Optional | Corner shelves, sink or drain, pots, scraps of food |
+| Population | A cook on duty, an assistant, or rats when unattended |
+| Decision | Eat the food, leave bait or risk being seen taking the good wine |
+| Fallback | Try a smaller arrangement, then a food store if preparation cannot fit |
+
+Three kinds of objects cover most rooms. A carpet is decoration. A table
+can obstruct movement and offer partial cover. A larder cupboard is a
+fixture with a mechanism and persistent contents. Set footprint, sight,
+sound, action and interaction squares explicitly. An image's dimensions
+carry no rules about collision.
+
+Reusable arrangements include a wall run, corner cluster, central island,
+symmetrical pair facing the entrance, ordered rows, a table with chairs, a
+desk and chair with shelves, and a rug defining a group. Try rotations and
+reflections. Place the identifying group first and remove optional pieces
+before giving up. Reserve thresholds, stair approaches and a circulation
+path. Check all declared working faces after placing a group and roll back
+the whole group if the check fails.
+
+Nearly half the measured rooms were three or four cells across. Treat a
+3×3 space as a closet, landing or single-purpose station. Put a shallow
+wall run in a 3×7 or 3×11 space. Try a central group in a 7×7 room and
+several coordinated groups in larger rooms. These are starting preferences.
+Use actual free tiles and doors to decide what fits.
+
+## The first playable neighborhood
+
+Start with a kitchen and nearby food storage and dining. Allow a public
+approach and a back way wherever the graph permits. Put something useful
+in the cupboard. Show a difference between taking it under observation
+and taking it unseen. Revisit the emptied cupboard after changing floors.
+
+Build out these twelve recognizable spaces in stages.
+
+| Space | Readable cue | Reason to enter or avoid |
+| --- | --- | --- |
+| Scullery | Sink, drain and buckets | Follow a rat or slip out of sight |
+| Pantry | Shelves and a closed cupboard | Food for healing or bait |
+| Kitchen | Hearth and work surface | Supplies under the cook's eye |
+| Mess hall | Rows of benches | Learn the guard routine |
+| Banquet hall | Long table and high seat | Risk being seen taking fine wine |
+| Guardroom | Small table at a junction | Read the patrol or seek equipment |
+| Barracks | Ordered beds and lockers | Supplies near resting guards |
+| Bedroom | Bed and bureau | Search a quiet side room |
+| Study | Desk and shelves | Find a clue to a private route |
+| Parlor | Chairs facing each other | Overhear a guest |
+| Gallery | Art and a clear central path | Cross quickly in plain sight |
+| Storeroom | Crates around a lane | Find cover or a hidden door |
+
+[Walk twenty layouts](../.tickets/rog-y6q8.md) before expanding the catalogue.
+Then [try the same kitchen three ways](../.tickets/rog-i4ka.md) once residents
+can react. Keep a seed whenever an arrangement produces a story worth telling.

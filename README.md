@@ -1,3 +1,62 @@
-Going through the Roguelike Tutorial:
-http://rogueliketutorials.com/tutorials/tcod/v2/
+# Bob's Insanity
+
+Climb a ten-story castle, steal the magical amulet that represents Bob's life
+savings, and escape through the front door. Bob has already asked you to leave.
+
+Malcolm and Mars started this game with the [Python roguelike tutorial](http://rogueliketutorials.com/tutorials/tcod/v2/).
+The current prototype generates the whole pyramid up front. Travel works in
+both directions. The rooms, residents, rendering and finale described below
+are the development plan.
+
+## Pick up development
+
+Start with the [game design](docs/design.md). The first creative milestone
+is a [kitchen neighborhood](docs/castle.md#the-first-playable-neighborhood)
+with several ways in, something worth stealing and someone who minds.
+The [graphics plan](docs/graphics.md) covers saves, SDL layers and larger
+art. The [playtest notebook](docs/playtesting.md) records what the original
+prototype does and how to compare changes.
+
+The `tk` backlog lives in [`.tickets/`](.tickets/). Run these from the project root.
+
+```sh
+tk ready -T start
+tk show rog-zxgs
+tk show rog-9yk9
+tk dep tree rog-0xo2
+tk ready -T kitchen
+```
+
+| Epic | Goal |
+| --- | --- |
+| [rog-bkka](.tickets/rog-bkka.md) | Reproduce a run, draw the map in layers and resume safely |
+| [rog-9yk9](.tickets/rog-9yk9.md) | Generate plausible, furnished neighborhoods |
+| [rog-jtnq](.tickets/rog-jtnq.md) | Give residents jobs and offer alternatives to combat |
+| [rog-b8u2](.tickets/rog-b8u2.md) | Reach Bob, take the amulet and escape |
+| [rog-hxb1](.tickets/rog-hxb1.md) | Finish and playtest the adventure on the bundled art |
+| [rog-sh8d](.tickets/rog-sh8d.md) | Evaluate optional custom art after the game settles |
+
+Epics track completion through their child tasks. Use `tk show <id>` to see
+the children, `tk ready` to find available work and `tk blocked` to inspect
+dependencies. Priorities suggest an order within available work. Use
+`tk start <id>` and `tk close <id>` as work progresses.
+
+## See the current castle
+
+With the project's Python environment installed, run `./run.sh` from the
+repository root. Use **N** for a new game, arrows or the number pad to move,
+**Z** to pick up, **E** for inventory, **A** to use or equip, **D** to drop,
+**/** to look, **V** for history and **.** to wait. Walk into stairs and the
+outside door to use them. See the [save issue](.tickets/rog-bwnv.md) before
+relying on Continue.
+
+To inspect a reproducible ten-story layout independently of the game window,
+run the following command with NumPy installed.
+
+```sh
+venv/bin/python maze_demo.py -s 42 -x 50 -y 50 --box_size 8 --stories 10
+```
+
+The [original brainstorm](docs/archive/BRAINSTORM.md), [room measurements](docs/archive/ROOM-SIZES.txt)
+and [early to-do list](docs/archive/TODO.txt) retain the design history.
 
