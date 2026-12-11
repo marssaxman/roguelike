@@ -21,7 +21,7 @@ def _coarse_grid(
     This allows us to set a floor on the minimum room dimension.
     We originally meant to avoid creating rooms with width or height 1,
     because they would be completely filled by wall tiles.
-    After play-testing, Stella decided that skinny hallways are not fun;
+    After play-testing, Malcolm decided that skinny hallways are not fun;
     now we use factor 4 so the minimum room dimension is 3 (+1 wall row).
     """
     width, height = shape
