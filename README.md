@@ -41,6 +41,16 @@ the children, `tk ready` to find available work and `tk blocked` to inspect
 dependencies. Priorities suggest an order within available work. Use
 `tk start <id>` and `tk close <id>` as work progresses.
 
+### Run the type checker
+
+Run `./develop.sh` to install the game and development dependencies into
+`venv`. It creates the environment if needed and reuses it on later runs.
+
+```sh
+./develop.sh
+./check.sh
+```
+
 ## See the current castle
 
 With the project's Python environment installed, run `./run.sh` from the

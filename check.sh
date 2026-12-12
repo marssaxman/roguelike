@@ -1,13 +1,11 @@
 #!/bin/bash
 
-DIRECTORY=`dirname $0`
+cd -- "$(dirname -- "$0")" || exit 1
 
-if [ -d "$DIRECTORY/venv" ]; then
-    source venv/bin/activate
-else
-    echo "Python virtual environment does not exist!"
-    echo "Please execute build.sh before running."
+if [ ! -x venv/bin/python3 ] || ! ./venv/bin/python3 -c 'import mypy' 2>/dev/null; then
+    echo "Set up the development environment with: ./develop.sh" >&2
     exit 1
-fi;
+fi
 
-PYTHONPATH=$DIRECTORY mypy $DIRECTORY/src/main.py --ignore-missing-imports "$@"
+# The game launcher imports modules directly from src.
+exec ./venv/bin/python3 -m mypy src/main.py --no-namespace-packages --ignore-missing-imports "$@"
