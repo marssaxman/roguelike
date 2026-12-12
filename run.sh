@@ -1,13 +1,11 @@
 #!/bin/bash
 
-DIRECTORY=`dirname $0`
+cd -- "$(dirname -- "$0")" || exit 1
 
-if [ -d "$DIRECTORY/venv" ]; then
-    source venv/bin/activate
-else
-    echo "Python virtual environment does not exist!"
-    echo "Please execute build.sh before running."
+if [ ! -x venv/bin/python3 ]; then
+    echo "Python virtual environment does not exist!" >&2
+    echo "Please execute build.sh before running." >&2
     exit 1
-fi;
+fi
 
-PYTHONPATH=$DIRECTORY python3 $DIRECTORY/src/main.py "$@"
+PYTHONPATH="$PWD" exec ./venv/bin/python3 src/main.py "$@"
