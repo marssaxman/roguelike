@@ -7,5 +7,4 @@ if [ ! -x venv/bin/python3 ] || ! ./venv/bin/python3 -c 'import mypy' 2>/dev/nul
     exit 1
 fi
 
-# The game launcher imports modules directly from src.
-exec ./venv/bin/python3 -m mypy src/main.py --no-namespace-packages --ignore-missing-imports "$@"
+exec ./venv/bin/python3 -m mypy src/main.py --ignore-missing-imports "$@"

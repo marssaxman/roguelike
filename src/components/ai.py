@@ -6,9 +6,7 @@ from typing import List, Optional, Tuple, TYPE_CHECKING
 import numpy as np  # type: ignore
 import tcod
 
-from actions import Action, BumpAction, MeleeAction, MovementAction, WaitAction
-
-from src.actions import ShootBowAction
+from actions import Action, BumpAction, MeleeAction, MovementAction, ShootBowAction, WaitAction
 
 if TYPE_CHECKING:
     from entity import Actor
