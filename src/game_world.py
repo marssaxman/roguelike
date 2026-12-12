@@ -39,16 +39,10 @@ class GameWorld:
 
     def go_to_starting_level(self) -> None:
         game_map = self.tower[0]
+        assert game_map.starting_location is not None
+        x, y = game_map.starting_location
+        self.engine.player.place(x, y, game_map)
         self.engine.game_map = game_map
-        assert game_map.entry_location
-        x, y = game_map.entry_location
-        tiles = game_map.tiles
-        assert not tiles[x,y]["walkable"]
-        if (y+1) < tiles.shape[1] and tiles[x,y+1]["walkable"]:
-            self.engine.player.place(x, y+1, game_map)
-        else:
-            assert y > 0 and tiles[x,y-1]["walkable"]
-            self.engine.player.place(x, y-1, game_map)
         self.current_floor = 1
 
     def go_to_next_level(self) -> None:

@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 class GameMap:
     entry_location: Optional[Tuple[int, int]]
     exit_location: Optional[Tuple[int, int]]
+    starting_location: Optional[Tuple[int, int]] = None
     last_animate_time: float
     def __init__(
         self,

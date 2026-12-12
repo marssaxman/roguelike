@@ -1,6 +1,6 @@
 ---
 id: rog-v8gr
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-11T23:05:16Z
@@ -22,3 +22,9 @@ Compute the interior landing from the exterior wall once, before population. Sha
 ## Acceptance Criteria
 
 Those four starts have clear landings. On repeated trips up and down, exactly one map contains the player. A stair fixture underneath the arriving player still works after stepping away.
+
+## Notes
+
+**2026-12-12T05:38:00Z**
+
+Verified headlessly through New Game on seeds 4, 12, 59 and 78. The entrance landing is clear, the exterior door works, and repeated stair bumps keep one player on the active floor. Seed 42 passed all 18 transitions up and down the tower. Round-trip saves preserve player placement, and loading the previous save shape removes inactive references.

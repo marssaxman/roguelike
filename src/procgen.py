@@ -122,6 +122,8 @@ def place_entities(
     )
     for entity in monsters + items:
         x, y = room.random_location(rng)
+        if (x, y) == dungeon.starting_location:
+            continue
         if not any(entity.x == x and entity.y == y for entity in dungeon.entities):
             entity.spawn(dungeon, x, y)
 
@@ -159,8 +161,9 @@ def populate_lair(
     # Take Bob's savings in the room furthest from the stairs.
     # We know there are only three rooms in the lair, so the room which does
     # not have the stairs, and has only one connection, must be the one.
+    arrival = dungeon.starting_location or dungeon.entry_location
     for room in rooms:
-        if dungeon.entry_location in room.tiles():
+        if arrival in room.tiles():
             continue
         if room.connections and len(room.connections) > 1:
             continue
@@ -350,11 +353,20 @@ def generate_dungeon(
     floor: int,
 ) -> GameMap:
     """Generate a new dungeon map."""
-    player = engine.player
-
     rng = engine.rng
     map_shape = base_map.shape
-    dungeon = GameMap(engine, map_shape, entities=[player])
+    dungeon = GameMap(engine, map_shape)
+    dungeon.entry_location = base_map.entry
+    dungeon.exit_location = base_map.exit
+
+    if floor == 1 and dungeon.entry_location is not None:
+        # The outside door is in a horizontal wall, one tile from the landing.
+        x, y = dungeon.entry_location
+        if dungeon.in_bounds(x, y + 1) and base_map.tiles[x, y + 1] == basemap.Tile.FLOOR:
+            dungeon.starting_location = (x, y + 1)
+        else:
+            assert y > 0 and base_map.tiles[x, y - 1] == basemap.Tile.FLOOR
+            dungeon.starting_location = (x, y - 1)
 
     room_styles = style_rooms(base_map, rng=rng)
     room_grid = paint_floors(
@@ -380,9 +392,6 @@ def generate_dungeon(
 
     # Get only the non-corridor rooms.
     rooms = [r for r in base_map.rooms if not r.is_corridor()]
-    # Position the player in an arbitrarily chosen room.
-    dungeon.entry_location = base_map.entry
-    dungeon.exit_location = base_map.exit
     # Populate each room with appropriate entities.
     populate_rooms(dungeon, rooms, floor=floor, rng=rng)
 
