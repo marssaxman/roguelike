@@ -13,6 +13,7 @@ import graphics
 if TYPE_CHECKING:
     from engine import Engine
     from entity import Entity
+    from room_plans import RoomPlan
 
 
 class GameMap:
@@ -29,6 +30,7 @@ class GameMap:
         self.engine = engine
         self.width, self.height = shape
         self.entities = set(entities)
+        self.room_plans: dict[int, RoomPlan] = {}
         self.tiles = np.full(shape, fill_value=tile_types.DEFAULT, order="F")
         self.visible = np.full(shape, fill_value=False, order="F")
         self.explored = np.full(shape, fill_value=False, order="F")

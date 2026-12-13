@@ -12,6 +12,7 @@ import tile_types
 import maze.create
 from maze import basemap
 import graphics
+from room_plans import RECIPES, RoomPlan, plan_kitchen_neighborhood
 
 if TYPE_CHECKING:
     from engine import Engine
@@ -140,7 +141,7 @@ def populate_rooms(
     rooms: List[basemap.Room],
     floor: int,
     rng: np.random.Generator,
-):
+) -> None:
     """Populate all of these rooms with appropriate entities for the level."""
     # Place stairs first so other entities have to make way for them
     if dungeon.exit_location:
@@ -157,14 +158,25 @@ def populate_rooms(
             entity_factories.door_outside.spawn(dungeon, x, y)
     quiet_rooms: set[basemap.Room] = set()
     if floor == 1:
-        quiet_rooms = {room for room in rooms if dungeon.starting_location in room.tiles()}
+        entrance_rooms = {room for room in rooms if dungeon.starting_location in room.tiles()}
+        planned_rooms = {room for room in rooms if room.id in dungeon.room_plans}
+        quiet_rooms = entrance_rooms | planned_rooms
         other_rooms = [room for room in rooms if room not in quiet_rooms]
-        quiet_count = round(len(other_rooms) / 3)
+        quiet_target = round((len(rooms) - len(entrance_rooms)) / 3)
+        quiet_count = max(0, quiet_target - len(planned_rooms))
         for index in rng.choice(len(other_rooms), size=quiet_count, replace=False):
             quiet_rooms.add(other_rooms[index])
 
     for room in rooms:
-        place_entities(room, dungeon, floor, rng, spawn_monsters=room not in quiet_rooms)
+        plan = dungeon.room_plans.get(room.id)
+        if plan is None:
+            place_entities(room, dungeon, floor, rng, spawn_monsters=room not in quiet_rooms)
+            continue
+        recipe = RECIPES[plan.role]
+        for fixture, position in zip(recipe.furniture, plan.furniture):
+            fixture.spawn(dungeon, *position)
+        if recipe.supply is not None and plan.supply is not None:
+            recipe.supply.spawn(dungeon, *plan.supply)
 
 
 def populate_lair(
@@ -194,15 +206,20 @@ class RoomStyle:
 
 def style_rooms(
     base_map: maze.basemap.BaseMap,
+    room_plans: dict[int, RoomPlan],
     rng: np.random.Generator,
 ):
     room_styles: Dict[int, RoomStyle] = dict()
     for room in base_map.rooms:
-        # Pick a floor style completely at random.
         floor_style = rng.integers(0, len(graphics.FLOORS))
         floor_glyphs = graphics.FLOORS[floor_style]
         wall_style = rng.integers(0, len(graphics.WALLS))
         wall_glyphs = graphics.WALLS[wall_style]
+        plan = room_plans.get(room.id)
+        if plan is not None:
+            recipe = RECIPES[plan.role]
+            floor_glyphs = recipe.floor_tiles
+            wall_glyphs = recipe.wall_tiles
         room_styles[room.id] = RoomStyle(
             floor_glyphs=floor_glyphs,
             wall_glyphs=wall_glyphs
@@ -382,7 +399,10 @@ def generate_dungeon(
             assert y > 0 and base_map.tiles[x, y - 1] == basemap.Tile.FLOOR
             dungeon.starting_location = (x, y - 1)
 
-    room_styles = style_rooms(base_map, rng=rng)
+    if floor == 1 and dungeon.starting_location is not None:
+        dungeon.room_plans = plan_kitchen_neighborhood(base_map, dungeon.starting_location)
+
+    room_styles = style_rooms(base_map, dungeon.room_plans, rng=rng)
     room_grid = paint_floors(
         base_map=base_map,
         dungeon=dungeon,

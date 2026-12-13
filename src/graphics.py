@@ -169,6 +169,10 @@ amulet_of_yendor = appearance.Looped([
     appearance.Static(_AMULET_OF_YENDOR[1]),
 ])
 
+pantry_shelves = appearance.Static(_alloc())
+kitchen_oven = appearance.Static(_alloc())
+kitchen_counter = appearance.Static(_alloc())
+
 @lru_cache(maxsize=None)
 def composite(below: int, above: int):
     """Layer one tile on another to create a new tile."""
@@ -223,6 +227,13 @@ def load_into(tileset):
     tileset.set_tile(DOOR_H, door_tiles.get_tile(0))
     tileset.set_tile(DOOR_V, door_tiles.get_tile(1))
     tileset.set_tile(door_outside.char, door_tiles.get_tile(45))
+
+    decor_tiles = tcod.tileset.load_tilesheet(
+        "assets/DawnLike/Objects/Decor0.png", 8, 22, range(8*22)
+    )
+    tileset.set_tile(pantry_shelves.char, decor_tiles.get_tile(4 * 8 + 3))
+    tileset.set_tile(kitchen_oven.char, decor_tiles.get_tile(5 * 8 + 1))
+    tileset.set_tile(kitchen_counter.char, decor_tiles.get_tile(5 * 8 + 3))
 
     floor_tiles = tcod.tileset.load_tilesheet(
         "assets/DawnLike/Objects/Floor.png", 21, 39, range(819)

@@ -70,3 +70,6 @@ venv/bin/python maze_demo.py -s 42 -x 50 -y 50 --box_size 8 --stories 10
 The [original brainstorm](docs/archive/BRAINSTORM.md), [room measurements](docs/archive/ROOM-SIZES.txt)
 and [early to-do list](docs/archive/TODO.txt) retain the design history.
 
+The DawnLike tiles are by DragonDePlatino, using DawnBringer's palette, and are
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
