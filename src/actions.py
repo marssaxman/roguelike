@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Tuple, TYPE_CHECKING
 import color
+from entity import Fixture
 import exceptions
 
 if TYPE_CHECKING:
@@ -40,12 +41,10 @@ class PickupAction(Action):
 
         for item in self.engine.game_map.items:
             if actor_location_x == item.x and actor_location_y == item.y:
-                if len(inventory.items) >= inventory.capacity:
+                if not inventory.add(item):
                     raise exceptions.Impossible("You can't carry all this stuff, Drop something")
 
                 self.engine.game_map.entities.remove(item)
-                item.parent = self.entity.inventory
-                inventory.items.append(item)
 
                 self.engine.message_log.add_message(f"You picked up the {item.name}!")
                 return
@@ -148,11 +147,10 @@ class FixtureAction(ActionWithDirection):
         target = self.blocking_entity
         self.entity.appearance.move(self.dx, self.dy)
         assert target
-        if target.mechanism:
-            return target.mechanism.operate(self.entity)
-        else:
-            name = target.name
-            raise exceptions.Impossible(f"You can't walk into the {name}.")
+        if isinstance(target, Fixture) and target.mechanism is not None:
+            target.mechanism.operate(self.entity)
+            return
+        raise exceptions.Impossible(f"You can't walk into the {target.name}.")
 
 
 class MovementAction(ActionWithDirection):

@@ -172,6 +172,8 @@ amulet_of_yendor = appearance.Looped([
 pantry_shelves = appearance.Static(_alloc())
 kitchen_oven = appearance.Static(_alloc())
 kitchen_counter = appearance.Static(_alloc())
+# Keep this glyph outside the range used for saved terrain composites.
+RATION = PUA_END
 
 @lru_cache(maxsize=None)
 def composite(below: int, above: int):
@@ -334,6 +336,11 @@ def load_into(tileset):
         "assets/DawnLike/Items/Potion.png", (128//16), (80//16), range(40)
     )
     tileset.set_tile(POTION, potion_tiles.get_tile(0))
+
+    food_tiles = tcod.tileset.load_tilesheet(
+        "assets/DawnLike/Items/Food.png", 8, 6, range(8*6)
+    )
+    tileset.set_tile(RATION, food_tiles.get_tile(4 * 8 + 1))
 
     scroll_tiles = tcod.tileset.load_tilesheet(
         "assets/DawnLike/Items/Scroll.png", 8, 6, range(8*6)

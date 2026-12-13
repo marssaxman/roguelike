@@ -175,8 +175,6 @@ def populate_rooms(
         recipe = RECIPES[plan.role]
         for fixture, position in zip(recipe.furniture, plan.furniture):
             fixture.spawn(dungeon, *position)
-        if recipe.supply is not None and plan.supply is not None:
-            recipe.supply.spawn(dungeon, *plan.supply)
 
 
 def populate_lair(

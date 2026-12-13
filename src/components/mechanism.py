@@ -1,10 +1,13 @@
 from __future__ import annotations
 
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 from components.base_component import BaseComponent
-from entity import Actor, Fixture
 import color
+from exceptions import Impossible
+
+if TYPE_CHECKING:
+    from entity import Actor, Fixture, Item
 
 class Mechanism(BaseComponent):
     """A mechanism can be operated by an actor to perform an effect."""
@@ -16,6 +19,24 @@ class Mechanism(BaseComponent):
     def operate(self, entity: Actor) -> None:
         raise NotImplementedError()
 
+
+class Cupboard(Mechanism):
+    """Give the player the cupboard's contents when they bump it."""
+
+    def __init__(self, item: Item):
+        self.contents: Item | None = item
+
+    def operate(self, entity: Actor) -> None:
+        if entity is not self.engine.player:
+            raise Impossible(f"You can't walk into the {self.parent.name}.")
+        item = self.contents
+        if item is None:
+            raise Impossible("The cupboard is empty.")
+        if not entity.inventory.add(item):
+            raise Impossible(f"Your pack is full. You leave the {item.name} in the cupboard.")
+
+        self.contents = None
+        self.engine.message_log.add_message(f"You take the {item.name} from the cupboard.")
 
 
 class DownStairs(Mechanism):

@@ -15,6 +15,14 @@ class Inventory(BaseComponent):
         self.capacity = capacity
         self.items: List[Item] = []
 
+    def add(self, item: Item) -> bool:
+        """Accept an item if there is room. The caller clears its previous location."""
+        if len(self.items) >= self.capacity:
+            return False
+        self.items.append(item)
+        item.parent = self
+        return True
+
     def drop(self, item: Item) -> None:
         """
         Removes an item from the inventory and restores it to the game map, at the player's current location.

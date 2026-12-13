@@ -3,7 +3,7 @@
 from collections import deque
 from dataclasses import dataclass
 
-from entity import Fixture, Item
+from entity import Fixture
 import entity_factories
 import graphics
 from maze.basemap import BaseMap, Tile
@@ -19,7 +19,6 @@ class RoomRecipe:
     floor_tiles: graphics.FloorTiles
     wall_tiles: graphics.WallTiles
     furniture: tuple[Fixture, ...]
-    supply: Item | None = None
 
 
 RECIPES = {
@@ -34,8 +33,7 @@ RECIPES = {
     "pantry": RoomRecipe(
         floor_tiles=graphics.FLOOR_STONE[4],
         wall_tiles=graphics.WALL_BRICK[4],
-        furniture=(Fixture(name="Pantry shelves", appearance=graphics.pantry_shelves),),
-        supply=entity_factories.health_potion,
+        furniture=(entity_factories.pantry_cupboard,),
     ),
 }
 
@@ -44,7 +42,6 @@ RECIPES = {
 class RoomPlan:
     role: str
     furniture: tuple[Position, ...]
-    supply: Position | None
 
 
 def plan_kitchen_neighborhood(base_map: BaseMap, start: Position) -> dict[int, RoomPlan]:
@@ -141,10 +138,7 @@ def fit_room(
             front = [(fx - dx, fy - dy) for fx, fy in run]
             if not free.issuperset(front) or not connected(free):
                 continue
-            supply = front[0] if recipe.supply is not None else None
-            if supply in approaches:
-                continue
-            return RoomPlan(role, run, supply)
+            return RoomPlan(role, run)
     return None
 
 
