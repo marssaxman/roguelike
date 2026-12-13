@@ -175,6 +175,69 @@ kitchen_counter = appearance.Static(_alloc())
 # Keep this glyph outside the range used for saved terrain composites.
 RATION = PUA_END
 
+# Recycle these supplementary private-use glyphs each frame.
+_COMBAT_GLYPH_START = 0xF0000
+_combat_glyph_buffer = 0
+
+
+@dataclass(frozen=True)
+class CombatMarker:
+    dx: int
+    dy: int
+    hit: bool
+    frame: int
+
+
+def draw_combat_markers(
+    window: np.ndarray, markers_by_tile: dict[tuple[int, int], list[CombatMarker]]
+) -> None:
+    global _combat_glyph_buffer
+    # SDL caches console cells by glyph, so alternate between two sets of slots.
+    _combat_glyph_buffer ^= 1
+    for slot, (position, markers) in enumerate(markers_by_tile.items()):
+        tile = window[position]
+        glyph = _COMBAT_GLYPH_START + 2 * slot + _combat_glyph_buffer
+        _set_combat_effect_tile(int(tile["ch"]), markers, glyph)
+        tile["ch"] = glyph
+
+
+def _set_combat_effect_tile(base: int, markers: list[CombatMarker], glyph: int) -> None:
+    """Draw impact sparks and deflection streaks over a rendered map tile."""
+    pixels = _tileset.get_tile(base)
+    height, width = pixels.shape[:2]
+    hit_frames = [marker.frame for marker in markers if marker.hit]
+    if hit_frames:
+        tint = (255, 73, 27)
+        strength = 0.4 if min(hit_frames) == 0 else 0.15
+    else:
+        tint = (56, 119, 255)
+        strength = 0.28 if any(marker.frame == 0 for marker in markers) else 0.12
+    pixels[:, :, :3] = pixels[:, :, :3] * (1 - strength) + np.array(tint) * strength
+
+    for marker in markers:
+        distance = 4 + marker.frame
+        x = width // 2 + distance * marker.dx
+        y = height // 2 + distance * marker.dy
+        if marker.hit:
+            radius = 2 - marker.frame
+            spark = (255, 245, 184, 255) if marker.frame == 0 else (255, 167, 82, 255)
+            pixels[y, x - radius:x + radius + 1] = spark
+            pixels[y - radius:y + radius + 1, x] = spark
+        else:
+            offsets = np.arange(-3 + marker.frame, 4 - marker.frame)
+            streak_x = x - marker.dy * offsets
+            streak_y = y + marker.dx * offsets
+            streak = (212, 251, 255, 255) if marker.frame == 0 else (153, 220, 255, 255)
+            backing = (57, 129, 255, 255) if marker.frame == 0 else (49, 95, 184, 255)
+            pixels[streak_y - 2 * marker.dy, streak_x - 2 * marker.dx] = (24, 36, 79, 255)
+            pixels[streak_y - marker.dy, streak_x - marker.dx] = backing
+            pixels[streak_y - marker.dy, streak_x] = backing
+            pixels[streak_y, streak_x - marker.dx] = backing
+            pixels[streak_y, streak_x] = streak
+
+    _tileset.set_tile(glyph, pixels)
+
+
 @lru_cache(maxsize=None)
 def composite(below: int, above: int):
     """Layer one tile on another to create a new tile."""

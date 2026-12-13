@@ -1,6 +1,6 @@
 ---
 id: rog-aksg
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-13T06:46:10Z
@@ -22,3 +22,9 @@ Trigger the effect when the attack resolves. Try an impact flash for a hit and a
 
 During a fight, tell who attacked whom and whether the attack landed by watching the map. Verify both a hit and a miss for player and enemy melee attacks. Check an archer hit and a turn where the player attacks and several enemies respond. Each cue remains readable in the exchange and expires on its own.
 
+
+## Notes
+
+**2026-12-13T07:06:35Z**
+
+Implemented orange impact flashes and blue deflection streaks for player and enemy melee, plus impacts for archer shots. Verified both animation frames through SDL, all four melee outcomes through the normal key handler, and a turn with three incoming attacks. Effects expire and stay out of saves.

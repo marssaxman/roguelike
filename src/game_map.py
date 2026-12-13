@@ -16,6 +16,10 @@ if TYPE_CHECKING:
     from room_plans import RoomPlan
 
 
+HIT_EFFECT_DURATION = 0.24
+MISS_EFFECT_DURATION = 0.40
+
+
 class GameMap:
     entry_location: Optional[Tuple[int, int]]
     exit_location: Optional[Tuple[int, int]]
@@ -38,6 +42,16 @@ class GameMap:
         self.entry_location = (0, 0)
         self.render_origin = (0, 0)
         self.last_animate_time = time.time()
+        self.combat_effects: dict[tuple[int, int, int, int], tuple[float, bool]] = {}
+
+    def __getstate__(self) -> dict[str, Any]:
+        state = vars(self).copy()
+        del state["combat_effects"]
+        return state
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        vars(self).update(state)
+        self.combat_effects = {}
 
     @property
     def gamemap(self) -> GameMap:
@@ -104,7 +118,12 @@ class GameMap:
         origin_x, origin_y = self.render_origin
         return map_x - origin_x, map_y - origin_y
 
-    def get_viewport(self, window_shape: Tuple[int, int]):
+    def show_attack(self, attacker: Actor, target: Actor, *, hit: bool) -> None:
+        dx = max(-1, min(1, attacker.x - target.x))
+        dy = max(-1, min(1, attacker.y - target.y))
+        self.combat_effects[target.x, target.y, dx, dy] = time.monotonic(), hit
+
+    def get_viewport(self, window_shape: Tuple[int, ...]):
         """
         Given the shape of a display window, find the viewable region.
 
@@ -232,4 +251,26 @@ class GameMap:
         # rendering window. This value can then be added to a position within
         # the window to find out which map tile it represents.
         self.render_origin = adjust_x, adjust_y
+        if self.combat_effects:
+            self._render_combat_effects(window)
+
+    def _render_combat_effects(self, window: NDArray[Any]) -> None:
+        now = time.monotonic()
+        markers_by_tile: dict[tuple[int, int], list[graphics.CombatMarker]] = {}
+        for key, (started_at, hit) in list(self.combat_effects.items()):
+            x, y, dx, dy = key
+            age = now - started_at
+            duration = HIT_EFFECT_DURATION if hit else MISS_EFFECT_DURATION
+            if age >= duration or not self.visible[x, y]:
+                del self.combat_effects[key]
+                continue
+            screen_x, screen_y = self.translate_to_window((x, y))
+            if 0 <= screen_x < window.shape[0] and 0 <= screen_y < window.shape[1]:
+                frame = int(age >= duration / 2)
+                markers_by_tile.setdefault((screen_x, screen_y), []).append(
+                    graphics.CombatMarker(dx, dy, hit, frame)
+                )
+
+        if markers_by_tile:
+            graphics.draw_combat_markers(window, markers_by_tile)
 

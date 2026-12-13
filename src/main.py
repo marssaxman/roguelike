@@ -78,7 +78,11 @@ def main():
                 context.present(root_console, integer_scaling=True)
 
                 try:
-                    for event in tcod.event.wait(timeout=0.3):
+                    animating_combat = (
+                        isinstance(handler, input_handlers.EventHandler)
+                        and bool(handler.engine.game_map.combat_effects)
+                    )
+                    for event in tcod.event.wait(timeout=0.04 if animating_combat else 0.3):
                         context.convert_event(event)
                         handler = handler.handle_events(event)
                 except Exception:  # Handle exceptions in game.

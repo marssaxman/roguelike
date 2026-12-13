@@ -125,6 +125,7 @@ class MeleeAction(ActionWithDirection):
             raise exceptions.Impossible("Nothing to attack.")
         self.entity.appearance.move(self.dx, self.dy)
         damage = self.entity.fighter.power - target.fighter.defense
+        self.entity.gamemap.show_attack(self.entity, target, hit=damage > 0)
         attack_desc = f"{self.entity.name.capitalize()} attacks {target.name}"
         if self.entity is self.engine.player:
             attack_color = color.player_atk
@@ -186,10 +187,13 @@ class BumpAction(ActionWithDirection):
 
 class ShootBowAction(ActionWithDirection):
     def perform(self) -> None:
-            target=self.target_actor
-            damage=4
-            self.entity.appearance.move(self.dx, self.dy)
-            self.engine.message_log.add_message(
-                f"A lighting bolt strikes the {target.name} with a loud thunder, for {damage} damage!"
-            )
-            target.fighter.take_damage(damage)
+        target = self.target_actor
+        if target is None:
+            raise exceptions.Impossible("Nothing to shoot.")
+        damage = 4
+        self.entity.appearance.move(self.dx, self.dy)
+        self.entity.gamemap.show_attack(self.entity, target, hit=True)
+        self.engine.message_log.add_message(
+            f"A lighting bolt strikes the {target.name} with a loud thunder, for {damage} damage!"
+        )
+        target.fighter.take_damage(damage)
