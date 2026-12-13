@@ -3,3 +3,4 @@ venv/
 # Saved game files
 *.sav
 potential-assets
+/.tickets/
