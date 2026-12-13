@@ -11,7 +11,7 @@ tags: [finish, ui]
 ---
 # Give the log, inventory and targeting cursor room to breathe
 
-The inventory frame overprints messages and the current black-square cursor hides the target.
+The current black-square cursor hides the target. The inventory overlap fix is recorded below.
 
 ## Design
 
@@ -22,3 +22,9 @@ Reserve UI rectangles. Show the current objective, room or inspected object, and
 ## Acceptance Criteria
 
 At narrow and wide sizes the last log line and controls are readable. Keyboard and mouse agree. A targeting preview matches damage at the edge of its radius and near the viewport boundary.
+
+## Notes
+
+**2026-12-13T00:10:06Z**
+
+Fixed the inventory overlap in the existing layout. The inventory shortcut sits with the stats, and the open pack appears above the HUD on the opposite side from the player. The message log and stats stay readable with the pack open or closed. Verified in headless renders with empty, partially filled, and full packs at three console sizes. The remaining acceptance criteria cover the broader HUD and targeting changes.

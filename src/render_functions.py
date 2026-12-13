@@ -10,6 +10,9 @@ if TYPE_CHECKING:
     from game_map import GameMap
 
 
+HUD_HEIGHT = 7
+
+
 def render_bar(
     console: Console,
     current_value: int,

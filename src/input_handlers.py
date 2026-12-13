@@ -16,6 +16,7 @@ from actions import (
 )
 import color
 import exceptions
+from render_functions import HUD_HEIGHT
 
 if TYPE_CHECKING:
     from engine import Engine
@@ -342,44 +343,26 @@ class InventoryHandler(AskUserEventHandler):
 
 
     def on_render(self, console: tcod.console.Console) -> None:
-        """Render an inventory menu, which displays the items in the inventory, and the letter to select them.
-        Will move to a different position based on where the player is located, so the player can always see where
-        they are.
-        """
+        """Draw the pack above the HUD, on the side away from the player."""
         super().on_render(console)
-        number_of_items_in_inventory = len(self.engine.player.inventory.items)
-        title = "inventory"
+        player = self.engine.player
+        items = player.inventory.items
         width = 23
-        height = number_of_items_in_inventory + 2
-        if height <= 3:
-            height = 3
+        height = max(1, len(items)) + 3
+        player_x, _ = self.engine.game_map.translate_to_window((player.x, player.y))
+        x = console.width - width - 1 if player_x < console.width // 2 else 1
+        y = console.height - HUD_HEIGHT - height
+        frame_color = (139, 128, 0)
+        console.draw_frame(x, y, width, height, fg=frame_color, bg=color.black)
+        console.print(x + 2, y, " Inventory ", fg=frame_color)
 
-        if self.engine.player.x <= (console.width // 2):
-            x = console.width - width - 1
-        else:
-            x = 1
-        height = 20
-        y = console.height -height + 1
-        x = console.width -23
-        console.draw_frame(x = x, y = y, width=width, height=height, fg=(139, 128, 0))
-
-        if number_of_items_in_inventory > 0:
-            for i, item in enumerate(self.engine.player.inventory.items):
-                is_equipped = self.engine.player.equipment.item_is_equipped(item)
-
-                item_string = f" {item.name}"
-
-                if is_equipped:
-                    item_string = f"{item_string} (E)"
-
-                console.print(x + 1, y + i + 1, item_string)
-
-                if i == self.selection:
-                    console.hline(x + 1, y + i + 1, 1)
-        else:
+        for i, item in enumerate(items):
+            marker = ">" if i == self.selection else " "
+            equipped = " (E)" if player.equipment.item_is_equipped(item) else ""
+            console.print(x + 1, y + i + 1, f"{marker} {item.name}{equipped}")
+        if not items:
             console.print(x + 1, y + 1, "(Empty)")
-        console.print(x + 1, y + height - 3, "A to use, D to drop.", fg = (255, 255, 255))
-
+        console.print(x + 1, y + height - 2, "[A] Use  [D] Drop")
 
 
 class SelectIndexHandler(AskUserEventHandler):

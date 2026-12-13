@@ -68,32 +68,37 @@ class Engine:
         self.game_map.visible[:] = viz
 
     def render(self, console: Console) -> None:
-        self.game_map.render(console.rgb[:, :-7])
-        log_y = console.height - 5
-        log_w = console.width - 21
-        self.message_log.render(console=console, x=21, y=log_y, width=log_w, height=5)
+        map_height = console.height - render_functions.HUD_HEIGHT
+        self.game_map.render(console.rgb[:, :map_height])
+
+        status_width = 20
+        log_x = status_width + 1
+        log_height = 5
+        log_y = console.height - log_height
+        self.message_log.render(
+            console=console, x=log_x, y=log_y,
+            width=console.width - log_x, height=log_height,
+        )
         render_functions.render_bar(
             console=console,
             current_value=self.player.fighter.hp,
             maximum_value=self.player.fighter.max_hp,
             location=(0, log_y),
-            total_width=20,
+            total_width=status_width,
         )
-        level_y = console.height - 3
         render_functions.render_dungeon_level(
             console=console,
             dungeon_level=self.game_world.current_floor,
-            location=(0, level_y),
+            location=(0, log_y + 2),
         )
-        names_y = console.height - 6
+        console.print(0, console.height - 1, "[E] Inventory")
+
         render_functions.render_names_at_mouse_location(
             console=console,
-            x=21,
-            y=names_y,
-            engine=self
+            x=log_x,
+            y=log_y - 1,
+            engine=self,
         )
-        console.draw_frame(console.width -23, console.height -2, width=23, height=3, fg=(139, 128, 0))
-        console.print(console.width -22, console.height - 1, "    Inventory (E)")
 
     def win_game(self) -> None:
         self.message_log.add_message(
