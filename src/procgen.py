@@ -107,12 +107,16 @@ def place_entities(
     room: basemap.Room,
     dungeon: GameMap,
     floor_number: int,
-    rng: np.random.Generator
+    rng: np.random.Generator,
+    *,
+    spawn_monsters: bool = True,
 ) -> None:
-    number_of_monsters = rng.integers(
-        1, get_max_value_for_floor(max_monsters_by_floor, floor_number),
-        endpoint=True
-    )
+    number_of_monsters = 0
+    if spawn_monsters:
+        number_of_monsters = rng.integers(
+            1, get_max_value_for_floor(max_monsters_by_floor, floor_number),
+            endpoint=True,
+        )
     number_of_items = rng.integers(
         0, get_max_value_for_floor(max_items_by_floor, floor_number),
         endpoint=True
@@ -151,9 +155,16 @@ def populate_rooms(
             entity_factories.downward_stairs.spawn(dungeon, x, y)
         else:
             entity_factories.door_outside.spawn(dungeon, x, y)
-    # Put some monsters and loot items in each room
+    quiet_rooms: set[basemap.Room] = set()
+    if floor == 1:
+        quiet_rooms = {room for room in rooms if dungeon.starting_location in room.tiles()}
+        other_rooms = [room for room in rooms if room not in quiet_rooms]
+        quiet_count = round(len(other_rooms) / 3)
+        for index in rng.choice(len(other_rooms), size=quiet_count, replace=False):
+            quiet_rooms.add(other_rooms[index])
+
     for room in rooms:
-        place_entities(room, dungeon, floor, rng)
+        place_entities(room, dungeon, floor, rng, spawn_monsters=room not in quiet_rooms)
 
 
 def populate_lair(

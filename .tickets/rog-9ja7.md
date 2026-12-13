@@ -22,3 +22,9 @@ Use the experimental mix in docs/design.md. Weight by route, story, area, reside
 ## Acceptance Criteria
 
 Report actual encounters and dropped placements by room function and floor. Both quiet and occupied rooms occur. No resident spawns on a landing or next to a doorway. Preserve a safe introduction.
+
+## Notes
+
+**2026-12-13T00:16:39Z**
+
+Added a first-floor rule for new games. The entrance and a randomly selected third of the other rooms start without monsters. These rooms still roll for loot. Across 30 seeds, the generator set aside 417 of 1,187 rooms, and loot appeared in 194 of the quiet rooms. Six of twelve scripted attempts reached the first staircase with enemies active, all at player level one. The broader encounter budget still needs room roles, route weighting and doorway placement rules.
