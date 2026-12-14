@@ -152,11 +152,20 @@ door_outside = appearance.Static(_alloc(), (0x80,0x80,0x80))
 
 FLOOR_STONE = [FloorTiles() for _ in range(8)]
 FLOOR_WOOD = [FloorTiles() for _ in range(4)]
-FLOORS = FLOOR_STONE + FLOOR_WOOD
+FLOORS = {
+    **{f"stone-{n}": tile for n, tile in enumerate(FLOOR_STONE[:4], 1)},
+    **{f"warm-stone-{n}": tile for n, tile in enumerate(FLOOR_STONE[4:], 1)},
+    **{f"wood-{n}": tile for n, tile in enumerate(FLOOR_WOOD, 1)},
+}
 WALL_BRICK = [WallTiles() for _ in range(8)]
 WALL_ROCK = [WallTiles() for _ in range(8)]
 WALL_STRIPE = [WallTiles() for _ in range(12)]
-WALLS = WALL_BRICK + WALL_ROCK + WALL_STRIPE
+WALLS = {
+    **{f"brick-{n}": tile for n, tile in enumerate(WALL_BRICK[:4], 1)},
+    **{f"warm-brick-{n}": tile for n, tile in enumerate(WALL_BRICK[4:], 1)},
+    **{f"rock-{n}": tile for n, tile in enumerate(WALL_ROCK, 1)},
+    **{f"stripe-{n}": tile for n, tile in enumerate(WALL_STRIPE, 1)},
+}
 
 stairs_up = appearance.Static(_alloc())
 stairs_down = appearance.Static(_alloc())

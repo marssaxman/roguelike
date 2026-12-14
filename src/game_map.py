@@ -7,13 +7,15 @@ import numpy as np  # type: ignore
 from tcod.console import Console
 
 from entity import Actor, Item
+from map_painter import paint_terrain
+from maze.basemap import BaseMap, Tile
 import tile_types
 import graphics
 
 if TYPE_CHECKING:
     from engine import Engine
     from entity import Entity
-    from room_plans import RoomPlan
+    from room_plans import RoomPlan, RoomStyle
 
 
 HIT_EFFECT_DURATION = 0.24
@@ -21,37 +23,47 @@ MISS_EFFECT_DURATION = 0.40
 
 
 class GameMap:
-    entry_location: Optional[Tuple[int, int]]
-    exit_location: Optional[Tuple[int, int]]
-    starting_location: Optional[Tuple[int, int]] = None
-    last_animate_time: float
     def __init__(
         self,
         engine: Engine,
-        shape: Tuple[int, int],
+        base_map: BaseMap,
         entities: Iterable[Entity] = ()
     ):
         self.engine = engine
+        self.base_map = base_map
+        shape = base_map.shape
         self.width, self.height = shape
         self.entities = set(entities)
         self.room_plans: dict[int, RoomPlan] = {}
-        self.tiles = np.full(shape, fill_value=tile_types.DEFAULT, order="F")
+        self.room_styles: dict[int, RoomStyle] = {}
+        self.terrain_graphics: NDArray | None = None
+        self._derive_terrain_masks()
         self.visible = np.full(shape, fill_value=False, order="F")
         self.explored = np.full(shape, fill_value=False, order="F")
-        self.exit_location = (0, 0)
-        self.entry_location = (0, 0)
+        self.exit_location = base_map.exit
+        self.entry_location = base_map.entry
+        self.starting_location: Optional[Tuple[int, int]] = None
         self.render_origin = (0, 0)
         self.last_animate_time = time.time()
         self.combat_effects: dict[tuple[int, int, int, int], tuple[float, bool]] = {}
 
+    def _derive_terrain_masks(self) -> None:
+        # An open passage is floor. A door can be crossed but blocks sight.
+        tiles = self.base_map.tiles
+        self.transparent = np.asfortranarray(tiles == Tile.FLOOR)
+        self.walkable = self.transparent | (tiles == Tile.DOOR)
+
     def __getstate__(self) -> dict[str, Any]:
         state = vars(self).copy()
-        del state["combat_effects"]
+        del state["combat_effects"], state["terrain_graphics"]
+        del state["walkable"], state["transparent"]
         return state
 
     def __setstate__(self, state: dict[str, Any]) -> None:
         vars(self).update(state)
         self.combat_effects = {}
+        self.terrain_graphics = None
+        self._derive_terrain_masks()
 
     @property
     def gamemap(self) -> GameMap:
@@ -179,7 +191,9 @@ class GameMap:
 
         # Get views on the map, sized & positioned to match the viewport.
         # Select the display style for each tile based on its visibility.
-        view_tiles = self.tiles[views_horz, views_vert]
+        if self.terrain_graphics is None:
+            self.terrain_graphics = paint_terrain(self.base_map, self.room_styles)
+        view_tiles = self.terrain_graphics[views_horz, views_vert]
         view_visible = self.visible[views_horz, views_vert]
         view_explored = self.explored[views_horz, views_vert]
         style_tiles = np.select(

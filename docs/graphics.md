@@ -60,11 +60,8 @@ burglar's half-finished trip.
 
 Give the save a schema version. Validate a new save before replacing a
 previous good one, using a temporary file in the same directory and an
-atomic rename. Stage migrations on copies. Old saves contain some generated
-glyph numbers that cannot uniquely identify the original graphics after a
-restart. Attempt a neutral redraw where the remaining data suffices.
-Explain an unsupported version and preserve the file if recovery is unsafe.
-Decide how much legacy reconstruction is worthwhile after examining a copy.
+atomic rename. Rebuild the graphics from the saved floor plan on resume.
+Report unsupported schema versions and preserve the file.
 
 ## Art pack contract
 
@@ -131,8 +128,8 @@ recipe. Document when the pack permits mirroring, tinting and role variants.
 ## Evidence from the review
 
 The prototype's [allocator](../src/graphics.py) stores a unique glyph for a
-generated wall join or layered tile. Engine saves retain the numbers while
-the tileset that gave them meaning belongs to the old process. With seed
+generated wall join or layered tile. The prototype saved those numbers while
+the tileset that defined them lived in the generating process. With seed
 42, 802 distinct generated map glyphs covering 2,076 cells had empty images
 after a fresh-process reload. Repeated generation also exhausted the
 private-use range in a long-lived test process.

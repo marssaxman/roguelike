@@ -15,24 +15,27 @@ CARDINAL = ((0, -1), (-1, 0), (1, 0), (0, 1))
 
 
 @dataclass(frozen=True)
+class RoomStyle:
+    floor: str
+    wall: str
+
+
+@dataclass(frozen=True)
 class RoomRecipe:
-    floor_tiles: graphics.FloorTiles
-    wall_tiles: graphics.WallTiles
+    style: RoomStyle
     furniture: tuple[Fixture, ...]
 
 
 RECIPES = {
     "kitchen": RoomRecipe(
-        floor_tiles=graphics.FLOOR_STONE[4],
-        wall_tiles=graphics.WALL_BRICK[4],
+        style=RoomStyle(floor="warm-stone-1", wall="warm-brick-1"),
         furniture=(
             Fixture(name="Kitchen oven", appearance=graphics.kitchen_oven),
             Fixture(name="Kitchen counter", appearance=graphics.kitchen_counter),
         ),
     ),
     "pantry": RoomRecipe(
-        floor_tiles=graphics.FLOOR_STONE[4],
-        wall_tiles=graphics.WALL_BRICK[4],
+        style=RoomStyle(floor="warm-stone-1", wall="warm-brick-1"),
         furniture=(entity_factories.pantry_cupboard,),
     ),
 }

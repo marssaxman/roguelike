@@ -65,10 +65,6 @@ def load_game(filename: str) -> Engine:
     with open(filename, "rb") as f:
         engine = pickle.loads(lzma.decompress(f.read()))
     assert isinstance(engine, Engine)
-    # Older saves include the player in inactive floors' entity sets.
-    for game_map in engine.game_world.tower:
-        if game_map is not engine.game_map:
-            game_map.entities.discard(engine.player)
     return engine
 
 

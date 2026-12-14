@@ -50,7 +50,7 @@ class Engine:
     def update_fov(self) -> None:
         """Recompute the visible area based on the player's point of view."""
         fov = compute_fov(
-            self.game_map.tiles["transparent"],
+            self.game_map.transparent,
             (self.player.x, self.player.y),
             radius=0,
             algorithm=libtcodpy.FOV_SYMMETRIC_SHADOWCAST,
@@ -62,7 +62,7 @@ class Engine:
         # which belongs to the room below, not above: it doesn't make sense
         # to light up a wall the player cannot currently see.
         lower_edge = fov > np.roll(fov, shift=-1, axis=1)
-        walls = np.invert(self.game_map.tiles["walkable"])
+        walls = np.invert(self.game_map.walkable)
         darken = np.logical_and(lower_edge, walls)
         viz = np.logical_and(fov, np.invert(darken))
         self.game_map.visible[:] = viz

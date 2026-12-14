@@ -1,18 +1,14 @@
 from __future__ import annotations
 
-from typing import Dict, Iterator, List, Tuple, TYPE_CHECKING
-from dataclasses import dataclass
+from typing import Dict, List, Tuple, TYPE_CHECKING
 
-import tcod
 import numpy as np
 
 import entity_factories
 from game_map import GameMap
-import tile_types
-import maze.create
 from maze import basemap
 import graphics
-from room_plans import RECIPES, RoomPlan, plan_kitchen_neighborhood
+from room_plans import RECIPES, RoomPlan, RoomStyle, plan_kitchen_neighborhood
 
 if TYPE_CHECKING:
     from engine import Engine
@@ -196,197 +192,33 @@ def populate_lair(
         break
 
 
-@dataclass
-class RoomStyle:
-    floor_glyphs: graphics.FloorTiles
-    wall_glyphs: graphics.WallTiles
-
-
 def style_rooms(
-    base_map: maze.basemap.BaseMap,
+    base_map: basemap.BaseMap,
     room_plans: dict[int, RoomPlan],
     rng: np.random.Generator,
-):
-    room_styles: Dict[int, RoomStyle] = dict()
+) -> dict[int, RoomStyle]:
+    floor_materials = tuple(graphics.FLOORS)
+    wall_materials = tuple(graphics.WALLS)
+    room_styles = {}
     for room in base_map.rooms:
-        floor_style = rng.integers(0, len(graphics.FLOORS))
-        floor_glyphs = graphics.FLOORS[floor_style]
-        wall_style = rng.integers(0, len(graphics.WALLS))
-        wall_glyphs = graphics.WALLS[wall_style]
+        # Keep the same RNG draws for rooms whose recipes override the materials.
+        floor = floor_materials[rng.integers(len(floor_materials))]
+        wall = wall_materials[rng.integers(len(wall_materials))]
         plan = room_plans.get(room.id)
-        if plan is not None:
-            recipe = RECIPES[plan.role]
-            floor_glyphs = recipe.floor_tiles
-            wall_glyphs = recipe.wall_tiles
-        room_styles[room.id] = RoomStyle(
-            floor_glyphs=floor_glyphs,
-            wall_glyphs=wall_glyphs
+        room_styles[room.id] = (
+            RoomStyle(floor, wall) if plan is None else RECIPES[plan.role].style
         )
     return room_styles
 
-def paint_floors(
-    base_map: maze.basemap.BaseMap,
-    dungeon: GameMap,
-    room_styles: Dict[int, RoomStyle],
-    rng: np.random.Generator,
-):
-    """Paint the dungeon with floor tiles appropriate to each room."""
-    map_shape = base_map.shape
-    out = np.zeros_like(base_map.tiles, dtype=np.uint)
-    for room in base_map.rooms:
-        glyphs = room_styles[room.id].floor_glyphs
-        tiles = base_map.tiles
-        WALL = basemap.Tile.WALL
-        for x, y in room.tiles():
-            left = x > 0 and tiles[x-1, y] != WALL
-            above = y > 0 and tiles[x, y-1] != WALL
-            right = (x+1) < map_shape[0] and tiles[x+1, y] != WALL
-            below = (y+1) < map_shape[1] and tiles[x, y+1] != WALL
-            code = glyphs.pick(left=left, above=above, right=right, below=below)
-            dungeon.tiles[x,y] = tile_types.floor(code)
-            out[x, y] = room.id
-    return out
-
-def paint_doors(
-    base_map: maze.basemap.BaseMap,
-    room_grid,
-    dungeon: GameMap,
-    room_styles: Dict[int, RoomStyle],
-    rng: np.random.Generator,
-):
-    WALL = basemap.Tile.WALL
-    DOOR = basemap.Tile.DOOR
-    for wall in base_map.walls:
-        if not wall.has_doorway():
-            continue
-        # Is it a vertical or horizontal door?
-        # Every door must have either walls above and below, or left and right.
-        x, y = wall.doorway
-        if base_map.tiles[x, y-1] == WALL:
-            assert base_map.tiles[x, y+1] == WALL
-            assert base_map.tiles[x-1, y] != WALL
-            assert base_map.tiles[x+1, y] != WALL
-            # Vertical door: use adjoining tile left & right
-            left_room_id = room_grid[x-1, y]
-            left_glyphs = room_styles[left_room_id].floor_glyphs
-            right_room_id = room_grid[x+1, y]
-            right_glyphs = room_styles[right_room_id].floor_glyphs
-            left_code = left_glyphs.pick(left=True, right=True)
-            right_code = right_glyphs.pick(left=True, right=True)
-            pass_code = graphics.adjoin(left_code, right_code)
-            if base_map.tiles[x,y] == DOOR:
-                # doorway
-                door_code = graphics.composite(pass_code, graphics.DOOR_V)
-                dungeon.tiles[x,y] = tile_types.door(door_code)
-            else:
-                # open passageway
-                dungeon.tiles[x,y] = tile_types.floor(pass_code)
-        elif base_map.tiles[x-1, y] == WALL:
-            assert base_map.tiles[x+1, y] == WALL
-            assert base_map.tiles[x, y-1] != WALL
-            assert base_map.tiles[x, y+1] != WALL
-            # Horizontal door: use lower tile
-            below_room_id = room_grid[x, y+1]
-            glyphs = room_styles[below_room_id].floor_glyphs
-            pass_code = glyphs.pick(above=True, below=True)
-            if base_map.tiles[x,y] == DOOR:
-                # doorway
-                door_code = graphics.composite(pass_code, graphics.DOOR_H)
-                dungeon.tiles[x,y] = tile_types.door(door_code)
-            else:
-                # open passageway
-                dungeon.tiles[x,y] = tile_types.floor(pass_code)
-
-def paint_walls(
-    base_map: maze.basemap.BaseMap,
-    room_grid,
-    dungeon: GameMap,
-    room_styles: Dict[int, RoomStyle],
-    rng: np.random.Generator,
-):
-    """
-    Paint all the wall tiles on this map.
-    Use the style defined by the adjoining room.
-    """
-    map_shape = room_grid.shape
-    assert map_shape == base_map.tiles.shape
-    assert map_shape == dungeon.tiles.shape
-    WALL = basemap.Tile.WALL
-    tiles = base_map.tiles
-    # Simplify the wall-painting logic by munging the room grid, in which all
-    # wall squares are currently zero. Our quasi-isometric perspective means
-    # that horizontal walls take their style from the room below. We will
-    # fill each zero square with the value from the row above, and this way we
-    # don't have to worry so much about corners and T-pieces.
-    smear_grid = np.zeros_like(room_grid)
-    for y in range(map_shape[1]):
-        for x in range(map_shape[0]):
-            if room_grid[x,y]:
-                smear_grid[x,y] = room_grid[x,y]
-            elif (y+1)<map_shape[1]:
-                smear_grid[x,y] = room_grid[x,y+1]
-    room_grid = smear_grid
-    outer_glyphs = graphics.WALL_BRICK[3]
-
-    for x, y in np.ndindex(map_shape):
-        if base_map.tiles[x, y] != WALL:
-            continue
-        left = x > 0 and tiles[x-1, y] == WALL
-        above = y > 0 and tiles[x, y-1] == WALL
-        right = (x+1) < map_shape[0] and tiles[x+1, y] == WALL
-        below = (y+1) < map_shape[1] and tiles[x, y+1] == WALL
-
-        mono_style = room_grid[x,y]
-        left_style = room_grid[x-1,y] if x > 0 else 0
-        right_style = room_grid[x+1,y] if (x+1) < map_shape[0] else 0
-        if mono_style:
-            # associated with a single room
-            code = room_styles[mono_style].wall_glyphs.pick(
-                left=left, above=above, right=right, below=below
-            )
-            dungeon.tiles[x,y] = tile_types.wall(code)
-        elif left_style and right_style:
-            # a wall adjoining two rooms
-            l_glyphs = room_styles[left_style].wall_glyphs
-            r_glyphs = room_styles[right_style].wall_glyphs
-            l_code = l_glyphs.pick(left=left, above=above, right=right, below=below)
-            r_code = r_glyphs.pick(left=left, above=above, right=right, below=below)
-            wall_code = graphics.adjoin(l_code, r_code)
-            dungeon.tiles[x,y] = tile_types.wall(wall_code)
-        elif right_style:
-            # outer wall on left side of tower
-            l_code = outer_glyphs.pick(left=left, above=above, right=right, below=below)
-            r_glyphs = room_styles[right_style].wall_glyphs
-            r_code = r_glyphs.pick(left=left, above=above, right=right, below=below)
-            wall_code = graphics.adjoin(l_code, r_code)
-            dungeon.tiles[x,y] = tile_types.wall(wall_code)
-        elif left_style:
-            # outer wall on right side of tower
-            r_code = outer_glyphs.pick(left=left, above=above, right=right, below=below)
-            l_glyphs = room_styles[left_style].wall_glyphs
-            l_code = l_glyphs.pick(left=left, above=above, right=right, below=below)
-            wall_code = graphics.adjoin(l_code, r_code)
-            dungeon.tiles[x,y] = tile_types.wall(wall_code)
-        elif y > 0:
-            #outer wall below tower
-            code = outer_glyphs.pick(
-                left=left, above=above, right=right, below=below
-            )
-            dungeon.tiles[x,y] = tile_types.wall(code)
-
-
 
 def generate_dungeon(
-    base_map: maze.basemap.BaseMap,
+    base_map: basemap.BaseMap,
     engine: Engine,
     floor: int,
 ) -> GameMap:
     """Generate a new dungeon map."""
     rng = engine.rng
-    map_shape = base_map.shape
-    dungeon = GameMap(engine, map_shape)
-    dungeon.entry_location = base_map.entry
-    dungeon.exit_location = base_map.exit
+    dungeon = GameMap(engine, base_map)
 
     if floor == 1 and dungeon.entry_location is not None:
         # The outside door is in a horizontal wall, one tile from the landing.
@@ -400,27 +232,7 @@ def generate_dungeon(
     if floor == 1 and dungeon.starting_location is not None:
         dungeon.room_plans = plan_kitchen_neighborhood(base_map, dungeon.starting_location)
 
-    room_styles = style_rooms(base_map, dungeon.room_plans, rng=rng)
-    room_grid = paint_floors(
-        base_map=base_map,
-        dungeon=dungeon,
-        room_styles=room_styles,
-        rng=rng
-    )
-    paint_doors(
-        base_map=base_map,
-        room_grid=room_grid,
-        dungeon=dungeon,
-        room_styles=room_styles,
-        rng=rng
-    )
-    paint_walls(
-        base_map=base_map,
-        room_grid=room_grid,
-        dungeon=dungeon,
-        room_styles=room_styles,
-        rng=rng
-    )
+    dungeon.room_styles = style_rooms(base_map, dungeon.room_plans, rng)
 
     # Get only the non-corridor rooms.
     rooms = [r for r in base_map.rooms if not r.is_corridor()]
