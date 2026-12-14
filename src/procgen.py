@@ -230,7 +230,7 @@ def generate_dungeon(
             dungeon.starting_location = (x, y - 1)
 
     if floor == 1 and dungeon.starting_location is not None:
-        dungeon.room_plans = plan_kitchen_neighborhood(base_map, dungeon.starting_location)
+        dungeon.room_plans = plan_kitchen_neighborhood(base_map, dungeon.starting_location, rng)
 
     dungeon.room_styles = style_rooms(base_map, dungeon.room_plans, rng)
 

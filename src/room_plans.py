@@ -3,6 +3,8 @@
 from collections import deque
 from dataclasses import dataclass
 
+from numpy.random import Generator
+
 from entity import Fixture
 import entity_factories
 import graphics
@@ -10,8 +12,7 @@ from maze.basemap import BaseMap, Tile
 
 
 Position = tuple[int, int]
-# Prefer the north wall, where the fronts of the furniture read best.
-CARDINAL = ((0, -1), (-1, 0), (1, 0), (0, 1))
+CARDINAL = ((0, -1), (1, 0), (0, 1), (-1, 0))
 
 
 @dataclass(frozen=True)
@@ -47,7 +48,9 @@ class RoomPlan:
     furniture: tuple[Position, ...]
 
 
-def plan_kitchen_neighborhood(base_map: BaseMap, start: Position) -> dict[int, RoomPlan]:
+def plan_kitchen_neighborhood(
+    base_map: BaseMap, start: Position, rng: Generator
+) -> dict[int, RoomPlan]:
     """Find a kitchen and a directly connected pantry near the entrance."""
     rooms = {room.id: room for room in base_map.rooms}
     start_id = next(room.id for room in rooms.values() if start in room.tiles())
@@ -86,48 +89,53 @@ def plan_kitchen_neighborhood(base_map: BaseMap, start: Position) -> dict[int, R
         ),
         key=lambda room_id: (distances[room_id], room_id),
     )
-    pantry_plans: dict[int, RoomPlan] = {}
+    pantry_layouts: dict[int, list[tuple[Position, ...]]] = {}
     for room_id in candidates:
         if room_id in stair_route:
             continue
-        pantry = fit_room(base_map, rooms[room_id].tiles(), approaches[room_id], "pantry")
-        if pantry is not None:
-            pantry_plans[room_id] = pantry
+        layouts = wall_runs(base_map, rooms[room_id].tiles(), approaches[room_id], "pantry")
+        if layouts:
+            pantry_layouts[room_id] = layouts
 
+    if not pantry_layouts:
+        return {}
+
+    plans = {}
+    pantry_id = next(iter(pantry_layouts))
     for kitchen_id in candidates:
         pantry_ids = [
-            room_id for room_id in rooms[kitchen_id].connection_ids() & pantry_plans.keys()
+            room_id for room_id in rooms[kitchen_id].connection_ids() & pantry_layouts.keys()
             if distances[room_id] > distances[kitchen_id]
         ]
         if not pantry_ids:
             continue
-        kitchen = fit_room(base_map, rooms[kitchen_id].tiles(), approaches[kitchen_id], "kitchen")
-        if kitchen is None:
+        layouts = wall_runs(base_map, rooms[kitchen_id].tiles(), approaches[kitchen_id], "kitchen")
+        if not layouts:
             continue
         pantry_id = min(pantry_ids, key=lambda room_id: (
             len(rooms[room_id].connection_ids()), rooms[room_id].area(), room_id
         ))
-        return {kitchen_id: kitchen, pantry_id: pantry_plans[pantry_id]}
+        plans[kitchen_id] = RoomPlan("kitchen", layouts[rng.integers(len(layouts))])
+        break
 
-    if pantry_plans:
-        room_id = next(iter(pantry_plans))
-        return {room_id: pantry_plans[room_id]}
-    return {}
+    layouts = pantry_layouts[pantry_id]
+    plans[pantry_id] = RoomPlan("pantry", layouts[rng.integers(len(layouts))])
+    return plans
 
 
-def fit_room(
+def wall_runs(
     base_map: BaseMap, tiles: frozenset[Position], approaches: set[Position], role: str
-) -> RoomPlan | None:
-    """Fit a straight wall run while keeping the room's free tiles connected."""
-    recipe = RECIPES[role]
+) -> list[tuple[Position, ...]]:
+    """Find layouts with clear working faces and connected free tiles."""
+    fixture_count = len(RECIPES[role].furniture)
     available = tiles - approaches
-    anchors = sorted(available, key=lambda tile: (tile[1], tile[0]))
     width, height = base_map.shape
+    layouts = set()
     for dx, dy in CARDINAL:
-        for x, y in anchors:
+        for x, y in available:
             run = tuple(
                 (x + offset * abs(dy), y + offset * abs(dx))
-                for offset in range(len(recipe.furniture))
+                for offset in range(fixture_count)
             )
             if not available.issuperset(run):
                 continue
@@ -141,8 +149,10 @@ def fit_room(
             front = [(fx - dx, fy - dy) for fx, fy in run]
             if not free.issuperset(front) or not connected(free):
                 continue
-            return RoomPlan(role, run)
-    return None
+            layouts.add(run)
+            layouts.add(run[::-1])
+    # A cupboard can fit against both walls of a corner. Count that layout once.
+    return sorted(layouts)
 
 
 def connected(tiles: frozenset[Position]) -> bool:
