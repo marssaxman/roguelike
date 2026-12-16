@@ -134,6 +134,13 @@ recipe. Document when the pack permits mirroring, tinting and role variants.
    existing game. When the replacement covers controls, rendering and
    restart, remove the global composite glyph allocator.
 
+The layered renderer is playable with `./run.sh --sdl-map` on the project's
+minimum tcod version, 21.2.5. It shares the terrain painter with the console
+renderer for comparisons. The SDL path draws cached source atlases, uses a
+transparent tcod overlay for the interface, and uploads no map glyphs.
+Frozen comparisons cover the six seed-42 views below, plus the entrance and
+furnished kitchen of seed 78.
+
 ## Evidence from the review
 
 The prototype's [allocator](../src/graphics.py) stores a unique glyph for a

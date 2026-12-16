@@ -20,6 +20,7 @@ class Sheet:
     columns: int
     rows: int
     cell_px: int = 16
+    transparent_rgb: tuple[int, int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -92,7 +93,7 @@ class ArtPack:
         return _WALLS[key]
 
 
-COOZ = Sheet("Cooz_curses_square_16x16.png", 16, 16)
+COOZ = Sheet("Cooz_curses_square_16x16.png", 16, 16, transparent_rgb=(255, 0, 255))
 ODDBALL = Sheet("Oddball_16x16.png", 16, 16)
 # Oddball overrides these borders when present. Cooz provides the base glyphs.
 FRAME_OVERRIDES = (
@@ -100,7 +101,7 @@ FRAME_OVERRIDES = (
     ("│", "║"), ("└", "╚"), ("┘", "╝"),
 )
 
-_REDJACK = Sheet("Redjack17.png", 16, 16)
+_REDJACK = Sheet("Redjack17.png", 16, 16, transparent_rgb=(255, 0, 255))
 _DOOR = Sheet("DawnLike/Objects/Door0.png", 8, 6)
 _DECOR = Sheet("DawnLike/Objects/Decor0.png", 8, 22)
 _AMULET = Sheet("DawnLike/Items/Amulet.png", 8, 3)
@@ -142,8 +143,9 @@ _SPRITES = {
     SpriteId.ARMOR: Sprite((Frame(COOZ, ord("[")),)),
 }
 
-_FLOOR = Sheet("DawnLike/Objects/Floor.png", 21, 39)
-_WALL = Sheet("DawnLike/Objects/Wall.png", 20, 51)
+# Match the color keys applied by tcod to the bundled palette sheets.
+_FLOOR = Sheet("DawnLike/Objects/Floor.png", 21, 39, transparent_rgb=(211, 125, 44))
+_WALL = Sheet("DawnLike/Objects/Wall.png", 20, 51, transparent_rgb=(109, 170, 44))
 # Source-cell offsets indexed by the north/east/south/west neighbor mask.
 _FLOOR_OFFSETS = (5, 3, 25, 0, 45, 24, 42, 21, 27, 2, 26, 1, 44, 23, 43, 22)
 _WALL_OFFSETS = (21, 20, 1, 0, 20, 20, 40, 23, 1, 2, 1, 4, 42, 25, 44, 24)
@@ -218,7 +220,7 @@ class LoadedSheet:
             raise ValueError(f"{self.path}: missing tile {index}.") from exc
 
 
-def load_sheet(source: Sheet, charmap: Iterable[int] | None = None) -> LoadedSheet:
+def _read_sheet(source: Sheet) -> Image.Image:
     path = Path("assets", source.filename)
     size = source.cell_px
     expected = (source.columns * size, source.rows * size)
@@ -228,14 +230,26 @@ def load_sheet(source: Sheet, charmap: Iterable[int] | None = None) -> LoadedShe
                 f"{path}: expected a {expected[0]}×{expected[1]} tilesheet, "
                 f"found {image.width}×{image.height}."
             )
-        if charmap is None:
-            # libtcod reserves codepoint zero. Read the first indexed cell directly.
-            first_tile = np.array(image.crop((0, 0, size, size)).convert("RGBA"))
+        return image.convert("RGBA")
 
+
+def load_atlas(source: Sheet) -> NDArray[np.uint8]:
+    """Load source pixels for SDL, including the color key on older sheets."""
+    pixels = np.array(_read_sheet(source))
+    if source.transparent_rgb is not None:
+        pixels[np.all(pixels[:, :, :3] == source.transparent_rgb, axis=2)] = 0
+    return pixels
+
+
+def load_sheet(source: Sheet, charmap: Iterable[int] | None = None) -> LoadedSheet:
+    path = Path("assets", source.filename)
+    image = _read_sheet(source)
     sheet = tcod.tileset.load_tilesheet(
         path, source.columns, source.rows,
         range(source.columns * source.rows) if charmap is None else charmap,
     )
     if charmap is None:
-        sheet[0] = first_tile
+        # libtcod reserves codepoint zero. Read the first indexed cell directly.
+        size = source.cell_px
+        sheet[0] = np.array(image.crop((0, 0, size, size)))
     return LoadedSheet(path, sheet)

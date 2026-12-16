@@ -11,6 +11,8 @@ from numpy.typing import NDArray
 from art_ids import Facing, FloorMaterial, Neighbors, SpriteId, WallMaterial
 from art_pack import BUNDLED, COOZ, FRAME_OVERRIDES, ODDBALL, Frame, Material, load_sheet
 from components.appearance import Appearance
+from map_painter import MaterialTile, Terrain
+import tile_types
 
 _Glyphs = dict[int, NDArray[np.uint8]]
 _tileset: tcod.tileset.Tileset
@@ -18,26 +20,12 @@ PUA_BEGIN = 0xE000
 PUA_END = 0xF8FF
 
 
-@dataclass(frozen=True)
-class TerrainGlyphs:
-    first: int
-
-    def pick(
-        self, *, left: bool = False, above: bool = False,
-        right: bool = False, below: bool = False,
-    ) -> int:
-        neighbors = (
-            left * Neighbors.WEST + above * Neighbors.NORTH
-            + right * Neighbors.EAST + below * Neighbors.SOUTH
-        )
-        return self.first + neighbors
-
-
 # Codepoints are internal to the console adapter. World data uses art names.
+@cache
 def _console_glyphs() -> tuple[
     dict[tuple[SpriteId, Facing, int], int],
-    dict[FloorMaterial, TerrainGlyphs],
-    dict[WallMaterial, TerrainGlyphs],
+    dict[FloorMaterial, int],
+    dict[WallMaterial, int],
     int,
 ]:
     codes = count(PUA_BEGIN)
@@ -50,13 +38,12 @@ def _console_glyphs() -> tuple[
                 sprite_glyphs[key, facing, index] = next(codes)
 
     next_terrain = count(next(codes), 16)
-    floors = {material: TerrainGlyphs(next(next_terrain)) for material in FloorMaterial}
-    walls = {material: TerrainGlyphs(next(next_terrain)) for material in WallMaterial}
+    floors = {material: next(next_terrain) for material in FloorMaterial}
+    walls = {material: next(next_terrain) for material in WallMaterial}
     return sprite_glyphs, floors, walls, next(next_terrain)
 
 
-_SPRITE_GLYPHS, FLOORS, WALLS, _FIRST_COMPOSITE_GLYPH = _console_glyphs()
-_next_codepoint = _FIRST_COMPOSITE_GLYPH
+_next_codepoint: int
 
 
 def _alloc() -> int:
@@ -68,9 +55,10 @@ def _alloc() -> int:
 
 
 def sprite_glyph(key: SpriteId, facing: Facing = Facing.LEFT, frame: int = 0) -> int:
+    sprite_glyphs, _, _, _ = _console_glyphs()
     sprite = BUNDLED.sprite(key)
     resolved_facing = facing if sprite.mirror_right else Facing.LEFT
-    return _SPRITE_GLYPHS[key, resolved_facing, frame % len(sprite.frames)]
+    return sprite_glyphs[key, resolved_facing, frame % len(sprite.frames)]
 
 
 def animate(appearance: Appearance, elapsed_ms: float) -> None:
@@ -82,8 +70,8 @@ def animate(appearance: Appearance, elapsed_ms: float) -> None:
             appearance.frame = (appearance.frame + 1) % len(sprite.frames)
 
 
-def build_console_tileset() -> tcod.tileset.Tileset:
-    """Assemble text glyphs and the catalog's sprites for a new console."""
+def build_ui_tileset() -> tcod.tileset.Tileset:
+    """Assemble the font and border glyphs shared by both presentation paths."""
     cp437 = tcod.tileset.CHARMAP_CP437
     tileset = load_sheet(COOZ, cp437).tiles
     oddball = load_sheet(ODDBALL, cp437)
@@ -93,6 +81,12 @@ def build_console_tileset() -> tcod.tileset.Tileset:
         if ord(source) in oddball.tiles
     }
 
+    return tileset
+
+
+def build_console_tileset() -> tcod.tileset.Tileset:
+    """Include map glyphs for the console comparison renderer."""
+    tileset = build_ui_tileset()
     sheet_for = cache(load_sheet)
     game_glyphs: _Glyphs = {}
 
@@ -100,21 +94,41 @@ def build_console_tileset() -> tcod.tileset.Tileset:
         pixels = sheet_for(frame.sheet)[frame.cell]
         return pixels[:, ::-1] if frame.flip_x else pixels
 
-    def add_material(glyphs: TerrainGlyphs, material: Material) -> None:
+    def add_material(first: int, material: Material) -> None:
         for index in range(16):
             pixels = pixels_for(material.frame(Neighbors(index)))
             # Warm variants use the same stone drawing with red and blue swapped.
-            game_glyphs[glyphs.first + index] = pixels[:, :, [2, 1, 0, 3]] if material.swap_red_blue else pixels
+            game_glyphs[first + index] = pixels[:, :, [2, 1, 0, 3]] if material.swap_red_blue else pixels
 
-    for floor, glyphs in FLOORS.items():
+    sprite_glyphs, floor_glyphs, wall_glyphs, _ = _console_glyphs()
+    for floor, glyphs in floor_glyphs.items():
         add_material(glyphs, BUNDLED.floor(floor))
-    for wall, glyphs in WALLS.items():
+    for wall, glyphs in wall_glyphs.items():
         add_material(glyphs, BUNDLED.wall(wall))
-    for (sprite, facing, index), glyph in _SPRITE_GLYPHS.items():
+    for (sprite, facing, index), glyph in sprite_glyphs.items():
         game_glyphs[glyph] = pixels_for(BUNDLED.sprite(sprite).frame(index, facing))
 
     tileset += game_glyphs
     return tileset
+
+
+def _material_glyph(tile: MaterialTile) -> int:
+    _, floor_glyphs, wall_glyphs, _ = _console_glyphs()
+    if isinstance(tile.material, FloorMaterial):
+        return floor_glyphs[tile.material] + tile.neighbors
+    return wall_glyphs[tile.material] + tile.neighbors
+
+
+def console_terrain(terrain: Terrain, shape: tuple[int, int]) -> NDArray:
+    window = np.full(shape, tile_types.DEFAULT, order="F")
+    for position, cell in terrain.items():
+        glyph = _material_glyph(cell.base)
+        if cell.right is not None:
+            glyph = adjoin(glyph, _material_glyph(cell.right))
+        if cell.door is not None:
+            glyph = composite(glyph, sprite_glyph(cell.door))
+        window[position] = tile_types.terrain(glyph)
+    return window
 
 
 # Recycle these supplementary private-use glyphs each frame.
@@ -146,7 +160,14 @@ def draw_combat_markers(
 def _set_combat_effect_tile(base: int, markers: list[CombatMarker], glyph: int) -> None:
     """Draw impact sparks and deflection streaks over a rendered map tile."""
     pixels = _tileset.get_tile(base)
-    height, width = pixels.shape[:2]
+    tint, strength = combat_tint(markers)
+    pixels[:, :, :3] = pixels[:, :, :3] * (1 - strength) + np.array(tint) * strength
+    for marker in markers:
+        paint_combat_marker(pixels, marker)
+    _tileset[glyph] = pixels
+
+
+def combat_tint(markers: list[CombatMarker]) -> tuple[tuple[int, int, int], float]:
     hit_frames = [marker.frame for marker in markers if marker.hit]
     if hit_frames:
         tint = (255, 73, 27)
@@ -154,30 +175,30 @@ def _set_combat_effect_tile(base: int, markers: list[CombatMarker], glyph: int) 
     else:
         tint = (56, 119, 255)
         strength = 0.28 if any(marker.frame == 0 for marker in markers) else 0.12
-    pixels[:, :, :3] = pixels[:, :, :3] * (1 - strength) + np.array(tint) * strength
+    return tint, strength
 
-    for marker in markers:
-        distance = 4 + marker.frame
-        x = width // 2 + distance * marker.dx
-        y = height // 2 + distance * marker.dy
-        if marker.hit:
-            radius = 2 - marker.frame
-            spark = (255, 245, 184, 255) if marker.frame == 0 else (255, 167, 82, 255)
-            pixels[y, x - radius:x + radius + 1] = spark
-            pixels[y - radius:y + radius + 1, x] = spark
-        else:
-            offsets = np.arange(-3 + marker.frame, 4 - marker.frame)
-            streak_x = x - marker.dy * offsets
-            streak_y = y + marker.dx * offsets
-            streak = (212, 251, 255, 255) if marker.frame == 0 else (153, 220, 255, 255)
-            backing = (57, 129, 255, 255) if marker.frame == 0 else (49, 95, 184, 255)
-            pixels[streak_y - 2 * marker.dy, streak_x - 2 * marker.dx] = (24, 36, 79, 255)
-            pixels[streak_y - marker.dy, streak_x - marker.dx] = backing
-            pixels[streak_y - marker.dy, streak_x] = backing
-            pixels[streak_y, streak_x - marker.dx] = backing
-            pixels[streak_y, streak_x] = streak
 
-    _tileset[glyph] = pixels
+def paint_combat_marker(pixels: NDArray[np.uint8], marker: CombatMarker) -> None:
+    height, width = pixels.shape[:2]
+    distance = 4 + marker.frame
+    x = width // 2 + distance * marker.dx
+    y = height // 2 + distance * marker.dy
+    if marker.hit:
+        radius = 2 - marker.frame
+        spark = (255, 245, 184, 255) if marker.frame == 0 else (255, 167, 82, 255)
+        pixels[y, x - radius:x + radius + 1] = spark
+        pixels[y - radius:y + radius + 1, x] = spark
+    else:
+        offsets = np.arange(-3 + marker.frame, 4 - marker.frame)
+        streak_x = x - marker.dy * offsets
+        streak_y = y + marker.dx * offsets
+        streak = (212, 251, 255, 255) if marker.frame == 0 else (153, 220, 255, 255)
+        backing = (57, 129, 255, 255) if marker.frame == 0 else (49, 95, 184, 255)
+        pixels[streak_y - 2 * marker.dy, streak_x - 2 * marker.dx] = (24, 36, 79, 255)
+        pixels[streak_y - marker.dy, streak_x - marker.dx] = backing
+        pixels[streak_y - marker.dy, streak_x] = backing
+        pixels[streak_y, streak_x - marker.dx] = backing
+        pixels[streak_y, streak_x] = streak
 
 
 @lru_cache(maxsize=None)
@@ -221,7 +242,7 @@ def set_render_tileset(tileset: tcod.tileset.Tileset) -> None:
     """Bind a freshly assembled tileset for runtime drawing in a new console."""
     global _tileset, _next_codepoint, _combat_glyph_buffer
     _tileset = tileset
-    _next_codepoint = _FIRST_COMPOSITE_GLYPH
+    _, _, _, _next_codepoint = _console_glyphs()
     _combat_glyph_buffer = 0
     composite.cache_clear()
     adjoin.cache_clear()

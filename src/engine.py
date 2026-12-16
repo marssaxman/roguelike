@@ -117,7 +117,9 @@ class Engine:
     def render(self, console: Console) -> None:
         map_height = console.height - render_functions.HUD_HEIGHT
         self.game_map.render(console.rgb[:, :map_height])
+        self.render_hud(console)
 
+    def render_hud(self, console: Console) -> None:
         status_width = 20
         log_x = status_width + 1
         log_height = 5

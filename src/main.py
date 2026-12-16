@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 import traceback
 import tcod
 from tcod import lib
@@ -8,6 +9,7 @@ import setup_game
 import input_handlers
 import graphics
 from opening_screen import OpeningScreen
+from sdl_game import SDLGame
 
 
 def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
@@ -17,7 +19,7 @@ def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
         print("Game saved.")
 
 
-def main() -> None:
+def main(*, sdl_map: bool = False) -> None:
     # SDL emits routine driver and application details during startup.
     lib.SDL_SetLogPriorities(lib.SDL_LOG_PRIORITY_WARN)
 
@@ -25,8 +27,11 @@ def main() -> None:
     screen_width = 60
     screen_height = 32
 
-    tileset = graphics.build_console_tileset()
-    graphics.set_render_tileset(tileset)
+    if sdl_map:
+        tileset = graphics.build_ui_tileset()
+    else:
+        tileset = graphics.build_console_tileset()
+        graphics.set_render_tileset(tileset)
     handler: input_handlers.BaseEventHandler = setup_game.MainMenu()
 
     # create a terminal window to put the game interface in
@@ -46,6 +51,9 @@ def main() -> None:
         root_console = tcod.console.Console(
             screen_width, screen_height, order="F"
         )
+        renderer = context.sdl_renderer
+        assert renderer is not None
+        sdl_game = SDLGame(renderer, tileset, screen_width, screen_height) if sdl_map else None
         # take over the whole screen - no window chrome
         window = context.sdl_window
         if window:
@@ -54,9 +62,10 @@ def main() -> None:
         try:
             while True:
                 if isinstance(handler, OpeningScreen):
-                    renderer = context.sdl_renderer
-                    assert renderer is not None
                     handler.draw(renderer, tileset)
+                    renderer.present()
+                elif sdl_game is not None and isinstance(handler, input_handlers.EventHandler):
+                    sdl_game.draw(handler, root_console)
                     renderer.present()
                 else:
                     root_console.clear()
@@ -76,7 +85,12 @@ def main() -> None:
                             if not event.repeat:
                                 window.fullscreen = not window.fullscreen
                             continue
-                        if not isinstance(handler, OpeningScreen):
+                        if sdl_game is not None and isinstance(handler, input_handlers.EventHandler):
+                            converted = sdl_game.convert_event(event, handler.engine.game_map)
+                            if converted is None:
+                                continue
+                            event = converted
+                        elif not isinstance(handler, OpeningScreen):
                             event = context.convert_event(event)
                         handler = handler.handle_events(event)
                 except Exception:  # Handle exceptions in game.
@@ -99,8 +113,12 @@ def main() -> None:
         finally:
             if isinstance(handler, OpeningScreen):
                 handler.release_textures()
+            # Release the game's textures while their renderer is still alive.
+            sdl_game = None
 
 
 # python magic to call the main function when the program begins
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--sdl-map", action="store_true", help="draw the map with SDL layers")
+    main(sdl_map=parser.parse_args().sdl_map)

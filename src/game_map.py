@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Iterable, Iterator, Optional, Tuple, Any, TYPE_CHECKING
 from numpy.typing import NDArray
 import time
 import numpy as np  # type: ignore
-from tcod.console import Console
 
 from entity import Actor, Item
 from map_painter import paint_terrain
@@ -20,6 +20,33 @@ if TYPE_CHECKING:
 
 HIT_EFFECT_DURATION = 0.24
 MISS_EFFECT_DURATION = 0.40
+
+
+@dataclass(frozen=True)
+class MapViewport:
+    left: int
+    top: int
+    right: int
+    bottom: int
+    screen_x: int
+    screen_y: int
+
+    @property
+    def width(self) -> int:
+        return self.right - self.left
+
+    @property
+    def height(self) -> int:
+        return self.bottom - self.top
+
+    def contains(self, x: int, y: int) -> bool:
+        return self.left <= x < self.right and self.top <= y < self.bottom
+
+    def contains_screen(self, x: float, y: float) -> bool:
+        return (
+            self.screen_x <= x < self.screen_x + self.width
+            and self.screen_y <= y < self.screen_y + self.height
+        )
 
 
 class GameMap:
@@ -171,105 +198,30 @@ class GameMap:
         return (left, top, right, bottom)
 
 
-    def render(self, window: NDArray[Any]) -> None:
-        """
-        Renders the map into the given tile buffer.
+    def prepare_viewport(self, width: int, height: int) -> MapViewport:
+        left, top, right, bottom = self.get_viewport((width, height))
+        screen_x = (width - (right - left)) // 2
+        screen_y = (height - (bottom - top)) // 2
+        self.render_origin = left - screen_x, top - screen_y
+        return MapViewport(left, top, right, bottom, screen_x, screen_y)
 
-        If the map is larger than the buffer, attempt to center the viewpoint
-        on the player. If the map is smaller than the buffer, letterbox it
-        with the SHROUD texture.
-
-        Tiles which are currently visible will be rendered with their "light"
-        style; tiles which have previously been visible will be rendered with
-        "dark" style; everything else will be drawn under "SHROUD".
-        """
-        # Get the bounding box of the viewport, in map coordinates, sized to
-        # match the display window.
-        view_rect = self.get_viewport(window.shape)
-        view_left, view_top, view_right, view_bottom = view_rect
-        views_horz = slice(view_left, view_right)
-        views_vert = slice(view_top, view_bottom)
-
-        # Get views on the map, sized & positioned to match the viewport.
-        # Select the display style for each tile based on its visibility.
-        if self.terrain_graphics is None:
-            self.terrain_graphics = paint_terrain(self.base_map, self.room_styles)
-        view_tiles = self.terrain_graphics[views_horz, views_vert]
-        view_visible = self.visible[views_horz, views_vert]
-        view_explored = self.explored[views_horz, views_vert]
-        style_tiles = np.select(
-            condlist=[view_visible, view_explored],
-            choicelist=[view_tiles["light"], view_tiles["dark"]],
-            default=tile_types.SHROUD,
-        )
-
-        # Render the styled tiles to the window. If the tiled area is smaller
-        # than the window, letterbox it filling with SHROUD.
-        win_width, win_height = window.shape
-        view_width, view_height = style_tiles.shape
-        adjust_x, adjust_y = view_left, view_top
-        win_horz = slice(0, win_width)
-        win_vert = slice(0, win_height)
-        if win_width > view_width:
-            gap = (win_width - view_width) // 2
-            adjust_x -= gap
-            # draw left side letterbox
-            window[0:gap, :] = tile_types.SHROUD
-            # position viewport in the center of the window
-            win_horz = slice(gap, view_width + gap)
-            # draw right side letterbox
-            window[view_width + gap:, :] = tile_types.SHROUD
-        if win_height > view_height:
-            gap = (win_height - view_height) // 2
-            adjust_y -= gap
-            # draw letterbox above
-            window[:, :gap] = tile_types.SHROUD
-            # position viewport in the center of the window
-            win_vert = slice(gap, view_height + gap)
-            # draw letterbox below
-            window[:, view_height + gap:] = tile_types.SHROUD
-        # Draw the map contents.
-        window[win_horz, win_vert] = style_tiles
-
-        # Draw visible entities in priority order on top of the rendered tiles.
-        entities_sorted_for_rendering = sorted(
-            self.entities, key=lambda x: x.render_order.value
-        )
-        now = time.monotonic()
+    def render_entities(self, viewport: MapViewport, now: float) -> Iterator[Entity]:
         elapsed_ms = 0.0
         if self.last_animate_time is not None:
             elapsed_ms = max(0.0, (now - self.last_animate_time) * 1000)
         self.last_animate_time = now
-        for entity in entities_sorted_for_rendering:
-            # Only render mobile entities which are currently visible; other
-            # entities we'll draw if they have ever been explored.
+        for entity in sorted(self.entities, key=lambda entity: entity.render_order.value):
             if self.visible[entity.x, entity.y]:
                 if elapsed_ms:
                     graphics.animate(entity.appearance, elapsed_ms)
-            elif entity.mobile:
+            elif entity.mobile or not self.explored[entity.x, entity.y]:
                 continue
-            elif not self.explored[entity.x, entity.y]:
-                continue
-            appearance = entity.appearance
-            char = graphics.sprite_glyph(appearance.sprite, appearance.facing, appearance.frame)
-            # Keep the cell's visibility shading. The catalog consumer can also read appearance.tint.
-            x, y = entity.x - adjust_x, entity.y - adjust_y
-            if x < 0 or y < 0 or x >= window.shape[0] or y >= window.shape[1]:
-                continue
-            # composite the new tile onto the existing one
-            bg_char = window[x, y][0]
-            new_char = graphics.composite(bg_char, char)
-            window[x, y][0] = new_char
+            if viewport.contains(entity.x, entity.y):
+                yield entity
 
-        # Save the map-relative coordinate for the origin point in the
-        # rendering window. This value can then be added to a position within
-        # the window to find out which map tile it represents.
-        self.render_origin = adjust_x, adjust_y
-        if self.combat_effects:
-            self._render_combat_effects(window)
-
-    def _render_combat_effects(self, window: NDArray[Any]) -> None:
-        now = time.monotonic()
+    def combat_markers(
+        self, viewport: MapViewport, now: float,
+    ) -> dict[tuple[int, int], list[graphics.CombatMarker]]:
         markers_by_tile: dict[tuple[int, int], list[graphics.CombatMarker]] = {}
         for key, (started_at, hit) in list(self.combat_effects.items()):
             x, y, dx, dy = key
@@ -278,13 +230,37 @@ class GameMap:
             if age >= duration or not self.visible[x, y]:
                 del self.combat_effects[key]
                 continue
-            screen_x, screen_y = self.translate_to_window((x, y))
-            if 0 <= screen_x < window.shape[0] and 0 <= screen_y < window.shape[1]:
+            if viewport.contains(x, y):
                 frame = int(age >= duration / 2)
-                markers_by_tile.setdefault((screen_x, screen_y), []).append(
-                    graphics.CombatMarker(dx, dy, hit, frame)
-                )
+                position = self.translate_to_window((x, y))
+                markers_by_tile.setdefault(position, []).append(graphics.CombatMarker(dx, dy, hit, frame))
+        return markers_by_tile
 
+    def render(self, window: NDArray[Any]) -> None:
+        """Draw the console map used for renderer comparisons."""
+        viewport = self.prepare_viewport(*window.shape)
+        world = np.s_[viewport.left:viewport.right, viewport.top:viewport.bottom]
+        screen = np.s_[
+            viewport.screen_x:viewport.screen_x + viewport.width,
+            viewport.screen_y:viewport.screen_y + viewport.height,
+        ]
+        if self.terrain_graphics is None:
+            terrain = paint_terrain(self.base_map, self.room_styles)
+            self.terrain_graphics = graphics.console_terrain(terrain, (self.width, self.height))
+        terrain_tiles = self.terrain_graphics[world]
+        window[:] = tile_types.SHROUD
+        window[screen] = np.select(
+            [self.visible[world], self.explored[world]],
+            [terrain_tiles["light"], terrain_tiles["dark"]],
+            default=tile_types.SHROUD,
+        )
+        now = time.monotonic()
+        for entity in self.render_entities(viewport, now):
+            appearance = entity.appearance
+            glyph = graphics.sprite_glyph(appearance.sprite, appearance.facing, appearance.frame)
+            position = self.translate_to_window((entity.x, entity.y))
+            window[position]["ch"] = graphics.composite(window[position]["ch"], glyph)
+
+        markers_by_tile = self.combat_markers(viewport, now)
         if markers_by_tile:
             graphics.draw_combat_markers(window, markers_by_tile)
-

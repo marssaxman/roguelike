@@ -160,8 +160,11 @@ class EventHandler(BaseEventHandler):
         if self.engine.game_map.in_bounds(x, y):
             self.engine.mouse_location = x, y
 
-    def on_render(self, console: tcod.console.Console) -> None:
-        self.engine.render(console)
+    def on_render(self, console: tcod.console.Console, *, draw_map: bool = True) -> None:
+        if draw_map:
+            self.engine.render(console)
+        else:
+            self.engine.render_hud(console)
 
 
 class AskUserEventHandler(EventHandler):
@@ -191,11 +194,24 @@ class AskUserEventHandler(EventHandler):
         """
         return MainGameEventHandler(self.engine)
 
+
+def _opaque_background(console: tcod.Console, x: int, y: int, width: int, height: int) -> None:
+    """Make a panel opaque on the transparent SDL overlay."""
+    console.rgba["bg"][max(0, x):max(0, x + width), max(0, y):max(0, y + height), 3] = 255
+
+
+def _draw_titled_panel(console: tcod.Console, x: int, y: int, width: int, height: int, title: str) -> None:
+    _opaque_background(console, x, y, width, height)
+    console.draw_frame(x, y, width, height, fg=color.white, bg=color.black)
+    label = f" {title} "
+    console.print(x=x + (width - len(label)) // 2, y=y, text=label, fg=color.black, bg=color.white)
+
+
 class CharacterScreenEventHandler(AskUserEventHandler):
     TITLE = "Character Information"
 
-    def on_render(self, console: tcod.Console) -> None:
-        super().on_render(console)
+    def on_render(self, console: tcod.Console, *, draw_map: bool = True) -> None:
+        super().on_render(console, draw_map=draw_map)
 
         width = len(self.TITLE) + 4
         height = 7
@@ -205,17 +221,7 @@ class CharacterScreenEventHandler(AskUserEventHandler):
         else:
             x = 1
         y = 1
-
-        console.draw_frame(
-            x=x,
-            y=y,
-            width=width,
-            height=height,
-            title=self.TITLE,
-            clear=True,
-            fg=(255, 255, 255),
-            bg=(0, 0, 0),
-        )
+        _draw_titled_panel(console, x, y, width, height, self.TITLE)
 
         console.print(
             x=x + 1, y=y + 1, text=f"Level: {self.engine.player.level.current_level}"
@@ -240,8 +246,8 @@ class CharacterScreenEventHandler(AskUserEventHandler):
 class LevelUpEventHandler(AskUserEventHandler):
     TITLE = "Level Up"
 
-    def on_render(self, console: tcod.Console) -> None:
-        super().on_render(console)
+    def on_render(self, console: tcod.Console, *, draw_map: bool = True) -> None:
+        super().on_render(console, draw_map=draw_map)
 
         width = 35
         height = 8
@@ -251,17 +257,7 @@ class LevelUpEventHandler(AskUserEventHandler):
         else:
             x = 1
         y = 1
-
-        console.draw_frame(
-            x=x,
-            y=y,
-            width=width,
-            height=height,
-            title=self.TITLE,
-            clear=True,
-            fg=(255, 255, 255),
-            bg=(0, 0, 0),
-        )
+        _draw_titled_panel(console, x, y, width, height, self.TITLE)
 
         console.print(x=x + 1, y=1, text="Congratulations! You level up!")
         console.print(x=x + 1, y=2, text="Select an attribute to increase.")
@@ -338,9 +334,9 @@ class InventoryHandler(AskUserEventHandler):
             return actions.EquipAction(player, item)
         return None
 
-    def on_render(self, console: tcod.console.Console) -> None:
+    def on_render(self, console: tcod.console.Console, *, draw_map: bool = True) -> None:
         """Draw the pack above the HUD, on the side away from the player."""
-        super().on_render(console)
+        super().on_render(console, draw_map=draw_map)
         player = self.engine.player
         items = player.inventory.items
         width = 23
@@ -349,6 +345,7 @@ class InventoryHandler(AskUserEventHandler):
         x = console.width - width - 1 if player_x < console.width // 2 else 1
         y = console.height - HUD_HEIGHT - height
         frame_color = (139, 128, 0)
+        _opaque_background(console, x, y, width, height)
         console.draw_frame(x, y, width, height, fg=frame_color, bg=color.black)
         console.print(x + 2, y, " Inventory ", fg=frame_color)
 
@@ -370,9 +367,11 @@ class SelectIndexHandler(AskUserEventHandler):
         player = self.engine.player
         engine.mouse_location = player.x, player.y
 
-    def on_render(self, console: tcod.Console) -> None:
-        """Highlight the tile under the cursor."""
-        super().on_render(console)
+    def on_render(self, console: tcod.Console, *, draw_map: bool = True) -> None:
+        """Highlight the tile under the cursor on the console map."""
+        super().on_render(console, draw_map=draw_map)
+        if not draw_map:
+            return
         map_loc = self.engine.mouse_location
         x, y = self.engine.game_map.translate_to_window(map_loc)
         if x < 0 or x >= console.rgb.shape[0]:
@@ -463,9 +462,9 @@ class AreaRangedAttackHandler(SelectIndexHandler):
         self.radius = radius
         self.callback = callback
 
-    def on_render(self, console: tcod.Console) -> None:
+    def on_render(self, console: tcod.Console, *, draw_map: bool = True) -> None:
         """Highlight the tile under the cursor."""
-        super().on_render(console)
+        super().on_render(console, draw_map=draw_map)
 
         map_loc = self.engine.mouse_location
         x, y = self.engine.game_map.translate_to_window(map_loc)
@@ -528,11 +527,13 @@ class MainGameEventHandler(EventHandler):
         return action
 
 class GameOverEventHandler(EventHandler):
-    def on_render(self, console: tcod.console.Console) -> None:
-        super().on_render(console)
+    def on_render(self, console: tcod.console.Console, *, draw_map: bool = True) -> None:
+        super().on_render(console, draw_map=draw_map)
         victory = self.engine.outcome is RunOutcome.VICTORY
+        label = " Victory " if victory else " Defeat "
+        _opaque_background(console, console.width // 2 - len(label) // 2, 0, len(label), 1)
         console.print(
-            console.width // 2, 0, " Victory " if victory else " Defeat ",
+            console.width // 2, 0, label,
             fg=color.welcome_text if victory else color.player_die,
             bg=color.black, alignment=libtcodpy.CENTER,
         )
@@ -568,15 +569,15 @@ class HistoryViewer(EventHandler):
         self.log_length = len(engine.message_log.messages)
         self.cursor = self.log_length - 1
 
-    def on_render(self, console: tcod.console.Console) -> None:
-        super().on_render(console)  # Draw the main state as the background.
+    def on_render(self, console: tcod.console.Console, *, draw_map: bool = True) -> None:
+        super().on_render(console, draw_map=draw_map)  # Draw the main state as the background.
 
         log_console = tcod.console.Console(console.width - 6, console.height - 6)
 
         # Draw a frame with a custom banner title.
         log_console.draw_frame(0, 0, log_console.width, log_console.height)
-        log_console.print_box(
-            0, 0, log_console.width, 1, "Message history", alignment=libtcodpy.CENTER
+        log_console.print(
+            x=0, y=0, width=log_console.width, height=1, text="Message history", alignment=libtcodpy.CENTER,
         )
 
         # Render the message log using the cursor parameter.

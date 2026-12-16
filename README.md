@@ -59,6 +59,7 @@ Run `./develop.sh` to install the game and development dependencies into
 With the project's Python environment installed, run `./run.sh` from the
 repository root. Use **N** to see the castle for a new game, then **Enter**
 to go inside or **Esc** to return to the menu. **F11** toggles fullscreen.
+Run `./run.sh --sdl-map` to play with the layered SDL map renderer.
 Use arrows or the number pad to move,
 **Z** to pick up, **E** for inventory, **A** to use or equip, **D** to drop,
 **/** to look, **V** for history and **.** to wait. Walk into stairs and the
