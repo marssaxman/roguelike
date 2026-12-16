@@ -7,6 +7,7 @@ import pickle
 import traceback
 from typing import Optional
 import numpy as np
+from PIL import Image
 import time
 
 import tcod
@@ -19,8 +20,9 @@ from game_world import GameWorld
 import input_handlers
 
 
-# Load the background image and remove the alpha channel.
-background_image = tcod.image.load("assets/menu_background.png")[:, :, :3]
+# The menu's semigraphics use RGB pixels.
+with Image.open("assets/menu_background.png") as image:
+    background_image = np.asarray(image.convert("RGB"))
 
 
 def new_game() -> Engine:

@@ -1,4 +1,4 @@
 tcod>=21.2.5,<22
 # tcod's tileset uses the copy argument added to ndarray.reshape in NumPy 2.1.
 numpy>=2.1,<3
-
+Pillow>=9.1.0

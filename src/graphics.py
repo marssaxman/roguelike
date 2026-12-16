@@ -4,6 +4,7 @@ from components import appearance
 from dataclasses import dataclass
 from functools import lru_cache
 import numpy as np
+from PIL import Image
 
 """
 Load the graphic tiles we will use from the files in the assets directory.
@@ -73,7 +74,7 @@ class TileGroup:
         for code in self._codes:
             old = tileset.get_tile(code)
             new = old[:, :, [2,1,0,3]]
-            tileset.set_tile(code, new)
+            tileset[code] = new
 
 
 class FloorTiles(TileGroup):
@@ -86,7 +87,7 @@ class FloorTiles(TileGroup):
         offsets = [5, 3, 25, 0, 45, 24, 42, 21, 27, 2, 26, 1, 44, 23, 43, 22]
         for i in range(16):
             tile = floorpng.get_tile(start + offsets[i])
-            tileset.set_tile(self._codes[i], tile)
+            tileset[self._codes[i]] = tile
 
 
 class WallTiles(TileGroup):
@@ -98,7 +99,7 @@ class WallTiles(TileGroup):
         offsets = [21, 20, 1, 0, 20, 20, 40, 23, 1, 2, 1, 4, 42, 25, 44, 24]
         for i in range(16):
             tile = wallpng.get_tile(start + offsets[i])
-            tileset.set_tile(self._codes[i], tile)
+            tileset[self._codes[i]] = tile
 
 
 def _actor_appearance(quad):
@@ -244,7 +245,7 @@ def _set_combat_effect_tile(base: int, markers: list[CombatMarker], glyph: int) 
             pixels[streak_y, streak_x - marker.dx] = backing
             pixels[streak_y, streak_x] = streak
 
-    _tileset.set_tile(glyph, pixels)
+    _tileset[glyph] = pixels
 
 
 @lru_cache(maxsize=None)
@@ -253,21 +254,19 @@ def composite(below: int, above: int):
     global _tileset
     below_tile = _tileset.get_tile(below)
     above_tile = _tileset.get_tile(above)
-    # Extract the RGB channels
-    srcRGB = above_tile[...,:3]
-    dstRGB = below_tile[...,:3]
-    # Extract the alpha channels and normalise to range 0..1
-    srcA = above_tile[...,3]/255.0
-    dstA = below_tile[...,3]/255.0
-    # Work out resultant alpha channel
-    outA = srcA + dstA*(1-srcA)
-    # Work out resultant RGB
-    outRGB = (srcRGB*srcA[...,np.newaxis] + dstRGB*dstA[...,np.newaxis]*(1-srcA[...,np.newaxis])) / outA[...,np.newaxis]
-    # Merge RGB and alpha (scaled back up to 0..255) back into single image
-    outRGBA = np.dstack((outRGB,outA*255)).astype(np.uint8)
+    source_rgb = above_tile[..., :3]
+    dest_rgb = below_tile[..., :3]
+    # Keep the alpha axis for broadcasting over RGB.
+    source_alpha = above_tile[..., 3:] / 255.0
+    dest_alpha = below_tile[..., 3:] / 255.0
+    alpha = source_alpha + dest_alpha * (1 - source_alpha)
+    rgb_sum = source_rgb * source_alpha + dest_rgb * dest_alpha * (1 - source_alpha)
+    # Pixels with zero alpha in both layers stay transparent black.
+    rgb = np.divide(rgb_sum, alpha, out=np.zeros_like(rgb_sum), where=alpha != 0)
+    out_rgba = np.dstack((rgb, alpha * 255)).astype(np.uint8)
     # Allocate a new codepoint and store the new tile image
     out_code = _alloc()
-    _tileset.set_tile(out_code, outRGBA)
+    _tileset[out_code] = out_rgba
     return out_code
 
 @lru_cache(maxsize=None)
@@ -282,32 +281,40 @@ def adjoin(left: int, right: int):
     outRGBA[::,:half_width,...] = left_tile[::,:half_width,...]
     outRGBA[::,half_width:,...] = right_tile[::,half_width:,...]
     out_code = _alloc()
-    _tileset.set_tile(out_code, outRGBA)
+    _tileset[out_code] = outRGBA
     return out_code
 
 def _set_mirrored(tileset, left_right, image):
     left, right = left_right
-    tileset.set_tile(left, image)
-    tileset.set_tile(right, image[...,::-1,:])
+    tileset[left] = image
+    tileset[right] = image[...,::-1,:]
+
+
+def _load_sheet_with_first_tile(path: str, columns: int, rows: int) -> tcod.tileset.Tileset:
+    sheet = tcod.tileset.load_tilesheet(path, columns, rows, range(columns * rows))
+    # libtcod's sheet loader reserves the first tile as its default blank.
+    with Image.open(path) as image:
+        first_tile = image.crop((0, 0, sheet.tile_width, sheet.tile_height)).convert("RGBA")
+        sheet[0] = np.asarray(first_tile)
+    return sheet
+
 
 def load_into(tileset):
     """Load all the graphics we might use and assign them codepoints."""
     global _tileset
     _tileset = tileset
 
-    door_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Objects/Door0.png", 8, 6, range(48)
-    )
-    tileset.set_tile(DOOR_H, door_tiles.get_tile(0))
-    tileset.set_tile(DOOR_V, door_tiles.get_tile(1))
-    tileset.set_tile(door_outside.char, door_tiles.get_tile(45))
+    door_tiles = _load_sheet_with_first_tile("assets/DawnLike/Objects/Door0.png", 8, 6)
+    tileset[DOOR_H] = door_tiles.get_tile(0)
+    tileset[DOOR_V] = door_tiles.get_tile(1)
+    tileset[door_outside.char] = door_tiles.get_tile(45)
 
     decor_tiles = tcod.tileset.load_tilesheet(
         "assets/DawnLike/Objects/Decor0.png", 8, 22, range(8*22)
     )
-    tileset.set_tile(pantry_shelves.char, decor_tiles.get_tile(4 * 8 + 3))
-    tileset.set_tile(kitchen_oven.char, decor_tiles.get_tile(5 * 8 + 1))
-    tileset.set_tile(kitchen_counter.char, decor_tiles.get_tile(5 * 8 + 3))
+    tileset[pantry_shelves.char] = decor_tiles.get_tile(4 * 8 + 3)
+    tileset[kitchen_oven.char] = decor_tiles.get_tile(5 * 8 + 1)
+    tileset[kitchen_counter.char] = decor_tiles.get_tile(5 * 8 + 3)
 
     floor_tiles = tcod.tileset.load_tilesheet(
         "assets/DawnLike/Objects/Floor.png", 21, 39, range(819)
@@ -366,13 +373,9 @@ def load_into(tileset):
     WALL_STRIPE[10].load(tileset, wall_tiles, 727)
     WALL_STRIPE[11].load(tileset, wall_tiles, 734)
 
-    player0_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Characters/Player0.png", 8, 15, range(8*15)
-    )
+    player0_tiles = _load_sheet_with_first_tile("assets/DawnLike/Characters/Player0.png", 8, 15)
     _set_mirrored(tileset, _PLAYER[0], player0_tiles.get_tile(0))
-    player1_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Characters/Player1.png", 8, 15, range(8*15)
-    )
+    player1_tiles = _load_sheet_with_first_tile("assets/DawnLike/Characters/Player1.png", 8, 15)
     _set_mirrored(tileset, _PLAYER[1], player1_tiles.get_tile(0))
     _set_mirrored(tileset, _ARCHER[1], player1_tiles.get_tile(3 * 8 + 2))
     _set_mirrored(tileset, _ARCHER[0], player0_tiles.get_tile(3 * 8 + 2))
@@ -404,31 +407,27 @@ def load_into(tileset):
     _set_mirrored(tileset, _GIANT[0], humanoid1_tiles.get_tile(168))
     _set_mirrored(tileset, _GIANT[1], humanoid1_tiles.get_tile(168))
 
-    potion_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Items/Potion.png", (128//16), (80//16), range(40)
-    )
-    tileset.set_tile(POTION, potion_tiles.get_tile(0))
+    potion_tiles = _load_sheet_with_first_tile("assets/DawnLike/Items/Potion.png", 8, 5)
+    tileset[POTION] = potion_tiles.get_tile(0)
 
     food_tiles = tcod.tileset.load_tilesheet(
         "assets/DawnLike/Items/Food.png", 8, 6, range(8*6)
     )
-    tileset.set_tile(RATION, food_tiles.get_tile(4 * 8 + 1))
+    tileset[RATION] = food_tiles.get_tile(4 * 8 + 1)
 
-    scroll_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Items/Scroll.png", 8, 6, range(8*6)
-    )
-    tileset.set_tile(SCROLL, scroll_tiles.get_tile(0))
+    scroll_tiles = _load_sheet_with_first_tile("assets/DawnLike/Items/Scroll.png", 8, 6)
+    tileset[SCROLL] = scroll_tiles.get_tile(0)
 
     amulet_tiles = tcod.tileset.load_tilesheet(
         "assets/DawnLike/Items/Amulet.png", 8, 3, range(24)
     )
-    tileset.set_tile(_AMULET_OF_YENDOR[0], amulet_tiles.get_tile((8*2)+1))
-    tileset.set_tile(_AMULET_OF_YENDOR[1], amulet_tiles.get_tile(8*2)[...,::-1,:])
+    tileset[_AMULET_OF_YENDOR[0]] = amulet_tiles.get_tile((8*2)+1)
+    tileset[_AMULET_OF_YENDOR[1]] = amulet_tiles.get_tile(8*2)[...,::-1,:]
 
     redjack = tcod.tileset.load_tilesheet(
         "assets/Redjack17.png", 16, 16, range(16*16)
     )
-    tileset.set_tile(corpse.char, redjack.get_tile(35))
-    tileset.set_tile(stairs_up.char, redjack.get_tile((16*3)+12))
-    tileset.set_tile(stairs_down.char, redjack.get_tile((16*3)+14))
+    tileset[corpse.char] = redjack.get_tile(35)
+    tileset[stairs_up.char] = redjack.get_tile((16*3)+12)
+    tileset[stairs_down.char] = redjack.get_tile((16*3)+14)
 

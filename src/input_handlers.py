@@ -75,7 +75,18 @@ ActionOrHandler = Union[Action, "BaseEventHandler"]
  """
 
 
-class BaseEventHandler(tcod.event.EventDispatch[ActionOrHandler]):
+class BaseEventHandler:
+    def dispatch(self, event: tcod.event.Event) -> Optional[ActionOrHandler]:
+        if isinstance(event, tcod.event.KeyDown):
+            return self.ev_keydown(event)
+        if isinstance(event, tcod.event.MouseMotion):
+            return self.ev_mousemotion(event)
+        if isinstance(event, tcod.event.MouseButtonDown):
+            return self.ev_mousebuttondown(event)
+        if isinstance(event, tcod.event.Quit):
+            return self.ev_quit(event)
+        return None
+
     def handle_events(self, event: tcod.event.Event) -> BaseEventHandler:
         """Handle an event and return the next active event handler."""
         state = self.dispatch(event)
@@ -86,6 +97,15 @@ class BaseEventHandler(tcod.event.EventDispatch[ActionOrHandler]):
 
     def on_render(self, console: tcod.Console) -> None:
         raise NotImplementedError()
+
+    def ev_keydown(self, event: tcod.event.KeyDown) -> Optional[ActionOrHandler]:
+        return None
+
+    def ev_mousemotion(self, event: tcod.event.MouseMotion) -> Optional[ActionOrHandler]:
+        return None
+
+    def ev_mousebuttondown(self, event: tcod.event.MouseButtonDown) -> Optional[ActionOrHandler]:
+        return None
 
     def ev_quit(self, event: tcod.event.Quit)  -> Optional[ActionOrHandler]:
         raise SystemExit()

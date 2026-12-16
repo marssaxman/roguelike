@@ -28,17 +28,17 @@ def load_tiles() -> tcod.tileset.Tileset:
         "assets/Oddball_16x16.png", 16, 16, tcod.tileset.CHARMAP_CP437
     )
     # top left corner
-    tileset.set_tile(0x250C, oddball_tiles.get_tile(0x2554))
+    tileset[0x250C] = oddball_tiles.get_tile(0x2554)
     # horizontal bar
-    tileset.set_tile(0x2500, oddball_tiles.get_tile(0x2550))
+    tileset[0x2500] = oddball_tiles.get_tile(0x2550)
     # top right corner
-    tileset.set_tile(0x2510, oddball_tiles.get_tile(0x2557))
+    tileset[0x2510] = oddball_tiles.get_tile(0x2557)
     # vertical bar
-    tileset.set_tile(0x2502, oddball_tiles.get_tile(0x2551))
+    tileset[0x2502] = oddball_tiles.get_tile(0x2551)
     # bottom left corner
-    tileset.set_tile(0x2514, oddball_tiles.get_tile(0x255A))
+    tileset[0x2514] = oddball_tiles.get_tile(0x255A)
     # bottom right corner
-    tileset.set_tile(0x2518, oddball_tiles.get_tile(0x255D))
+    tileset[0x2518] = oddball_tiles.get_tile(0x255D)
 
     # Load all the game graphics, assigning them private-use characters.
     graphics.load_into(tileset)

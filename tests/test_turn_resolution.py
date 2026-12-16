@@ -1,14 +1,19 @@
 from copy import deepcopy
 from unittest import TestCase
+from unittest.mock import patch
+import warnings
 
 import numpy as np
-from tcod.event import KeyDown, KeySym, Modifier, Scancode
+from tcod.event import (
+    KeyDown, KeySym, Modifier, MouseButton, MouseButtonDown, MouseMotion,
+    Point, Scancode, WindowEvent,
+)
 
 import entity_factories
 from engine import Engine, RunOutcome
 from game_map import GameMap
 from game_world import GameWorld
-from input_handlers import BaseEventHandler, GameOverEventHandler, MainGameEventHandler
+from input_handlers import BaseEventHandler, GameOverEventHandler, LookHandler, MainGameEventHandler
 from maze.basemap import BaseMap, Tile
 
 
@@ -32,6 +37,21 @@ class TurnResolutionTests(TestCase):
     def press(self, handler: BaseEventHandler, key: KeySym) -> BaseEventHandler:
         event = KeyDown(scancode=Scancode.UNKNOWN, sym=key, mod=Modifier.NONE)
         return handler.handle_events(event)
+
+    def test_window_events_and_pointer_navigation_cost_no_turns(self) -> None:
+        handler = self.start_on(self.make_map(), 5, 4)
+        resize = WindowEvent(type="PixelSizeChanged", window_id=1, data=(960, 512))
+        move = MouseMotion(position=Point(3.0, 2.0))
+        click = MouseButtonDown(position=move.position, button=MouseButton.LEFT)
+        with patch.object(self.engine, "perform_player_action") as action, warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            self.assertIs(handler.handle_events(resize), handler)
+            look = self.press(handler, KeySym.SLASH)
+            self.assertIsInstance(look, LookHandler)
+            self.assertIs(look.handle_events(move), look)
+            self.assertEqual(self.engine.mouse_location, (3, 2))
+            self.assertIsInstance(look.handle_events(click), MainGameEventHandler)
+            action.assert_not_called()
 
     def test_archer_loses_sight_before_it_can_shoot(self) -> None:
         game_map = self.make_map(wall=True)
