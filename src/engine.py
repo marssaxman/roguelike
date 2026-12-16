@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from enum import Enum
 import lzma
 import pickle
-from typing import Tuple, TYPE_CHECKING
+from typing import Any, Tuple, TYPE_CHECKING
 import numpy as np
 
 from tcod.console import Console
@@ -15,9 +16,17 @@ import render_functions
 import color
 
 if TYPE_CHECKING:
+    from actions import Action
     from entity import Actor
     from game_map import GameMap
     from game_world import GameWorld
+
+
+class RunOutcome(Enum):
+    IN_PROGRESS = "in_progress"
+    VICTORY = "victory"
+    DEFEAT = "defeat"
+
 
 class Engine:
     game_map: GameMap
@@ -32,6 +41,21 @@ class Engine:
         self.mouse_location = (0, 0)
         self.player = player
         self.rng = rng
+        self._escaped = False
+
+    @property
+    def outcome(self) -> RunOutcome:
+        if self._escaped:
+            return RunOutcome.VICTORY
+        if not self.player.is_alive:
+            return RunOutcome.DEFEAT
+        return RunOutcome.IN_PROGRESS
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        vars(self).update(state)
+        if "_escaped" not in state:
+            # Older victories cleared the player's AI while leaving their HP intact.
+            self._escaped = not self.player.is_alive and self.player.fighter.hp > 0
 
     def save_as(self, filename: str) -> None:
         """Save this game engine instance as a compressed file."""
@@ -39,8 +63,31 @@ class Engine:
         with open(filename, "wb") as f:
             f.write(save_data)
 
+    def perform_player_action(self, action: Action) -> bool:
+        """Resolve a player action and return whether it advanced the turn."""
+        if self.outcome is not RunOutcome.IN_PROGRESS:
+            return False
+
+        try:
+            action.perform()
+        except exceptions.Impossible as exc:
+            self.message_log.add_message(exc.args[0], color.impossible)
+            return False
+
+        if self.outcome is RunOutcome.IN_PROGRESS:
+            # Stairs can change the active map. Recompute sight before its actors act.
+            self.update_fov()
+            self.handle_enemy_turns()
+        return True
+
     def handle_enemy_turns(self) -> None:
-        for entity in set(self.game_map.actors) - {self.player}:
+        enemies = sorted(
+            (actor for actor in self.game_map.actors if actor is not self.player),
+            key=lambda actor: (actor.x, actor.y),
+        )
+        for entity in enemies:
+            if self.outcome is not RunOutcome.IN_PROGRESS:
+                return
             if entity.ai:
                 try:
                     entity.ai.perform()
@@ -91,7 +138,8 @@ class Engine:
             dungeon_level=self.game_world.current_floor,
             location=(0, log_y + 2),
         )
-        console.print(0, console.height - 1, "[E] Inventory")
+        controls = "[E] Inventory" if self.outcome is RunOutcome.IN_PROGRESS else "[Q] Quit"
+        console.print(0, console.height - 1, controls)
 
         render_functions.render_names_at_mouse_location(
             console=console,
@@ -101,9 +149,9 @@ class Engine:
         )
 
     def win_game(self) -> None:
+        if self.outcome is not RunOutcome.IN_PROGRESS:
+            return
+        self._escaped = True
         self.message_log.add_message(
-            f"You escape the tower with Bob's life savings and ruin his life.", color.welcome_text
+            "You escape the tower with Bob's life savings and ruin his life.", color.welcome_text
         )
-        # Make the player not be "alive" any more: this ends the game loop
-        self.player.ai = None
-

@@ -15,6 +15,7 @@ from actions import (
     WaitAction,
 )
 import color
+from engine import RunOutcome
 import exceptions
 from render_functions import HUD_HEIGHT
 
@@ -126,35 +127,13 @@ class EventHandler(BaseEventHandler):
         action_or_state = self.dispatch(event)
         if isinstance(action_or_state, BaseEventHandler):
             return action_or_state
-        if self.handle_action(action_or_state):
-            # A valid action was performed.
-            if not self.engine.player.is_alive:
-                # The player was killed sometime during or after the action.
-                return GameOverEventHandler(self.engine)
-            elif self.engine.player.level.requires_level_up:
-                return LevelUpEventHandler(self.engine)
-            return MainGameEventHandler(self.engine)  # Return to the main handler.
-        return self
-
-
-    def handle_action(self, action: Optional[Action]) -> bool:
-        """Handle actions returned from event methods.
-
-        Returns True if the action will advance a turn.
-        """
-        if action is None:
-            return False
-
-        try:
-            action.perform()
-        except exceptions.Impossible as exc:
-            self.engine.message_log.add_message(exc.args[0], color.impossible)
-            return False  # Skip enemy turn on exceptions.
-
-        self.engine.handle_enemy_turns()
-
-        self.engine.update_fov()
-        return True
+        if action_or_state is None or not self.engine.perform_player_action(action_or_state):
+            return self
+        if self.engine.outcome is not RunOutcome.IN_PROGRESS:
+            return GameOverEventHandler(self.engine)
+        if self.engine.player.level.requires_level_up:
+            return LevelUpEventHandler(self.engine)
+        return MainGameEventHandler(self.engine)
 
     def ev_mousemotion(self, event: tcod.event.MouseMotion) -> None:
         x, y = self.engine.game_map.translate_from_window(event.tile)
@@ -532,6 +511,15 @@ class MainGameEventHandler(EventHandler):
         return action
 
 class GameOverEventHandler(EventHandler):
+    def on_render(self, console: tcod.console.Console) -> None:
+        super().on_render(console)
+        victory = self.engine.outcome is RunOutcome.VICTORY
+        console.print(
+            console.width // 2, 0, " Victory " if victory else " Defeat ",
+            fg=color.welcome_text if victory else color.player_die,
+            bg=color.black, alignment=libtcodpy.CENTER,
+        )
+
     def on_quit(self) -> None:
         """Handle exiting out of a finished game."""
         if os.path.exists("savegame.sav"):

@@ -1,0 +1,102 @@
+from copy import deepcopy
+from unittest import TestCase
+
+import numpy as np
+from tcod.event import KeyDown, KeySym, Modifier, Scancode
+
+import entity_factories
+from engine import Engine, RunOutcome
+from game_map import GameMap
+from game_world import GameWorld
+from input_handlers import GameOverEventHandler, MainGameEventHandler
+from maze.basemap import BaseMap, Tile
+
+
+class TurnResolutionTests(TestCase):
+    def setUp(self) -> None:
+        self.player = deepcopy(entity_factories.player)
+        self.engine = Engine(self.player, rng=np.random.default_rng(0))
+
+    def make_map(self, *, wall: bool = False) -> GameMap:
+        tiles = np.full((9, 7), Tile.FLOOR, dtype=object)
+        if wall:
+            tiles[4, :4] = Tile.WALL
+        return GameMap(self.engine, BaseMap(tiles, [], []))
+
+    def start_on(self, game_map: GameMap, x: int, y: int) -> MainGameEventHandler:
+        self.player.place(x, y, game_map)
+        self.engine.game_map = game_map
+        self.engine.update_fov()
+        return MainGameEventHandler(self.engine)
+
+    def test_archer_loses_sight_before_it_can_shoot(self) -> None:
+        game_map = self.make_map(wall=True)
+        archer = entity_factories.archer.spawn(game_map, 1, 2)
+        handler = self.start_on(game_map, 5, 4)
+        self.assertTrue(game_map.visible[archer.x, archer.y])
+
+        handler = handler.handle_events(KeyDown(Scancode.PERIOD, KeySym.PERIOD, Modifier.NONE))
+        handler.handle_events(KeyDown(Scancode.UP, KeySym.UP, Modifier.NONE))
+
+        self.assertEqual((self.player.x, self.player.y), (5, 3))
+        self.assertFalse(game_map.visible[archer.x, archer.y])
+        self.assertEqual(self.player.fighter.hp, self.player.fighter.max_hp)
+
+    def test_stairs_refresh_the_destination_before_enemies_act(self) -> None:
+        origin = self.make_map()
+        destination = self.make_map()
+        origin.exit_location = (5, 4)
+        destination.entry_location = (2, 2)
+        entity_factories.upward_stairs.spawn(origin, 5, 4)
+        entity_factories.orc.spawn(destination, 3, 2)
+        world = GameWorld.__new__(GameWorld)
+        world.engine = self.engine
+        world.tower = [origin, destination]
+        world.current_floor = 1
+        self.engine.game_world = world
+        handler = self.start_on(origin, 4, 4)
+
+        handler.handle_events(KeyDown(Scancode.RIGHT, KeySym.RIGHT, Modifier.NONE))
+
+        self.assertIs(self.engine.game_map, destination)
+        self.assertNotIn(self.player, origin.entities)
+        self.assertTrue(destination.visible[3, 2])
+        self.assertLess(self.player.fighter.hp, self.player.fighter.max_hp)
+
+    def test_blocked_movement_does_not_advance_the_enemy_turn(self) -> None:
+        game_map = self.make_map(wall=True)
+        entity_factories.orc.spawn(game_map, 6, 3)
+        handler = self.start_on(game_map, 5, 3)
+
+        next_handler = handler.handle_events(KeyDown(Scancode.LEFT, KeySym.LEFT, Modifier.NONE))
+
+        self.assertIs(next_handler, handler)
+        self.assertEqual((self.player.x, self.player.y), (5, 3))
+        self.assertEqual(self.player.fighter.hp, self.player.fighter.max_hp)
+
+    def test_defeat_stops_the_rest_of_the_enemy_turn(self) -> None:
+        game_map = self.make_map()
+        entity_factories.orc.spawn(game_map, 4, 4)
+        other_orc = entity_factories.orc.spawn(game_map, 7, 4)
+        handler = self.start_on(game_map, 5, 4)
+        self.player.fighter.hp = 1
+
+        next_handler = handler.handle_events(KeyDown(Scancode.PERIOD, KeySym.PERIOD, Modifier.NONE))
+
+        self.assertIsInstance(next_handler, GameOverEventHandler)
+        self.assertIs(self.engine.outcome, RunOutcome.DEFEAT)
+        self.assertEqual((other_orc.x, other_orc.y), (7, 4))
+
+    def test_escape_ends_the_run_before_an_enemy_can_act(self) -> None:
+        game_map = self.make_map()
+        entity_factories.door_outside.spawn(game_map, 5, 4)
+        entity_factories.orc.spawn(game_map, 3, 4)
+        handler = self.start_on(game_map, 4, 4)
+        self.player.inventory.add(deepcopy(entity_factories.amulet_of_yendor))
+
+        next_handler = handler.handle_events(KeyDown(Scancode.RIGHT, KeySym.RIGHT, Modifier.NONE))
+
+        self.assertIsInstance(next_handler, GameOverEventHandler)
+        self.assertIs(self.engine.outcome, RunOutcome.VICTORY)
+        self.assertTrue(self.player.is_alive)
+        self.assertEqual(self.player.fighter.hp, self.player.fighter.max_hp)

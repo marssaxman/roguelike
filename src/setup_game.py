@@ -13,7 +13,7 @@ import tcod
 from tcod import libtcodpy
 
 import color
-from engine import Engine
+from engine import Engine, RunOutcome
 import entity_factories
 from game_world import GameWorld
 import input_handlers
@@ -111,7 +111,10 @@ class MainMenu(input_handlers.BaseEventHandler):
             raise SystemExit()
         elif event.sym == tcod.event.KeySym.c:
             try:
-                return input_handlers.MainGameEventHandler(load_game("savegame.sav"))
+                engine = load_game("savegame.sav")
+                if engine.outcome is not RunOutcome.IN_PROGRESS:
+                    return input_handlers.GameOverEventHandler(engine)
+                return input_handlers.MainGameEventHandler(engine)
             except FileNotFoundError:
                 return input_handlers.PopupMessage(self, "No saved game to load.")
             except Exception as exc:
