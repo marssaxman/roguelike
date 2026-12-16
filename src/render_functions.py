@@ -30,7 +30,7 @@ def render_bar(
         )
 
     console.print(
-        x=x+1, y=y, string=f"HP: {current_value}/{maximum_value}", fg=color.bar_text
+        x=x+1, y=y, text=f"HP: {current_value}/{maximum_value}", fg=color.bar_text
     )
 
 def render_dungeon_level(
@@ -41,7 +41,7 @@ def render_dungeon_level(
     """
     x, y = location
 
-    console.print(x=x, y=y, string=f"Dungeon level: {dungeon_level}")
+    console.print(x=x, y=y, text=f"Dungeon level: {dungeon_level}")
 
 
 def render_names_at_mouse_location(
@@ -52,4 +52,4 @@ def render_names_at_mouse_location(
     """
     mouse_x, mouse_y = engine.mouse_location
     names_at_cursor = engine.game_map.get_names_at_location(mouse_x, mouse_y)
-    console.print(x=x, y=y, string=names_at_cursor)
+    console.print(x=x, y=y, text=names_at_cursor)

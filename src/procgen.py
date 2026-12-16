@@ -94,10 +94,10 @@ def get_entities_at_random(
     # get p-values by dividing each value by the sum of the weights
     total_weight = np.sum(entity_chance_weights)
     entity_probabilities = np.divide(entity_chance_weights, total_weight)
-    chosen_entities = rng.choice(
-        entities, size=number_of_entities, p=entity_probabilities
+    chosen_indices = rng.choice(
+        len(entities), size=number_of_entities, p=entity_probabilities
     )
-    return chosen_entities.tolist()
+    return [entities[index] for index in chosen_indices]
 
 
 def place_entities(
@@ -110,13 +110,17 @@ def place_entities(
 ) -> None:
     number_of_monsters = 0
     if spawn_monsters:
-        number_of_monsters = rng.integers(
-            1, get_max_value_for_floor(max_monsters_by_floor, floor_number),
+        number_of_monsters = int(
+            rng.integers(
+                1, get_max_value_for_floor(max_monsters_by_floor, floor_number),
+                endpoint=True,
+            )
+        )
+    number_of_items = int(
+        rng.integers(
+            0, get_max_value_for_floor(max_items_by_floor, floor_number),
             endpoint=True,
         )
-    number_of_items = rng.integers(
-        0, get_max_value_for_floor(max_items_by_floor, floor_number),
-        endpoint=True
     )
     monsters: List[Entity] = get_entities_at_random(
         enemy_chances, number_of_monsters, floor_number, rng

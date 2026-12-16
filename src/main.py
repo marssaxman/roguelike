@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 import traceback
 import tcod
-import tcod.sdl.video
 import color
 import exceptions
 import setup_game
@@ -17,7 +16,7 @@ def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
         handler.engine.save_as(filename)
         print("Game saved.")
 
-def load_tiles():
+def load_tiles() -> tcod.tileset.Tileset:
     # load the main font
     tileset = tcod.tileset.load_tilesheet(
         "assets/Cooz_curses_square_16x16.png", 16, 16, tcod.tileset.CHARMAP_CP437
@@ -46,7 +45,7 @@ def load_tiles():
 
     return tileset
 
-def main():
+def main() -> None:
     # how big should the game window be?
     screen_width = 60
     screen_height = 32
@@ -68,8 +67,9 @@ def main():
             screen_width, screen_height, order="F"
         )
         # take over the whole screen - no window chrome
-        if context.sdl_window:
-            context.sdl_window.fullscreen = tcod.sdl.video.WindowFlags.FULLSCREEN_DESKTOP
+        window = context.sdl_window
+        if window:
+            window.fullscreen = True
         # run the game loop forever
         try:
             while True:
@@ -83,8 +83,7 @@ def main():
                         and bool(handler.engine.game_map.combat_effects)
                     )
                     for event in tcod.event.wait(timeout=0.04 if animating_combat else 0.3):
-                        context.convert_event(event)
-                        handler = handler.handle_events(event)
+                        handler = handler.handle_events(context.convert_event(event))
                 except Exception:  # Handle exceptions in game.
                     traceback.print_exc()  # Print error to stderr.
                     # Then print the error to the message log.

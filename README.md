@@ -43,6 +43,9 @@ dependencies. Priorities suggest an order within available work. Use
 
 ### Run the type checker
 
+Use Python 3.10 or later. The supported tcod and NumPy ranges are in
+[`requirements.txt`](requirements.txt).
+
 Run `./develop.sh` to install the game and development dependencies into
 `venv`. It creates the environment if needed and reuses it on later runs.
 

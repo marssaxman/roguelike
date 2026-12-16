@@ -44,14 +44,14 @@ MOVE_KEYS = {
     tcod.event.KeySym.KP_8: (0, -1),
     tcod.event.KeySym.KP_9: (1, -1),
     # vi keys
-    tcod.event.KeySym.h: (-1, 0),
-    tcod.event.KeySym.j: (0, 1),
-    tcod.event.KeySym.k: (0, -1),
-    tcod.event.KeySym.l: (1, 0),
-    tcod.event.KeySym.y: (-1, -1),
-    tcod.event.KeySym.u: (1, -1),
-    tcod.event.KeySym.b: (-1, 1),
-    tcod.event.KeySym.n: (1, 1),
+    tcod.event.KeySym.H: (-1, 0),
+    tcod.event.KeySym.J: (0, 1),
+    tcod.event.KeySym.K: (0, -1),
+    tcod.event.KeySym.L: (1, 0),
+    tcod.event.KeySym.Y: (-1, -1),
+    tcod.event.KeySym.U: (1, -1),
+    tcod.event.KeySym.B: (-1, 1),
+    tcod.event.KeySym.N: (1, 1),
 }
 
 WAIT_KEYS = {
@@ -110,7 +110,7 @@ class PopupMessage(BaseEventHandler):
             self.text,
             fg=color.white,
             bg=color.black,
-            alignment=tcod.CENTER,
+            alignment=libtcodpy.CENTER,
         )
 
     def ev_keydown(self, event: tcod.event.KeyDown) -> Optional[BaseEventHandler]:
@@ -136,7 +136,7 @@ class EventHandler(BaseEventHandler):
         return MainGameEventHandler(self.engine)
 
     def ev_mousemotion(self, event: tcod.event.MouseMotion) -> None:
-        x, y = self.engine.game_map.translate_from_window(event.tile)
+        x, y = self.engine.game_map.translate_from_window(event.integer_position)
         if self.engine.game_map.in_bounds(x, y):
             self.engine.mouse_location = x, y
 
@@ -198,22 +198,22 @@ class CharacterScreenEventHandler(AskUserEventHandler):
         )
 
         console.print(
-            x=x + 1, y=y + 1, string=f"Level: {self.engine.player.level.current_level}"
+            x=x + 1, y=y + 1, text=f"Level: {self.engine.player.level.current_level}"
         )
         console.print(
-            x=x + 1, y=y + 2, string=f"XP: {self.engine.player.level.current_xp}"
+            x=x + 1, y=y + 2, text=f"XP: {self.engine.player.level.current_xp}"
         )
         console.print(
             x=x + 1,
             y=y + 3,
-            string=f"XP for next Level: {self.engine.player.level.experience_to_next_level}",
+            text=f"XP for next Level: {self.engine.player.level.experience_to_next_level}",
         )
 
         console.print(
-            x=x + 1, y=y + 4, string=f"Attack: {self.engine.player.fighter.power}"
+            x=x + 1, y=y + 4, text=f"Attack: {self.engine.player.fighter.power}"
         )
         console.print(
-            x=x + 1, y=y + 5, string=f"Defense: {self.engine.player.fighter.defense}"
+            x=x + 1, y=y + 5, text=f"Defense: {self.engine.player.fighter.defense}"
         )
 
 
@@ -243,29 +243,29 @@ class LevelUpEventHandler(AskUserEventHandler):
             bg=(0, 0, 0),
         )
 
-        console.print(x=x + 1, y=1, string="Congratulations! You level up!")
-        console.print(x=x + 1, y=2, string="Select an attribute to increase.")
+        console.print(x=x + 1, y=1, text="Congratulations! You level up!")
+        console.print(x=x + 1, y=2, text="Select an attribute to increase.")
 
         console.print(
             x=x + 1,
             y=4,
-            string=f"a) Constitution (+20 HP, from {self.engine.player.fighter.max_hp})",
+            text=f"a) Constitution (+20 HP, from {self.engine.player.fighter.max_hp})",
         )
         console.print(
             x=x + 1,
             y=5,
-            string=f"b) Strength (+1 attack, from {self.engine.player.fighter.power})",
+            text=f"b) Strength (+1 attack, from {self.engine.player.fighter.power})",
         )
         console.print(
             x=x + 1,
             y=6,
-            string=f"c) Agility (+1 defense, from {self.engine.player.fighter.defense})",
+            text=f"c) Agility (+1 defense, from {self.engine.player.fighter.defense})",
         )
 
     def ev_keydown(self, event: tcod.event.KeyDown) -> Optional[ActionOrHandler]:
         player = self.engine.player
         key = event.sym
-        index = key - tcod.event.KeySym.a
+        index = key - tcod.event.KeySym.A
 
         if 0 <= index <= 2:
             if index == 0:
@@ -301,7 +301,7 @@ class InventoryHandler(AskUserEventHandler):
             self.selection -= 1
         elif key == tcod.event.KeySym.DOWN:
             self.selection += 1
-        elif key == tcod.event.KeySym.a:
+        elif key == tcod.event.KeySym.A:
             item = self.engine.player.inventory.items[self.selection]
             if item.consumable:
                 return item.consumable.get_action(self.engine.player)
@@ -309,7 +309,7 @@ class InventoryHandler(AskUserEventHandler):
                 return actions.EquipAction(self.engine.player, item)
             else:
                 return None
-        elif key == tcod.event.KeySym.d:
+        elif key == tcod.event.KeySym.D:
             item = self.engine.player.inventory.items[self.selection]
             return actions.DropItem(self.engine.player, item)
         else:
@@ -370,11 +370,11 @@ class SelectIndexHandler(AskUserEventHandler):
         key = event.sym
         if key in MOVE_KEYS:
             modifier = 1  # Holding modifier keys will speed up key movement.
-            if event.mod & (tcod.event.KMOD_LSHIFT | tcod.event.KMOD_RSHIFT):
+            if event.mod & tcod.event.Modifier.SHIFT:
                 modifier *= 5
-            if event.mod & (tcod.event.KMOD_LCTRL | tcod.event.KMOD_RCTRL):
+            if event.mod & tcod.event.Modifier.CTRL:
                 modifier *= 10
-            if event.mod & (tcod.event.KMOD_LALT | tcod.event.KMOD_RALT):
+            if event.mod & tcod.event.Modifier.ALT:
                 modifier *= 20
 
             x, y = self.engine.mouse_location
@@ -392,9 +392,9 @@ class SelectIndexHandler(AskUserEventHandler):
 
     def ev_mousebuttondown(self, event: tcod.event.MouseButtonDown)  -> Optional[ActionOrHandler]:
         """Left click confirms a selection."""
-        map_loc = self.engine.game_map.translate_from_window(event.tile)
+        map_loc = self.engine.game_map.translate_from_window(event.integer_position)
         if self.engine.game_map.in_bounds(*map_loc):
-            if event.button == 1:
+            if event.button == tcod.event.MouseButton.LEFT:
                 return self.on_index_selected(map_loc)
         return super().ev_mousebuttondown(event)
 
@@ -490,21 +490,21 @@ class MainGameEventHandler(EventHandler):
             action = WaitAction(player)
         elif key == tcod.event.KeySym.ESCAPE:
             raise SystemExit()
-        elif key == tcod.event.KeySym.v:
+        elif key == tcod.event.KeySym.V:
             return HistoryViewer(self.engine)
 
-        elif key == tcod.event.KeySym.z:
+        elif key == tcod.event.KeySym.Z:
             action = PickupAction(player)
 
-        elif key == tcod.event.KeySym.c:
+        elif key == tcod.event.KeySym.C:
             return CharacterScreenEventHandler(self.engine)
         elif key == tcod.event.KeySym.SLASH:
             return LookHandler(self.engine)
-        elif key == tcod.event.KeySym.q:
+        elif key == tcod.event.KeySym.Q:
             # yeah, we already use escape, but I keep trying to quit this way,
             # so we might as well support both
             raise SystemExit()
-        elif key == tcod.event.KeySym.e:
+        elif key == tcod.event.KeySym.E:
             return InventoryHandler(self.engine)
 
         # No valid key was pressed
@@ -530,7 +530,7 @@ class GameOverEventHandler(EventHandler):
         self.on_quit()
 
     def ev_keydown(self, event: tcod.event.KeyDown)  -> Optional[ActionOrHandler]:
-        if event.sym in (tcod.event.KeySym.q, tcod.event.KeySym.ESCAPE):
+        if event.sym in (tcod.event.KeySym.Q, tcod.event.KeySym.ESCAPE):
             self.on_quit()
         return None
 

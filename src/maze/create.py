@@ -11,7 +11,7 @@ def _grid_seed(rng):
 
 
 def _coarse_grid(
-    shape: Tuple[np.uint, np.uint],
+    shape: Tuple[int, int],
     box_size: np.uint,
     seed: np.int64,
     edge: float, # range 0..0.5, controls irregularity of grid
@@ -97,7 +97,7 @@ def level(
     inset = grid[1:width, 1:height]
     grid_seed = _grid_seed(rng)
     rects = _coarse_grid(
-        shape=inset.shape,
+        shape=(inset.shape[0], inset.shape[1]),
         box_size=box_size,
         seed=np.int64(grid_seed),
         edge=0.15,
@@ -160,6 +160,7 @@ def tower(
     # tower only grows and never leaves an upper floor unsupported.
     grid = np.zeros((np.uint(width+1), np.uint(height+1)), dtype=np.uint)
     inset = grid[1:width, 1:height]
+    inset_shape = (inset.shape[0], inset.shape[1])
     mask = np.zeros_like(inset)
 
     # The initial mask is a centered area large enough for Lair of Bob
@@ -175,7 +176,7 @@ def tower(
         # make slightly more regular rooms than normal to encourage the
         # desired layout to occur. 
         rects = _coarse_grid(
-            shape=inset.shape,
+            shape=inset_shape,
             box_size=np.uint(5),
             seed=np.int64(grid_seed),
             edge=0.22,
@@ -197,7 +198,7 @@ def tower(
         # Generate an offset grid and render it into the room grid.
         grid_seed = _grid_seed(rng)
         rects = _coarse_grid(
-            shape=inset.shape,
+            shape=inset_shape,
             box_size=box_size,
             seed=np.int64(grid_seed),
             edge=0.1

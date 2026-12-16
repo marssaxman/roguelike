@@ -8,7 +8,7 @@ import entity_factories
 from engine import Engine, RunOutcome
 from game_map import GameMap
 from game_world import GameWorld
-from input_handlers import GameOverEventHandler, MainGameEventHandler
+from input_handlers import BaseEventHandler, GameOverEventHandler, MainGameEventHandler
 from maze.basemap import BaseMap, Tile
 
 
@@ -29,14 +29,18 @@ class TurnResolutionTests(TestCase):
         self.engine.update_fov()
         return MainGameEventHandler(self.engine)
 
+    def press(self, handler: BaseEventHandler, key: KeySym) -> BaseEventHandler:
+        event = KeyDown(scancode=Scancode.UNKNOWN, sym=key, mod=Modifier.NONE)
+        return handler.handle_events(event)
+
     def test_archer_loses_sight_before_it_can_shoot(self) -> None:
         game_map = self.make_map(wall=True)
         archer = entity_factories.archer.spawn(game_map, 1, 2)
         handler = self.start_on(game_map, 5, 4)
         self.assertTrue(game_map.visible[archer.x, archer.y])
 
-        handler = handler.handle_events(KeyDown(Scancode.PERIOD, KeySym.PERIOD, Modifier.NONE))
-        handler.handle_events(KeyDown(Scancode.UP, KeySym.UP, Modifier.NONE))
+        next_handler = self.press(handler, KeySym.PERIOD)
+        self.press(next_handler, KeySym.UP)
 
         self.assertEqual((self.player.x, self.player.y), (5, 3))
         self.assertFalse(game_map.visible[archer.x, archer.y])
@@ -56,7 +60,7 @@ class TurnResolutionTests(TestCase):
         self.engine.game_world = world
         handler = self.start_on(origin, 4, 4)
 
-        handler.handle_events(KeyDown(Scancode.RIGHT, KeySym.RIGHT, Modifier.NONE))
+        self.press(handler, KeySym.RIGHT)
 
         self.assertIs(self.engine.game_map, destination)
         self.assertNotIn(self.player, origin.entities)
@@ -68,7 +72,7 @@ class TurnResolutionTests(TestCase):
         entity_factories.orc.spawn(game_map, 6, 3)
         handler = self.start_on(game_map, 5, 3)
 
-        next_handler = handler.handle_events(KeyDown(Scancode.LEFT, KeySym.LEFT, Modifier.NONE))
+        next_handler = self.press(handler, KeySym.LEFT)
 
         self.assertIs(next_handler, handler)
         self.assertEqual((self.player.x, self.player.y), (5, 3))
@@ -81,7 +85,7 @@ class TurnResolutionTests(TestCase):
         handler = self.start_on(game_map, 5, 4)
         self.player.fighter.hp = 1
 
-        next_handler = handler.handle_events(KeyDown(Scancode.PERIOD, KeySym.PERIOD, Modifier.NONE))
+        next_handler = self.press(handler, KeySym.PERIOD)
 
         self.assertIsInstance(next_handler, GameOverEventHandler)
         self.assertIs(self.engine.outcome, RunOutcome.DEFEAT)
@@ -94,7 +98,7 @@ class TurnResolutionTests(TestCase):
         handler = self.start_on(game_map, 4, 4)
         self.player.inventory.add(deepcopy(entity_factories.amulet_of_yendor))
 
-        next_handler = handler.handle_events(KeyDown(Scancode.RIGHT, KeySym.RIGHT, Modifier.NONE))
+        next_handler = self.press(handler, KeySym.RIGHT)
 
         self.assertIsInstance(next_handler, GameOverEventHandler)
         self.assertIs(self.engine.outcome, RunOutcome.VICTORY)
