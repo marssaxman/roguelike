@@ -1,24 +1,33 @@
+"""Bundled console art and the runtime composites built from it."""
 
-import tcod
-from components import appearance
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
+
 import numpy as np
+import tcod
+from numpy.typing import NDArray
 from PIL import Image
 
-"""
-Load the graphic tiles we will use from the files in the assets directory.
-Allocate a private-use codepoint for each graphic.
-Create appearances which govern the use and animation of these graphics.
+from components import appearance
 
-The main program must call `load_into`, passing in the tcod tileset. This will
-load all the graphics into the tileset under the allocated codepoints.
-
-Published codepoints are names in ALL_CAPS. Appearance objects are published
-using lower_case names.
-"""
-
+_CELL_SIZE = 16
+_Glyphs = dict[int, NDArray[np.uint8]]
 _tileset: tcod.tileset.Tileset
+
+
+@dataclass(frozen=True)
+class _TileSheet:
+    path: Path
+    tiles: tcod.tileset.Tileset
+
+    def __getitem__(self, index: int) -> NDArray[np.uint8]:
+        try:
+            return self.tiles[index]
+        except KeyError as exc:
+            raise ValueError(f"{self.path}: missing tile {index}.") from exc
+
 
 # Basic multilingual plane private use area: 6400 code points
 PUA_BEGIN = 0xE000
@@ -44,6 +53,8 @@ def _alloc_actor():
 
 class TileGroup:
     """Group of tile codes related by LARB proximity."""
+    sheet_offsets: tuple[int, ...]
+
     def __init__(self):
         self._codes = [_alloc() for _ in range(16)]
 
@@ -65,41 +76,21 @@ class TileGroup:
     def pick(self, **kwargs):
         return self._codes[self.index(**kwargs)]
 
-    def flip_red_and_blue(self, tileset):
-        """
-        Recolor all of these tiles by swapping the red and blue channels.
-        This is useful because DawnLike only includes one set of brick tiles,
-        which are all cool-toned. We'd like warmer-toned brick options.
-        """
-        for code in self._codes:
-            old = tileset.get_tile(code)
-            new = old[:, :, [2,1,0,3]]
-            tileset[code] = new
+    def add_glyphs(
+        self, glyphs: _Glyphs, sheet: _TileSheet, start: int, *, warm: bool = False,
+    ) -> None:
+        for codepoint, offset in zip(self._codes, self.sheet_offsets, strict=True):
+            pixels = sheet[start + offset]
+            # The warm variants use DawnLike's cool stone with red and blue swapped.
+            glyphs[codepoint] = pixels[:, :, [2, 1, 0, 3]] if warm else pixels
 
 
 class FloorTiles(TileGroup):
-    def load(self, tileset, floorpng, start):
-        """
-        Load a group of floor tiles from the DawnLike set.
-        floorpng is "Floor.png" loaded as a tileset.
-        start is an offset identifying the tile group.
-        """
-        offsets = [5, 3, 25, 0, 45, 24, 42, 21, 27, 2, 26, 1, 44, 23, 43, 22]
-        for i in range(16):
-            tile = floorpng.get_tile(start + offsets[i])
-            tileset[self._codes[i]] = tile
+    sheet_offsets = (5, 3, 25, 0, 45, 24, 42, 21, 27, 2, 26, 1, 44, 23, 43, 22)
 
 
 class WallTiles(TileGroup):
-    def load(self, tileset, wallpng, start):
-        """Load a group of wall tiles from the DawnLike set.
-        wallpng is "Wall.png" loaded as a tileset.
-        start is an offset in the tileset identifying the tile group.
-        """
-        offsets = [21, 20, 1, 0, 20, 20, 40, 23, 1, 2, 1, 4, 42, 25, 44, 24]
-        for i in range(16):
-            tile = wallpng.get_tile(start + offsets[i])
-            tileset[self._codes[i]] = tile
+    sheet_offsets = (21, 20, 1, 0, 20, 20, 40, 23, 1, 2, 1, 4, 42, 25, 44, 24)
 
 
 def _actor_appearance(quad):
@@ -184,6 +175,133 @@ kitchen_oven = appearance.Static(_alloc())
 kitchen_counter = appearance.Static(_alloc())
 # Keep this glyph outside the range used for saved terrain composites.
 RATION = PUA_END
+
+_FIRST_COMPOSITE_GLYPH = _next_codepoint
+
+
+# Each entry is (console glyph, Oddball source glyph). Cooz supplies the
+# fallback when an Oddball override is absent.
+_FRAME_OVERRIDES = (
+    ("┌", "╔"), ("─", "═"), ("┐", "╗"),
+    ("│", "║"), ("└", "╚"), ("┘", "╝"),
+)
+
+
+def _load_sheet(
+    filename: str, columns: int, rows: int, charmap: Iterable[int] | None = None,
+) -> _TileSheet:
+    path = Path("assets", filename)
+    expected = (columns * _CELL_SIZE, rows * _CELL_SIZE)
+    with Image.open(path) as image:
+        if image.size != expected:
+            raise ValueError(
+                f"{path}: expected a {expected[0]}×{expected[1]} tilesheet, "
+                f"found {image.width}×{image.height}."
+            )
+        if charmap is None:
+            # The indexed sprite sheets use cell zero. libtcod reserves it
+            # as a blank, so copy its original RGBA pixels from the PNG.
+            first_tile = np.array(image.crop((0, 0, _CELL_SIZE, _CELL_SIZE)).convert("RGBA"))
+
+    sheet = tcod.tileset.load_tilesheet(
+        path, columns, rows, range(columns * rows) if charmap is None else charmap,
+    )
+    if charmap is None:
+        sheet[0] = first_tile
+    return _TileSheet(path, sheet)
+
+
+def _frame_glyphs(oddball: _TileSheet) -> _Glyphs:
+    return {
+        ord(target): oddball[ord(source)]
+        for target, source in _FRAME_OVERRIDES
+        if ord(source) in oddball.tiles
+    }
+
+
+def _add_terrain_glyphs(glyphs: _Glyphs) -> None:
+    floor = _load_sheet("DawnLike/Objects/Floor.png", 21, 39)
+    for stone, warm_stone, start in zip(FLOOR_STONE[:4], FLOOR_STONE[4:], (63, 126, 189, 252), strict=True):
+        stone.add_glyphs(glyphs, floor, start)
+        warm_stone.add_glyphs(glyphs, floor, start, warm=True)
+    for wood, start in zip(FLOOR_WOOD, (322, 385, 448, 511), strict=True):
+        wood.add_glyphs(glyphs, floor, start)
+
+    wall = _load_sheet("DawnLike/Objects/Wall.png", 20, 51)
+    for brick, warm_brick, start in zip(WALL_BRICK[:4], WALL_BRICK[4:], (60, 120, 180, 240), strict=True):
+        brick.add_glyphs(glyphs, wall, start)
+        warm_brick.add_glyphs(glyphs, wall, start, warm=True)
+    for rock, start in zip(WALL_ROCK, (307, 367, 427, 487, 314, 374, 434, 494), strict=True):
+        rock.add_glyphs(glyphs, wall, start)
+    for stripe, start in zip(
+        WALL_STRIPE, (540, 547, 554, 600, 607, 614, 660, 667, 674, 720, 727, 734), strict=True,
+    ):
+        stripe.add_glyphs(glyphs, wall, start)
+
+
+def _add_mirrored_glyphs(
+    glyphs: _Glyphs, facings: tuple[int, int], pixels: NDArray[np.uint8],
+) -> None:
+    left, right = facings
+    glyphs[left] = pixels
+    glyphs[right] = pixels[:, ::-1]
+
+
+def _add_actor_glyphs(glyphs: _Glyphs) -> None:
+    for frame in range(2):
+        player_sheet = _load_sheet(f"DawnLike/Characters/Player{frame}.png", 8, 15)
+        _add_mirrored_glyphs(glyphs, _PLAYER[frame], player_sheet[0])
+        _add_mirrored_glyphs(glyphs, _ARCHER[frame], player_sheet[3 * 8 + 2])
+
+        rodent = _load_sheet(f"DawnLike/Characters/Rodent{frame}.png", 8, 4)
+        _add_mirrored_glyphs(glyphs, _RAT[frame], rodent[9])
+        _add_mirrored_glyphs(glyphs, _ARMORED_RAT[frame], rodent[11])
+
+        humanoid = _load_sheet(f"DawnLike/Characters/Humanoid{frame}.png", 8, 27, range(8 * 17))
+        for actor, index in ((_TROLL, 8), (_ORC, 64), (_SOLDIER, 32)):
+            _add_mirrored_glyphs(glyphs, actor[frame], humanoid[index])
+
+        if frame == 1:
+            # Cell 168 is outside the legacy mapping. Keep the Giant's
+            # existing blank fallback while its art fix is tracked in rog-sigz.
+            giant = humanoid.tiles.get_tile(168)
+            for facings in _GIANT:
+                _add_mirrored_glyphs(glyphs, facings, giant)
+
+
+def _add_object_glyphs(glyphs: _Glyphs) -> None:
+    # Each assignment is (console codepoint, source cell index).
+    for filename, columns, rows, assignments in (
+        ("DawnLike/Objects/Door0.png", 8, 6, ((DOOR_H, 0), (DOOR_V, 1), (door_outside.char, 45))),
+        ("DawnLike/Objects/Decor0.png", 8, 22, (
+            (pantry_shelves.char, 4 * 8 + 3), (kitchen_oven.char, 5 * 8 + 1), (kitchen_counter.char, 5 * 8 + 3),
+        )),
+        ("DawnLike/Items/Potion.png", 8, 5, ((POTION, 0),)),
+        ("DawnLike/Items/Food.png", 8, 6, ((RATION, 4 * 8 + 1),)),
+        ("DawnLike/Items/Scroll.png", 8, 6, ((SCROLL, 0),)),
+        ("Redjack17.png", 16, 16, ((corpse.char, 35), (stairs_up.char, 3 * 16 + 12), (stairs_down.char, 3 * 16 + 14))),
+    ):
+        sheet = _load_sheet(filename, columns, rows)
+        glyphs.update((codepoint, sheet[index]) for codepoint, index in assignments)
+
+    amulet = _load_sheet("DawnLike/Items/Amulet.png", 8, 3)
+    glyphs[_AMULET_OF_YENDOR[0]] = amulet[2 * 8 + 1]
+    glyphs[_AMULET_OF_YENDOR[1]] = amulet[2 * 8][:, ::-1]
+
+
+def build_console_tileset() -> tcod.tileset.Tileset:
+    """Assemble the bundled font, frame overrides and game art for a new console."""
+    cp437 = tcod.tileset.CHARMAP_CP437
+    tileset = _load_sheet("Cooz_curses_square_16x16.png", 16, 16, cp437).tiles
+    tileset += _frame_glyphs(_load_sheet("Oddball_16x16.png", 16, 16, cp437))
+
+    game_glyphs: _Glyphs = {}
+    _add_terrain_glyphs(game_glyphs)
+    _add_actor_glyphs(game_glyphs)
+    _add_object_glyphs(game_glyphs)
+    tileset += game_glyphs
+    return tileset
+
 
 # Recycle these supplementary private-use glyphs each frame.
 _COMBAT_GLYPH_START = 0xF0000
@@ -284,150 +402,12 @@ def adjoin(left: int, right: int):
     _tileset[out_code] = outRGBA
     return out_code
 
-def _set_mirrored(tileset, left_right, image):
-    left, right = left_right
-    tileset[left] = image
-    tileset[right] = image[...,::-1,:]
 
-
-def _load_sheet_with_first_tile(path: str, columns: int, rows: int) -> tcod.tileset.Tileset:
-    sheet = tcod.tileset.load_tilesheet(path, columns, rows, range(columns * rows))
-    # libtcod's sheet loader reserves the first tile as its default blank.
-    with Image.open(path) as image:
-        first_tile = image.crop((0, 0, sheet.tile_width, sheet.tile_height)).convert("RGBA")
-        sheet[0] = np.asarray(first_tile)
-    return sheet
-
-
-def load_into(tileset):
-    """Load all the graphics we might use and assign them codepoints."""
-    global _tileset
+def set_render_tileset(tileset: tcod.tileset.Tileset) -> None:
+    """Bind a freshly assembled tileset for runtime drawing in a new console."""
+    global _tileset, _next_codepoint, _combat_glyph_buffer
     _tileset = tileset
-
-    door_tiles = _load_sheet_with_first_tile("assets/DawnLike/Objects/Door0.png", 8, 6)
-    tileset[DOOR_H] = door_tiles.get_tile(0)
-    tileset[DOOR_V] = door_tiles.get_tile(1)
-    tileset[door_outside.char] = door_tiles.get_tile(45)
-
-    decor_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Objects/Decor0.png", 8, 22, range(8*22)
-    )
-    tileset[pantry_shelves.char] = decor_tiles.get_tile(4 * 8 + 3)
-    tileset[kitchen_oven.char] = decor_tiles.get_tile(5 * 8 + 1)
-    tileset[kitchen_counter.char] = decor_tiles.get_tile(5 * 8 + 3)
-
-    floor_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Objects/Floor.png", 21, 39, range(819)
-    )
-    FLOOR_STONE[0].load(tileset, floor_tiles, 63)
-    FLOOR_STONE[1].load(tileset, floor_tiles, 126)
-    FLOOR_STONE[2].load(tileset, floor_tiles, 189)
-    FLOOR_STONE[3].load(tileset, floor_tiles, 252)
-    FLOOR_STONE[4].load(tileset, floor_tiles, 63)
-    FLOOR_STONE[4].flip_red_and_blue(tileset)
-    FLOOR_STONE[5].load(tileset, floor_tiles, 126)
-    FLOOR_STONE[5].flip_red_and_blue(tileset)
-    FLOOR_STONE[6].load(tileset, floor_tiles, 189)
-    FLOOR_STONE[6].flip_red_and_blue(tileset)
-    FLOOR_STONE[7].load(tileset, floor_tiles, 252)
-    FLOOR_STONE[7].flip_red_and_blue(tileset)
-    FLOOR_WOOD[0].load(tileset, floor_tiles, 322)
-    FLOOR_WOOD[1].load(tileset, floor_tiles, 385)
-    FLOOR_WOOD[2].load(tileset, floor_tiles, 448)
-    FLOOR_WOOD[3].load(tileset, floor_tiles, 511)
-
-    wall_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Objects/Wall.png", (320//16), (816//16), range(1020)
-    )
-    WALL_BRICK[0].load(tileset, wall_tiles, 60)
-    WALL_BRICK[1].load(tileset, wall_tiles, 120)
-    WALL_BRICK[2].load(tileset, wall_tiles, 180)
-    WALL_BRICK[3].load(tileset, wall_tiles, 240)
-    # The second set of brick tiles are the same as the first, color-swapped.
-    WALL_BRICK[4].load(tileset, wall_tiles, 60)
-    WALL_BRICK[4].flip_red_and_blue(tileset)
-    WALL_BRICK[5].load(tileset, wall_tiles, 120)
-    WALL_BRICK[5].flip_red_and_blue(tileset)
-    WALL_BRICK[6].load(tileset, wall_tiles, 180)
-    WALL_BRICK[6].flip_red_and_blue(tileset)
-    WALL_BRICK[7].load(tileset, wall_tiles, 240)
-    WALL_BRICK[7].flip_red_and_blue(tileset)
-    WALL_ROCK[0].load(tileset, wall_tiles, 307)
-    WALL_ROCK[1].load(tileset, wall_tiles, 367)
-    WALL_ROCK[2].load(tileset, wall_tiles, 427)
-    WALL_ROCK[3].load(tileset, wall_tiles, 487)
-    WALL_ROCK[4].load(tileset, wall_tiles, 314)
-    WALL_ROCK[5].load(tileset, wall_tiles, 374)
-    WALL_ROCK[6].load(tileset, wall_tiles, 434)
-    WALL_ROCK[7].load(tileset, wall_tiles, 494)
-    WALL_STRIPE[0].load(tileset, wall_tiles, 540)
-    WALL_STRIPE[1].load(tileset, wall_tiles, 547)
-    WALL_STRIPE[2].load(tileset, wall_tiles, 554)
-    WALL_STRIPE[3].load(tileset, wall_tiles, 600)
-    WALL_STRIPE[4].load(tileset, wall_tiles, 607)
-    WALL_STRIPE[5].load(tileset, wall_tiles, 614)
-    WALL_STRIPE[6].load(tileset, wall_tiles, 660)
-    WALL_STRIPE[7].load(tileset, wall_tiles, 667)
-    WALL_STRIPE[8].load(tileset, wall_tiles, 674)
-    WALL_STRIPE[9].load(tileset, wall_tiles, 720)
-    WALL_STRIPE[10].load(tileset, wall_tiles, 727)
-    WALL_STRIPE[11].load(tileset, wall_tiles, 734)
-
-    player0_tiles = _load_sheet_with_first_tile("assets/DawnLike/Characters/Player0.png", 8, 15)
-    _set_mirrored(tileset, _PLAYER[0], player0_tiles.get_tile(0))
-    player1_tiles = _load_sheet_with_first_tile("assets/DawnLike/Characters/Player1.png", 8, 15)
-    _set_mirrored(tileset, _PLAYER[1], player1_tiles.get_tile(0))
-    _set_mirrored(tileset, _ARCHER[1], player1_tiles.get_tile(3 * 8 + 2))
-    _set_mirrored(tileset, _ARCHER[0], player0_tiles.get_tile(3 * 8 + 2))
-
-
-    rodent0_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Characters/Rodent0.png", 8, 4, range(8*4)
-    )
-    rodent1_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Characters/Rodent1.png", 8, 4, range(8*4)
-    )
-    _set_mirrored(tileset, _RAT[0], rodent0_tiles.get_tile(9))
-    _set_mirrored(tileset, _RAT[1], rodent1_tiles.get_tile(9))
-    _set_mirrored(tileset, _ARMORED_RAT[0], rodent0_tiles.get_tile(11))
-    _set_mirrored(tileset, _ARMORED_RAT[1], rodent1_tiles.get_tile(11))
-
-    humanoid0_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Characters/Humanoid0.png", 8, 27, range(8*17)
-    )
-    humanoid1_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Characters/Humanoid1.png", 8, 27, range(8*17)
-    )
-    _set_mirrored(tileset, _TROLL[0], humanoid0_tiles.get_tile(8))
-    _set_mirrored(tileset, _TROLL[1], humanoid1_tiles.get_tile(8))
-    _set_mirrored(tileset, _ORC[0], humanoid0_tiles.get_tile(64))
-    _set_mirrored(tileset, _ORC[1], humanoid1_tiles.get_tile(64))
-    _set_mirrored(tileset, _SOLDIER[0], humanoid0_tiles.get_tile(32))
-    _set_mirrored(tileset, _SOLDIER[1], humanoid1_tiles.get_tile(32))
-    _set_mirrored(tileset, _GIANT[0], humanoid1_tiles.get_tile(168))
-    _set_mirrored(tileset, _GIANT[1], humanoid1_tiles.get_tile(168))
-
-    potion_tiles = _load_sheet_with_first_tile("assets/DawnLike/Items/Potion.png", 8, 5)
-    tileset[POTION] = potion_tiles.get_tile(0)
-
-    food_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Items/Food.png", 8, 6, range(8*6)
-    )
-    tileset[RATION] = food_tiles.get_tile(4 * 8 + 1)
-
-    scroll_tiles = _load_sheet_with_first_tile("assets/DawnLike/Items/Scroll.png", 8, 6)
-    tileset[SCROLL] = scroll_tiles.get_tile(0)
-
-    amulet_tiles = tcod.tileset.load_tilesheet(
-        "assets/DawnLike/Items/Amulet.png", 8, 3, range(24)
-    )
-    tileset[_AMULET_OF_YENDOR[0]] = amulet_tiles.get_tile((8*2)+1)
-    tileset[_AMULET_OF_YENDOR[1]] = amulet_tiles.get_tile(8*2)[...,::-1,:]
-
-    redjack = tcod.tileset.load_tilesheet(
-        "assets/Redjack17.png", 16, 16, range(16*16)
-    )
-    tileset[corpse.char] = redjack.get_tile(35)
-    tileset[stairs_up.char] = redjack.get_tile((16*3)+12)
-    tileset[stairs_down.char] = redjack.get_tile((16*3)+14)
-
+    _next_codepoint = _FIRST_COMPOSITE_GLYPH
+    _combat_glyph_buffer = 0
+    composite.cache_clear()
+    adjoin.cache_clear()

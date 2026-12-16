@@ -16,34 +16,6 @@ def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
         handler.engine.save_as(filename)
         print("Game saved.")
 
-def load_tiles() -> tcod.tileset.Tileset:
-    # load the main font
-    tileset = tcod.tileset.load_tilesheet(
-        "assets/Cooz_curses_square_16x16.png", 16, 16, tcod.tileset.CHARMAP_CP437
-    )
-
-    # Override the box-drawing characters TCOD uses for frames with some
-    # curvy, dimensional tiles from the Oddball set.
-    oddball_tiles = tcod.tileset.load_tilesheet(
-        "assets/Oddball_16x16.png", 16, 16, tcod.tileset.CHARMAP_CP437
-    )
-    # top left corner
-    tileset[0x250C] = oddball_tiles.get_tile(0x2554)
-    # horizontal bar
-    tileset[0x2500] = oddball_tiles.get_tile(0x2550)
-    # top right corner
-    tileset[0x2510] = oddball_tiles.get_tile(0x2557)
-    # vertical bar
-    tileset[0x2502] = oddball_tiles.get_tile(0x2551)
-    # bottom left corner
-    tileset[0x2514] = oddball_tiles.get_tile(0x255A)
-    # bottom right corner
-    tileset[0x2518] = oddball_tiles.get_tile(0x255D)
-
-    # Load all the game graphics, assigning them private-use characters.
-    graphics.load_into(tileset)
-
-    return tileset
 
 def main() -> None:
     # SDL emits routine driver and application details during startup.
@@ -53,7 +25,8 @@ def main() -> None:
     screen_width = 60
     screen_height = 32
 
-    tileset = load_tiles()
+    tileset = graphics.build_console_tileset()
+    graphics.set_render_tileset(tileset)
     handler: input_handlers.BaseEventHandler = setup_game.MainMenu()
 
     # create a terminal window to put the game interface in
