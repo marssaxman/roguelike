@@ -13,7 +13,9 @@ import entity_factories
 from engine import Engine, RunOutcome
 from game_map import GameMap
 from game_world import GameWorld
-from input_handlers import BaseEventHandler, GameOverEventHandler, LookHandler, MainGameEventHandler
+from input_handlers import (
+    BaseEventHandler, GameOverEventHandler, InventoryHandler, LookHandler, MainGameEventHandler,
+)
 from maze.basemap import BaseMap, Tile
 
 
@@ -37,6 +39,61 @@ class TurnResolutionTests(TestCase):
     def press(self, handler: BaseEventHandler, key: KeySym) -> BaseEventHandler:
         event = KeyDown(scancode=Scancode.UNKNOWN, sym=key, mod=Modifier.NONE)
         return handler.handle_events(event)
+
+    def test_empty_pack_stays_open_and_reports_failed_actions(self) -> None:
+        game_map = self.make_map()
+        gameplay = self.start_on(game_map, 5, 4)
+        dagger = deepcopy(entity_factories.dagger)
+        self.assertTrue(self.player.inventory.add(dagger))
+
+        with patch.object(self.engine, "handle_enemy_turns") as enemy_turns:
+            pack = self.press(gameplay, KeySym.E)
+            gameplay = self.press(pack, KeySym.D)
+            self.assertIsInstance(gameplay, MainGameEventHandler)
+            self.assertIn(dagger, game_map.entities)
+            self.assertFalse(self.player.inventory.items)
+            enemy_turns.assert_called_once()
+            enemy_turns.reset_mock()
+
+            pack = self.press(gameplay, KeySym.E)
+            self.assertIsInstance(pack, InventoryHandler)
+            for key in (KeySym.UP, KeySym.DOWN, KeySym.A, KeySym.D):
+                self.assertIs(self.press(pack, key), pack)
+                self.assertEqual(pack.selection, 0)
+            feedback = self.engine.message_log.messages[-1]
+            self.assertEqual(feedback.plain_text, "Your pack is empty.")
+            self.assertEqual(feedback.count, 2)
+            self.assertIsInstance(self.press(pack, KeySym.ESCAPE), MainGameEventHandler)
+            enemy_turns.assert_not_called()
+
+    def test_failed_pickup_gives_feedback_without_spending_a_turn(self) -> None:
+        game_map = self.make_map()
+        gameplay = self.start_on(game_map, 5, 4)
+        self.player.inventory.capacity = 1
+        dagger = deepcopy(entity_factories.dagger)
+        self.assertTrue(self.player.inventory.add(dagger))
+
+        with patch.object(self.engine, "handle_enemy_turns") as enemy_turns:
+            self.assertIs(self.press(gameplay, KeySym.Z), gameplay)
+            self.assertEqual(
+                self.engine.message_log.messages[-1].plain_text, "There's nothing here to pick up."
+            )
+
+            potion = entity_factories.health_potion.spawn(game_map, 5, 4)
+            self.assertIs(self.press(gameplay, KeySym.Z), gameplay)
+            self.assertEqual(
+                self.engine.message_log.messages[-1].plain_text, "You can't carry all this stuff, Drop something"
+            )
+            self.assertEqual(self.player.inventory.items, [dagger])
+            self.assertIn(potion, game_map.entities)
+            self.assertIs(potion.parent, game_map)
+            enemy_turns.assert_not_called()
+
+            self.player.inventory.capacity = 2
+            self.assertIsInstance(self.press(gameplay, KeySym.Z), MainGameEventHandler)
+            self.assertEqual(self.player.inventory.items, [dagger, potion])
+            self.assertNotIn(potion, game_map.entities)
+            enemy_turns.assert_called_once()
 
     def test_window_events_and_pointer_navigation_cost_no_turns(self) -> None:
         handler = self.start_on(self.make_map(), 5, 4)

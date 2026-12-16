@@ -28,6 +28,17 @@ class Action:
         raise NotImplementedError()
 
 
+class InvalidAction(Action):
+    """Report a rejected command through normal turn resolution."""
+
+    def __init__(self, entity: Actor, message: str) -> None:
+        super().__init__(entity)
+        self.message = message
+
+    def perform(self) -> None:
+        raise exceptions.Impossible(self.message)
+
+
 class PickupAction(Action):
     """Pickup an item and add it to the inventory, if there is room for it."""
 
@@ -48,6 +59,7 @@ class PickupAction(Action):
 
                 self.engine.message_log.add_message(f"You picked up the {item.name}!")
                 return
+        raise exceptions.Impossible("There's nothing here to pick up.")
 
 
 class ItemAction(Action):
