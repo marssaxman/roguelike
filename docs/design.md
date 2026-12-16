@@ -9,6 +9,23 @@ That's the kind of story a finished run should produce. The player learns
 the castle's habits. A good guess about who works here, what lies through a
 door, or where a servant is running should pay off.
 
+## Generate the castle from rules and probabilities
+
+Let each seed generate the tower's geometry, the organization of rooms into
+neighborhoods, and the layout, furnishings and occupants of each room. Put
+design effort into the rules, weights and relationships that make those
+choices fit together. Keep stairs, objectives and an escape route reachable.
+Within those constraints, let the seed choose among plausible outcomes.
+
+Look for good results across many seeds. A familiar kind of room should
+stay recognizable while its arrangement, approaches and occupants vary.
+When an arrangement repeats too often or the results feel incoherent, tune
+the process. Keep memorable seeds as examples to study and replay.
+
+The Lair of Bob is the story exception. Its antechamber, ritual chamber and
+treasure room have a deliberate sequence. The generator can still vary
+their geometry and details within that structure.
+
 ## What we have
 
 The prototype builds a connected ten-story pyramid, remembers explored
@@ -34,9 +51,9 @@ won't work.
 | 9 | Bob's personal household | Prepare a way through his defenses and a way back |
 | 10 | The Lair of Bob | Get past Bob and make off with the amulet |
 
-Treat these as overlapping preferences. Even Bob needs somewhere to wash
-his socks. Give the big lower floors several centers of activity and chances
-to learn. On a tiny upper floor, one compelling encounter may be enough.
+Treat these as overlapping probability weights. Even Bob needs somewhere to
+wash his socks. Give the big lower floors several centers of activity and
+chances to learn. On a tiny upper floor, one compelling encounter may be enough.
 Make the entrance ceremonial, even if the door opens onto a small vestibule.
 
 The round trip matters. Keep changed doors, looted rooms, defeated residents,
@@ -61,6 +78,8 @@ such as who's on duty or whether the pantry has already been raided.
 Separate occupation and allegiance from species and magical ability.
 Use the original groups of vermin, pets, staff, supervisors and lords.
 Give each resident a home and a small number of duties or interests.
+Sample who lives or works in a room from choices weighted by its purpose,
+nearby activity and the floor's overall population.
 
 | Resident | What it wants | What the player can do about it |
 | --- | --- | --- |
@@ -143,7 +162,7 @@ for things he's already complained about. Three possible lines follow.
 
 > You drank the GOOD wine?
 
-Use the summit's existing three rooms. The antechamber telegraphs the
+Preserve the summit's three-room sequence. The antechamber telegraphs the
 situation, the large central room is Bob's regally furnished ritual chamber,
 and the far room holds the unique amulet. Give Bob a readable routine and
 a moment the player can exploit. Support a direct confrontation and a way

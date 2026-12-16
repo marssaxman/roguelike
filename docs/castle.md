@@ -3,6 +3,12 @@
 A guest can get from the banquet to the lord's study without passing through
 the scullery. A burglar might prefer the scullery.
 
+Generate the castle's layout, neighborhoods, furnishings and population
+together from seeded choices. Room function, formality, access and nearby
+activity influence those choices. A room recipe specifies constraints and
+probabilities for making a kind of room. Each application generates its
+own arrangement and population from the available space and context.
+
 ## Preserve the building
 
 The existing [generator](../src/maze/create.py) starts with the three rooms
@@ -50,10 +56,11 @@ servants' work and restricted areas. A modest room can still be public.
    removal cuts a route, and likely through traffic. On floor one use the
    interior start tile. On ten use the terminal treasure room. Floor and
    room ID together identify a room.
-2. **Choose landmarks.** Reserve the entrance suite, stairs and all three
-   summit roles. Select a small number of additional centers appropriate to
-   the [story](design.md#shape-of-a-run). Favor broad, accessible rooms for
-   gathering, and quieter ends for offices. A cramped entrance can lead to
+2. **Choose landmarks.** Use the generated entrance and stairs and preserve
+   the summit's three story roles. Sample other landmarks with weights for
+   the [story](design.md#shape-of-a-run), room size and traffic. Favor broad,
+   accessible rooms for gathering and quieter ends for offices. Weight
+   receiving functions near the entrance. A cramped vestibule can lead to
    a grand hall. Let a small floor combine functions.
 3. **Trace likely journeys.** Connect the receiving rooms, public landmarks
    and important stairs with plausible circulation. For a private destination,
@@ -69,10 +76,12 @@ servants' work and restricted areas. A modest room can still be public.
    Try a local swap or a new assignment on the offending path. Limit retries.
    A simple compatible hall or vestibule makes a useful fallback. Report any
    unmet preference with the seed, floor and room.
-6. **Realize the plan.** Choose materials, place furnishing groups, test
-   movement, then assign residents and objects to suitable free tiles.
-   Recheck the entire route up and back. Keep encounter and decorative draws
-   separate so a new tapestry leaves occupants and stairs where they were.
+6. **Realize the plan.** Sample materials and furnishing arrangements from
+   the room's eligible choices. Test movement, then draw residents and
+   objects from pools weighted by room function and local activity. Place
+   them on suitable free tiles and recheck the entire route up and back.
+   Keep encounter and decorative draws separate so a new tapestry leaves
+   occupants and stairs where they were.
 
 ### Local choices
 
@@ -95,10 +104,11 @@ the preview so a surprising choice can be understood and retuned.
 | Formality change | Keep a suite cohesive, allow a sharp change at a serving door |
 | Variety | Reduce the chance of a fourth consecutive bedroom outside a dormitory |
 
-Keep hard constraints few. Weighted scoring handles taste. Reachability
-requires an actual search. When several scores are equally plausible,
-let the seed decide. Track how often a fallback wins. Frequent fallback
-usually means the vocabulary lacks a room that fits a common situation.
+Keep hard constraints few and use a search to check reachability. Sample
+from all eligible choices with positive weights, including when one choice
+is favored. Track fallback frequency and which arrangements recur across
+seeds. Frequent fallbacks can reveal gaps in the room vocabulary. Tune the
+rules and weights when the results converge too often.
 
 ### Route checks
 
@@ -144,19 +154,19 @@ at the transition could make that change of status legible.
 ## Furnishing a space
 
 Use a common recipe describing permitted roles and ranks, space needs,
-neighbor preferences, style families, required arrangements, optional
-clutter, resident jobs and useful loot. Make the defining object easy to see
-from a doorway.
+neighbor preferences, style families, essential functions and weighted
+choices for furnishings, clutter, resident jobs and useful loot. Make the
+defining feature easy to see from a doorway.
 
 | Kitchen recipe | First interpretation |
 | --- | --- |
 | Role and formality | Food preparation, service through household |
-| Site | Usable wall for a hearth and access to a work surface |
+| Site | Space for a cooking fixture and access to a work surface |
 | Nearby | Strongly favor a pantry and dining access, allow a service route |
 | Style | Worn stone, brick, warm hearth, repeat the wing's detailing |
-| Required | Wall hearth and counter with a free working face |
-| Optional | Corner shelves, sink or drain, pots, scraps of food |
-| Population | A cook on duty, an assistant, or rats when unattended |
+| Essential functions | Heat for cooking and a reachable preparation surface |
+| Furnishing choices | Weight hearths, ovens, counters and worktables by fit. Sample shelves, a sink or drain, pots and scraps where space allows |
+| Population | Weight cooks, assistants, rats or an empty room by local activity |
 | Decision | Eat the food, leave bait or risk being seen taking the good wine |
 | Fallback | Try a smaller arrangement, then a food store if preparation cannot fit |
 
@@ -166,13 +176,14 @@ fixture with a mechanism and persistent contents. Set footprint, sight,
 sound, action and interaction squares explicitly. An image's dimensions
 carry no rules about collision.
 
-Reusable arrangements include a wall run, corner cluster, central island,
-symmetrical pair facing the entrance, ordered rows, a table with chairs, a
-desk and chair with shelves, and a rug defining a group. Try rotations and
-reflections. Place the identifying group first and remove optional pieces
-before giving up. Reserve thresholds, stair approaches and a circulation
-path. Check all declared working faces after placing a group and roll back
-the whole group if the check fails.
+Build furniture groups from placement rules such as shelves along a wall,
+chairs around a table, beds in rows, or a pair of furnishings facing an
+entrance. A rug can mark the area around a desk or a central group. Sample
+the group's position, orientation, spacing and optional pieces from what
+the room can fit. Place the identifying group first and remove optional
+pieces before giving up. Reserve thresholds, stair approaches and a
+circulation path. Check all declared working faces after placing a group
+and roll back the whole group if the check fails.
 
 Nearly half the measured rooms were three or four cells across. Treat a
 3×3 space as a closet, landing or single-purpose station. Put a shallow
@@ -182,10 +193,12 @@ Use actual free tiles and doors to decide what fits.
 
 ## The first playable neighborhood
 
-Start with a kitchen and nearby food storage and dining. Allow a public
-approach and a back way wherever the graph permits. Put something useful
-in the cupboard. Show a difference between taking it under observation
-and taking it unseen. Revisit the emptied cupboard after changing floors.
+Start by generating kitchen neighborhoods with nearby food storage and
+dining. Favor a public approach and a back way wherever the graph permits.
+Use a seed with a stocked cupboard to compare taking supplies under
+observation and taking them unseen. Revisit the emptied cupboard after
+changing floors. Across seeds, look for different room relationships,
+furnishing layouts and occupants while the kitchen remains recognizable.
 
 Build out these twelve recognizable spaces in stages.
 
