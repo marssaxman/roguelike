@@ -143,5 +143,5 @@ if __name__ == '__main__':
             box_size=box_size,
             rng=rng
         )
-        print_maze(maze.tiles, 1)
+        print_maze(maze, 1)
 
