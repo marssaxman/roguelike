@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 import traceback
 import tcod
+from tcod import lib
 import color
 import exceptions
 import setup_game
 import input_handlers
-from entity import Entity
-from random import randrange
 import graphics
+from opening_screen import OpeningScreen
 
 
 def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
@@ -46,6 +46,9 @@ def load_tiles() -> tcod.tileset.Tileset:
     return tileset
 
 def main() -> None:
+    # SDL emits routine driver and application details during startup.
+    lib.SDL_SetLogPriorities(lib.SDL_LOG_PRIORITY_WARN)
+
     # how big should the game window be?
     screen_width = 60
     screen_height = 32
@@ -60,7 +63,11 @@ def main() -> None:
         tileset = tileset,
         title = "Bob's insanity",
         vsync = True,
-        sdl_window_flags=tcod.context.SDL_WINDOW_MAXIMIZED,
+        sdl_window_flags=(
+            tcod.context.SDL_WINDOW_MAXIMIZED
+            | tcod.context.SDL_WINDOW_RESIZABLE
+            | tcod.context.SDL_WINDOW_ALLOW_HIGHDPI
+        ),
     ) as context:
         # create a console inside the window we can draw into
         root_console = tcod.console.Console(
@@ -73,9 +80,15 @@ def main() -> None:
         # run the game loop forever
         try:
             while True:
-                root_console.clear()
-                handler.on_render(console=root_console)
-                context.present(root_console, integer_scaling=True)
+                if isinstance(handler, OpeningScreen):
+                    renderer = context.sdl_renderer
+                    assert renderer is not None
+                    handler.draw(renderer, tileset)
+                    renderer.present()
+                else:
+                    root_console.clear()
+                    handler.on_render(console=root_console)
+                    context.present(root_console, integer_scaling=True)
 
                 try:
                     animating_combat = (
@@ -83,7 +96,16 @@ def main() -> None:
                         and bool(handler.engine.game_map.combat_effects)
                     )
                     for event in tcod.event.wait(timeout=0.04 if animating_combat else 0.3):
-                        handler = handler.handle_events(context.convert_event(event))
+                        if (
+                            window and isinstance(event, tcod.event.KeyDown)
+                            and event.sym == tcod.event.KeySym.F11
+                        ):
+                            if not event.repeat:
+                                window.fullscreen = not window.fullscreen
+                            continue
+                        if not isinstance(handler, OpeningScreen):
+                            event = context.convert_event(event)
+                        handler = handler.handle_events(event)
                 except Exception:  # Handle exceptions in game.
                     traceback.print_exc()  # Print error to stderr.
                     # Then print the error to the message log.
@@ -101,6 +123,9 @@ def main() -> None:
         except BaseException:  # Save on any other unexpected exception.
             save_game(handler, "savegame.sav")
             raise
+        finally:
+            if isinstance(handler, OpeningScreen):
+                handler.release_textures()
 
 
 # python magic to call the main function when the program begins

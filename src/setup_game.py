@@ -4,13 +4,14 @@ from __future__ import annotations
 import copy
 import lzma
 import pickle
-import traceback
-from typing import Optional
-import numpy as np
-from PIL import Image
 import time
+import traceback
+from functools import lru_cache
+from typing import Optional
 
+import numpy as np
 import tcod
+from PIL import Image, ImageOps
 from tcod import libtcodpy
 
 import color
@@ -18,19 +19,32 @@ from engine import Engine, RunOutcome
 import entity_factories
 from game_world import GameWorld
 import input_handlers
+from opening_screen import OpeningScreen
 
 
 # The menu's semigraphics use RGB pixels.
 with Image.open("assets/menu_background.png") as image:
     background_image = np.asarray(image.convert("RGB"))
 
+BOB_WELCOME = "Hey, what the fablocks are you doing in my dungeon? Get out of it immediately."
 
-def new_game() -> Engine:
+
+@lru_cache(maxsize=1)
+def _fit_menu_background(columns: int, rows: int) -> np.ndarray:
+    """Fit the full passage into the menu's 2-by-2 semigraphics cells."""
+    fitted = ImageOps.pad(
+        Image.fromarray(background_image), (2 * columns, 2 * rows),
+        method=Image.Resampling.LANCZOS, color=color.black,
+    )
+    return np.asarray(fitted)
+
+
+def new_game(*, seed: int | None = None) -> Engine:
     """Return a brand new game session as an Engine instance."""
     map_shape = 50, 50
     tower_floors = 10
-    # TODO: provide seed as an argument so the same game can be replayed
-    seed = np.int64(time.time_ns())
+    if seed is None:
+        seed = time.time_ns()
     rng = np.random.default_rng(seed)
 
     player = copy.deepcopy(entity_factories.player)
@@ -45,7 +59,7 @@ def new_game() -> Engine:
     engine.update_fov()
 
     engine.message_log.add_message(
-        "Bob: Hey, what the fablocks are you doing in my dungeon? Get out of it immediately. ", color.welcome_text
+        f"Bob: {BOB_WELCOME} ", color.welcome_text
     )
 
     # Give the player armor and a weapon to start out with.
@@ -75,7 +89,7 @@ class MainMenu(input_handlers.BaseEventHandler):
 
     def on_render(self, console: tcod.Console) -> None:
         """Render the main menu on a background image."""
-        console.draw_semigraphics(background_image, 0, 0)
+        console.draw_semigraphics(_fit_menu_background(console.width, console.height), 0, 0)
 
         console.print(
             console.width // 2,
@@ -124,6 +138,6 @@ class MainMenu(input_handlers.BaseEventHandler):
                 return input_handlers.PopupMessage(self, f"Failed to load save:\n{exc}")
 
         elif event.sym == tcod.event.KeySym.N:
-            return input_handlers.MainGameEventHandler(new_game())
+            return OpeningScreen(new_game(), BOB_WELCOME, self, background_image)
 
         return None
