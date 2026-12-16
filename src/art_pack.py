@@ -1,0 +1,241 @@
+"""Source art and presentation metadata for the bundled pack."""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from functools import cache
+import logging
+from pathlib import Path
+
+import numpy as np
+import tcod
+from numpy.typing import NDArray
+from PIL import Image
+
+from art_ids import Facing, FloorMaterial, Neighbors, SpriteId, WallMaterial
+
+
+@dataclass(frozen=True)
+class Sheet:
+    filename: str
+    columns: int
+    rows: int
+    cell_px: int = 16
+
+
+@dataclass(frozen=True)
+class Frame:
+    sheet: Sheet
+    cell: int
+    flip_x: bool = False
+
+
+@dataclass(frozen=True)
+class Sprite:
+    frames: tuple[Frame, ...]
+    anchor_px: tuple[int, int] = (8, 16)
+    frame_ms: int = 250
+    mirror_right: bool = False
+
+    def frame(self, index: int, facing: Facing) -> Frame:
+        source = self.frames[index % len(self.frames)]
+        if facing is Facing.RIGHT and self.mirror_right:
+            return Frame(source.sheet, source.cell, not source.flip_x)
+        return source
+
+
+@dataclass(frozen=True)
+class Material:
+    sheet: Sheet
+    first_cell: int
+    offsets: tuple[int, ...]
+    swap_red_blue: bool = False
+
+    def frame(self, neighbors: Neighbors) -> Frame:
+        return Frame(self.sheet, self.first_cell + self.offsets[neighbors])
+
+
+@cache
+def _warn_missing(pack: str, key: str, fallback: str) -> None:
+    logging.getLogger(__name__).warning("%s: missing art key %r, using %r", pack, key, fallback)
+
+
+@dataclass(frozen=True)
+class ArtPack:
+    name: str
+    cell_px: int
+    sprites: Mapping[SpriteId, Sprite]
+    floors: Mapping[FloorMaterial, Material]
+    walls: Mapping[WallMaterial, Material]
+
+    def sprite(self, key: SpriteId) -> Sprite:
+        sprite = self.sprites.get(key)
+        if sprite is not None:
+            return sprite
+        if key in _SPRITES:
+            _warn_missing(self.name, key.value, BUNDLED.name)
+            return _SPRITES[key]
+        _warn_missing(self.name, key.value, SpriteId.MISSING.value)
+        return _SPRITES[SpriteId.MISSING]
+
+    def floor(self, key: FloorMaterial) -> Material:
+        material = self.floors.get(key)
+        if material is not None:
+            return material
+        _warn_missing(self.name, key.value, BUNDLED.name)
+        return _FLOORS[key]
+
+    def wall(self, key: WallMaterial) -> Material:
+        material = self.walls.get(key)
+        if material is not None:
+            return material
+        _warn_missing(self.name, key.value, BUNDLED.name)
+        return _WALLS[key]
+
+
+COOZ = Sheet("Cooz_curses_square_16x16.png", 16, 16)
+ODDBALL = Sheet("Oddball_16x16.png", 16, 16)
+# Oddball overrides these borders when present. Cooz provides the base glyphs.
+FRAME_OVERRIDES = (
+    ("┌", "╔"), ("─", "═"), ("┐", "╗"),
+    ("│", "║"), ("└", "╚"), ("┘", "╝"),
+)
+
+_REDJACK = Sheet("Redjack17.png", 16, 16)
+_DOOR = Sheet("DawnLike/Objects/Door0.png", 8, 6)
+_DECOR = Sheet("DawnLike/Objects/Decor0.png", 8, 22)
+_AMULET = Sheet("DawnLike/Items/Amulet.png", 8, 3)
+_PLAYER = tuple(Sheet(f"DawnLike/Characters/Player{frame}.png", 8, 15) for frame in range(2))
+_RODENT = tuple(Sheet(f"DawnLike/Characters/Rodent{frame}.png", 8, 4) for frame in range(2))
+_HUMANOID = tuple(Sheet(f"DawnLike/Characters/Humanoid{frame}.png", 8, 27) for frame in range(2))
+
+
+def _actor(sheets: tuple[Sheet, ...], cell: int) -> Sprite:
+    return Sprite(tuple(Frame(sheet, cell) for sheet in sheets), mirror_right=True)
+
+
+_SPRITES = {
+    SpriteId.MISSING: Sprite((Frame(COOZ, ord("?")),)),
+    SpriteId.PLAYER: _actor(_PLAYER, 0),
+    SpriteId.RAT: _actor(_RODENT, 9),
+    SpriteId.ARMORED_RAT: _actor(_RODENT, 11),
+    SpriteId.ORC: _actor(_HUMANOID, 64),
+    SpriteId.SOLDIER: _actor(_HUMANOID, 32),
+    SpriteId.TROLL: _actor(_HUMANOID, 8),
+    SpriteId.GIANT: _actor(_HUMANOID, 168),
+    SpriteId.ARCHER: _actor(_PLAYER, 26),
+    SpriteId.WIZARD: Sprite((Frame(COOZ, ord("w")),)),
+    SpriteId.HELPER: Sprite((Frame(COOZ, ord("x")),)),
+    SpriteId.CORPSE: Sprite((Frame(_REDJACK, 35),)),
+    SpriteId.DOOR_HORIZONTAL: Sprite((Frame(_DOOR, 0),)),
+    SpriteId.DOOR_VERTICAL: Sprite((Frame(_DOOR, 1),)),
+    SpriteId.ENTRANCE: Sprite((Frame(_DOOR, 45),)),
+    SpriteId.STAIRS_UP: Sprite((Frame(_REDJACK, 60),)),
+    SpriteId.STAIRS_DOWN: Sprite((Frame(_REDJACK, 62),)),
+    SpriteId.PANTRY_SHELVES: Sprite((Frame(_DECOR, 35),)),
+    SpriteId.KITCHEN_OVEN: Sprite((Frame(_DECOR, 41),)),
+    SpriteId.KITCHEN_COUNTER: Sprite((Frame(_DECOR, 43),)),
+    SpriteId.POTION: Sprite((Frame(Sheet("DawnLike/Items/Potion.png", 8, 5), 0),)),
+    SpriteId.RATION: Sprite((Frame(Sheet("DawnLike/Items/Food.png", 8, 6), 33),)),
+    SpriteId.SCROLL: Sprite((Frame(Sheet("DawnLike/Items/Scroll.png", 8, 6), 0),)),
+    SpriteId.AMULET: Sprite((Frame(_AMULET, 17), Frame(_AMULET, 16, flip_x=True))),
+    SpriteId.BLADE: Sprite((Frame(COOZ, ord("/")),)),
+    SpriteId.ARMOR: Sprite((Frame(COOZ, ord("[")),)),
+}
+
+_FLOOR = Sheet("DawnLike/Objects/Floor.png", 21, 39)
+_WALL = Sheet("DawnLike/Objects/Wall.png", 20, 51)
+# Source-cell offsets indexed by the north/east/south/west neighbor mask.
+_FLOOR_OFFSETS = (5, 3, 25, 0, 45, 24, 42, 21, 27, 2, 26, 1, 44, 23, 43, 22)
+_WALL_OFFSETS = (21, 20, 1, 0, 20, 20, 40, 23, 1, 2, 1, 4, 42, 25, 44, 24)
+
+
+def _floor(cell: int, *, warm: bool = False) -> Material:
+    return Material(_FLOOR, cell, _FLOOR_OFFSETS, swap_red_blue=warm)
+
+
+def _wall(cell: int, *, warm: bool = False) -> Material:
+    return Material(_WALL, cell, _WALL_OFFSETS, swap_red_blue=warm)
+
+
+_FLOORS = {
+    FloorMaterial.STONE_1: _floor(63),
+    FloorMaterial.STONE_2: _floor(126),
+    FloorMaterial.STONE_3: _floor(189),
+    FloorMaterial.STONE_4: _floor(252),
+    FloorMaterial.WARM_STONE_1: _floor(63, warm=True),
+    FloorMaterial.WARM_STONE_2: _floor(126, warm=True),
+    FloorMaterial.WARM_STONE_3: _floor(189, warm=True),
+    FloorMaterial.WARM_STONE_4: _floor(252, warm=True),
+    FloorMaterial.WOOD_1: _floor(322),
+    FloorMaterial.WOOD_2: _floor(385),
+    FloorMaterial.WOOD_3: _floor(448),
+    FloorMaterial.WOOD_4: _floor(511),
+}
+
+_WALLS = {
+    WallMaterial.BRICK_1: _wall(60),
+    WallMaterial.BRICK_2: _wall(120),
+    WallMaterial.BRICK_3: _wall(180),
+    WallMaterial.BRICK_4: _wall(240),
+    WallMaterial.WARM_BRICK_1: _wall(60, warm=True),
+    WallMaterial.WARM_BRICK_2: _wall(120, warm=True),
+    WallMaterial.WARM_BRICK_3: _wall(180, warm=True),
+    WallMaterial.WARM_BRICK_4: _wall(240, warm=True),
+    WallMaterial.ROCK_1: _wall(307),
+    WallMaterial.ROCK_2: _wall(367),
+    WallMaterial.ROCK_3: _wall(427),
+    WallMaterial.ROCK_4: _wall(487),
+    WallMaterial.ROCK_5: _wall(314),
+    WallMaterial.ROCK_6: _wall(374),
+    WallMaterial.ROCK_7: _wall(434),
+    WallMaterial.ROCK_8: _wall(494),
+    WallMaterial.STRIPE_1: _wall(540),
+    WallMaterial.STRIPE_2: _wall(547),
+    WallMaterial.STRIPE_3: _wall(554),
+    WallMaterial.STRIPE_4: _wall(600),
+    WallMaterial.STRIPE_5: _wall(607),
+    WallMaterial.STRIPE_6: _wall(614),
+    WallMaterial.STRIPE_7: _wall(660),
+    WallMaterial.STRIPE_8: _wall(667),
+    WallMaterial.STRIPE_9: _wall(674),
+    WallMaterial.STRIPE_10: _wall(720),
+    WallMaterial.STRIPE_11: _wall(727),
+    WallMaterial.STRIPE_12: _wall(734),
+}
+
+BUNDLED = ArtPack("Bundled DawnLike", 16, _SPRITES, _FLOORS, _WALLS)
+
+
+@dataclass(frozen=True)
+class LoadedSheet:
+    path: Path
+    tiles: tcod.tileset.Tileset
+
+    def __getitem__(self, index: int) -> NDArray[np.uint8]:
+        try:
+            return self.tiles[index]
+        except KeyError as exc:
+            raise ValueError(f"{self.path}: missing tile {index}.") from exc
+
+
+def load_sheet(source: Sheet, charmap: Iterable[int] | None = None) -> LoadedSheet:
+    path = Path("assets", source.filename)
+    size = source.cell_px
+    expected = (source.columns * size, source.rows * size)
+    with Image.open(path) as image:
+        if image.size != expected:
+            raise ValueError(
+                f"{path}: expected a {expected[0]}×{expected[1]} tilesheet, "
+                f"found {image.width}×{image.height}."
+            )
+        if charmap is None:
+            # libtcod reserves codepoint zero. Read the first indexed cell directly.
+            first_tile = np.array(image.crop((0, 0, size, size)).convert("RGBA"))
+
+    sheet = tcod.tileset.load_tilesheet(
+        path, source.columns, source.rows,
+        range(source.columns * source.rows) if charmap is None else charmap,
+    )
+    if charmap is None:
+        sheet[0] = first_tile
+    return LoadedSheet(path, sheet)

@@ -4,10 +4,10 @@ from typing import Dict, List, Tuple, TYPE_CHECKING
 
 import numpy as np
 
+from art_ids import FloorMaterial, WallMaterial
 import entity_factories
 from game_map import GameMap
 from maze import basemap
-import graphics
 from room_plans import RECIPES, RoomPlan, RoomStyle, plan_kitchen_neighborhood
 
 if TYPE_CHECKING:
@@ -201,8 +201,8 @@ def style_rooms(
     room_plans: dict[int, RoomPlan],
     rng: np.random.Generator,
 ) -> dict[int, RoomStyle]:
-    floor_materials = tuple(graphics.FLOORS)
-    wall_materials = tuple(graphics.WALLS)
+    floor_materials = tuple(FloorMaterial)
+    wall_materials = tuple(WallMaterial)
     room_styles = {}
     for room in base_map.rooms:
         # Keep the same RNG draws for rooms whose recipes override the materials.

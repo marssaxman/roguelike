@@ -5,7 +5,7 @@ import math
 from typing import Optional, Tuple, TypeVar, TYPE_CHECKING, Union, Type
 
 from render_order import RenderOrder
-from components import appearance
+from components.appearance import Appearance
 
 if TYPE_CHECKING:
     from components.ai import BaseAI
@@ -15,7 +15,6 @@ if TYPE_CHECKING:
     from components.fighter import Fighter
     from components.inventory import Inventory
     from components.level import Level
-    from components.appearance import Appearance
     from components.mechanism import Mechanism
     from game_map import GameMap
 
@@ -32,7 +31,7 @@ class Entity:
         parent: Optional[GameMap] = None,
         x: int = 0,
         y: int = 0,
-        appearance: Appearance = appearance.Default(),
+        appearance: Appearance | None = None,
         name: str = "<Unnamed>",
         blocks_movement: bool = False,
         render_order: RenderOrder = RenderOrder.LAST,
@@ -40,7 +39,7 @@ class Entity:
     ):
         self.x = x
         self.y = y
-        self.appearance = appearance
+        self.appearance = appearance if appearance is not None else Appearance()
         self.name = name
         self.blocks_movement = blocks_movement
         self.render_order = render_order
@@ -91,7 +90,7 @@ class Actor(Entity):
         *,
         x: int = 0,
         y: int = 0,
-        appearance: Appearance = appearance.Default(),
+        appearance: Appearance | None = None,
         name: str = "<Unnamed>",
         ai_cls: Type[BaseAI],
         equipment: Equipment,
@@ -134,7 +133,7 @@ class Item(Entity):
         *,
         x: int = 0,
         y: int = 0,
-        appearance: Appearance = appearance.Default(),
+        appearance: Appearance | None = None,
         name: str = "<Unnamed>",
         consumable: Optional[Consumable] = None,
         equippable: Optional[Equippable] = None,
@@ -166,7 +165,7 @@ class Fixture(Entity):
         *,
         x: int = 0,
         y: int = 0,
-        appearance: Appearance = appearance.Default(),
+        appearance: Appearance | None = None,
         name: str = "<Unnamed>",
         mechanism: Optional[Mechanism] = None,
     ):

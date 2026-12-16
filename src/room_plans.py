@@ -5,9 +5,10 @@ from dataclasses import dataclass
 
 from numpy.random import Generator
 
+from art_ids import FloorMaterial, SpriteId, WallMaterial
+from components.appearance import Appearance
 from entity import Fixture
 import entity_factories
-import graphics
 from maze.basemap import BaseMap, Tile
 
 
@@ -17,8 +18,8 @@ CARDINAL = ((0, -1), (1, 0), (0, 1), (-1, 0))
 
 @dataclass(frozen=True)
 class RoomStyle:
-    floor: str
-    wall: str
+    floor: FloorMaterial
+    wall: WallMaterial
 
 
 @dataclass(frozen=True)
@@ -29,14 +30,14 @@ class RoomRecipe:
 
 RECIPES = {
     "kitchen": RoomRecipe(
-        style=RoomStyle(floor="warm-stone-1", wall="warm-brick-1"),
+        style=RoomStyle(floor=FloorMaterial.WARM_STONE_1, wall=WallMaterial.WARM_BRICK_1),
         furniture=(
-            Fixture(name="Kitchen oven", appearance=graphics.kitchen_oven),
-            Fixture(name="Kitchen counter", appearance=graphics.kitchen_counter),
+            Fixture(name="Kitchen oven", appearance=Appearance(SpriteId.KITCHEN_OVEN)),
+            Fixture(name="Kitchen counter", appearance=Appearance(SpriteId.KITCHEN_COUNTER)),
         ),
     ),
     "pantry": RoomRecipe(
-        style=RoomStyle(floor="warm-stone-1", wall="warm-brick-1"),
+        style=RoomStyle(floor=FloorMaterial.WARM_STONE_1, wall=WallMaterial.WARM_BRICK_1),
         furniture=(entity_factories.pantry_cupboard,),
     ),
 }

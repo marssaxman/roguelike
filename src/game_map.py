@@ -44,7 +44,7 @@ class GameMap:
         self.entry_location = base_map.entry
         self.starting_location: Optional[Tuple[int, int]] = None
         self.render_origin = (0, 0)
-        self.last_animate_time = time.time()
+        self.last_animate_time: float | None = None
         self.combat_effects: dict[tuple[int, int, int, int], tuple[float, bool]] = {}
 
     def _derive_terrain_masks(self) -> None:
@@ -55,7 +55,7 @@ class GameMap:
 
     def __getstate__(self) -> dict[str, Any]:
         state = vars(self).copy()
-        del state["combat_effects"], state["terrain_graphics"]
+        del state["combat_effects"], state["terrain_graphics"], state["last_animate_time"]
         del state["walkable"], state["transparent"]
         return state
 
@@ -63,6 +63,7 @@ class GameMap:
         vars(self).update(state)
         self.combat_effects = {}
         self.terrain_graphics = None
+        self.last_animate_time = None
         self._derive_terrain_masks()
 
     @property
@@ -234,25 +235,24 @@ class GameMap:
         entities_sorted_for_rendering = sorted(
             self.entities, key=lambda x: x.render_order.value
         )
-        # Has enough time elapsed to justify animating entities?
-        cur_animate_time = time.time()
-        do_animate_now = 0.25 <= (cur_animate_time - self.last_animate_time)
-        if do_animate_now:
-            self.last_animate_time = cur_animate_time
+        now = time.monotonic()
+        elapsed_ms = 0.0
+        if self.last_animate_time is not None:
+            elapsed_ms = max(0.0, (now - self.last_animate_time) * 1000)
+        self.last_animate_time = now
         for entity in entities_sorted_for_rendering:
             # Only render mobile entities which are currently visible; other
             # entities we'll draw if they have ever been explored.
             if self.visible[entity.x, entity.y]:
-                if do_animate_now:
-                    entity.appearance.animate()
+                if elapsed_ms:
+                    graphics.animate(entity.appearance, elapsed_ms)
             elif entity.mobile:
                 continue
             elif not self.explored[entity.x, entity.y]:
                 continue
-            char, color = entity.appearance.render()
-            # entity char can be a string or a codepoint; we draw codepoints
-            if isinstance(char, str):
-                char = ord(char)
+            appearance = entity.appearance
+            char = graphics.sprite_glyph(appearance.sprite, appearance.facing, appearance.frame)
+            # Keep the cell's visibility shading. The catalog consumer can also read appearance.tint.
             x, y = entity.x - adjust_x, entity.y - adjust_y
             if x < 0 or y < 0 or x >= window.shape[0] or y >= window.shape[1]:
                 continue

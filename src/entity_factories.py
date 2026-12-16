@@ -4,13 +4,13 @@ from components.equipment import Equipment
 from components.fighter import Fighter
 from components.inventory import Inventory
 from components.level import Level
-from components.appearance import Static
+from art_ids import SpriteId
+from components.appearance import Appearance
 from entity import Actor, Item, Fixture
-import graphics
 
 
 player = Actor(
-    appearance=graphics.player,
+    appearance=Appearance(SpriteId.PLAYER),
     name="Player",
     ai_cls=Passive,
     equipment=Equipment(),
@@ -20,7 +20,7 @@ player = Actor(
 )
 
 orc = Actor(
-    appearance=graphics.orc,
+    appearance=Appearance(SpriteId.ORC),
     name="Orc",
     ai_cls=HostileEnemy,
     equipment=Equipment(),
@@ -30,7 +30,7 @@ orc = Actor(
 )
 
 troll=Actor(
-    appearance=graphics.troll,
+    appearance=Appearance(SpriteId.TROLL),
     name="Troll",
     ai_cls=HostileEnemy,
     equipment=Equipment(),
@@ -40,7 +40,7 @@ troll=Actor(
 )
 
 rat=Actor(
-    appearance=graphics.rat,
+    appearance=Appearance(SpriteId.RAT),
     name="Rat",
     ai_cls=HostileEnemy,
     fighter=Fighter(hp=4, base_defense=0, base_power=3),
@@ -50,7 +50,7 @@ rat=Actor(
 )
 
 archer=Actor(
-    appearance=graphics.archer,
+    appearance=Appearance(SpriteId.ARCHER),
     name="Archer",
     ai_cls=HostileArcher,
     fighter=Fighter(hp=3, base_defense=0, base_power=2), # This damage is ranged
@@ -60,7 +60,7 @@ archer=Actor(
 )
 
 wizard=Actor(
-    appearance=Static(char=ord("w"), color=(255, 0, 255)),
+    appearance=Appearance(SpriteId.WIZARD, tint=(255, 0, 255)),
     name="Wizard",
     ai_cls=HostileEnemy,
     fighter=Fighter(hp=6, base_defense=0, base_power=0), # The power doesn't matter, It's based on the spells she uses.
@@ -70,7 +70,7 @@ wizard=Actor(
 )
 
 silly=Actor(
-    appearance=Static(char=ord("x"), color=(255, 0, 255)),
+    appearance=Appearance(SpriteId.HELPER, tint=(255, 0, 255)),
     name="Helper",
     ai_cls=Epic_friend,
     fighter=Fighter(hp=10, base_defense=0, base_power=3),
@@ -80,7 +80,7 @@ silly=Actor(
 )
 
 armored_rat=Actor(
-    appearance=graphics.armored_rat,
+    appearance=Appearance(SpriteId.ARMORED_RAT),
     name="Armored Rat",
     ai_cls=HostileEnemy,
     fighter=Fighter(hp=8, base_defense=1, base_power=4),
@@ -91,7 +91,7 @@ armored_rat=Actor(
 )
 
 soldier=Actor(
-    appearance=graphics.soldier,
+    appearance=Appearance(SpriteId.SOLDIER),
     name="Soldier",
     ai_cls=HostileEnemy,
     fighter=Fighter(hp=20, base_defense=1, base_power=6),
@@ -102,7 +102,7 @@ soldier=Actor(
 )
 
 giant=Actor(
-    appearance=graphics.giant,
+    appearance=Appearance(SpriteId.GIANT),
     name="Giant",
     ai_cls=HostileEnemy,
     fighter=Fighter(hp=30, base_defense=0, base_power=8),
@@ -113,84 +113,84 @@ giant=Actor(
 )
 
 confusion_scroll = Item(
-    appearance=Static(char=graphics.SCROLL, color=(207, 63, 255)),
+    appearance=Appearance(SpriteId.SCROLL, tint=(207, 63, 255)),
     name="Confusion Scroll",
     consumable=consumable.ConfusionConsumable(number_of_turns=10),
 )
 
 fireball_scroll = Item(
-    appearance=Static(char=graphics.SCROLL, color=(255, 0, 0)),
+    appearance=Appearance(SpriteId.SCROLL, tint=(255, 0, 0)),
     name="Fireball Scroll",
     consumable=consumable.FireballDamageConsumable(damage=12, radius=3),
 )
 
 health_potion = Item(
-    appearance=Static(char=graphics.POTION, color=(127, 0, 255)),
+    appearance=Appearance(SpriteId.POTION, tint=(127, 0, 255)),
     name="Health Potion",
     consumable=consumable.HealingConsumable(amount=4),
 )
 
 ration = Item(
-    appearance=Static(char=graphics.RATION),
+    appearance=Appearance(SpriteId.RATION),
     name="Ration",
     consumable=consumable.HealingConsumable(amount=4),
 )
 
 pantry_cupboard = Fixture(
-    appearance=graphics.pantry_shelves,
+    appearance=Appearance(SpriteId.PANTRY_SHELVES),
     name="Pantry cupboard",
     mechanism=mechanism.Cupboard(ration),
 )
 
 Death_Scroll = Item(
-    appearance=Static(char=graphics.SCROLL, color=(255, 255, 0)),
+    appearance=Appearance(SpriteId.SCROLL, tint=(255, 255, 0)),
     name="Death Scroll",
     consumable=consumable.DeathDamageConsumable(damage=20, maximum_range=5)
 )
 
 dagger = Item(
-    appearance=Static(char=ord("/"), color=(0, 191, 255)),
+    appearance=Appearance(SpriteId.BLADE, tint=(0, 191, 255)),
     name="Dagger",
     equippable=equippable.Dagger(),
 )
 
 sword = Item(
-    appearance=Static(char=ord("/"), color=(0, 191, 255)),
+    appearance=Appearance(SpriteId.BLADE, tint=(0, 191, 255)),
     name="Sword",
     equippable=equippable.Sword()
 )
 
 leather_armor = Item(
-    appearance=Static(char=ord("["), color=(139, 69, 19)),
+    appearance=Appearance(SpriteId.ARMOR, tint=(139, 69, 19)),
     name="Leather Armor",
     equippable=equippable.LeatherArmor(),
 )
 
 chain_mail = Item(
-    appearance=Static(char=ord("["), color=(139, 69, 19)),
+    appearance=Appearance(SpriteId.ARMOR, tint=(139, 69, 19)),
     name="Chain Mail",
     equippable=equippable.ChainMail(),
 )
 
 door_outside = Fixture(
-    appearance=graphics.door_outside,
+    appearance=Appearance(SpriteId.ENTRANCE, tint=(128, 128, 128)),
     name="tower entrance",
     mechanism=mechanism.DoorOutside(),
 )
 
 downward_stairs = Fixture(
-    appearance=graphics.stairs_down,
+    appearance=Appearance(SpriteId.STAIRS_DOWN),
     name="downward stairs",
     mechanism=mechanism.DownStairs(),
 )
 
 upward_stairs = Fixture(
-    appearance=graphics.stairs_up,
+    appearance=Appearance(SpriteId.STAIRS_UP),
     name="upward stairs",
     mechanism=mechanism.UpStairs(),
 )
 
 amulet_of_yendor = Item(
-    appearance=graphics.amulet_of_yendor,
+    appearance=Appearance(SpriteId.AMULET),
     name="Bob's life savings",
 )

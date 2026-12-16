@@ -67,8 +67,17 @@ Report unsupported schema versions and preserve the file.
 
 Use stable keys owned by game content. A cook can keep the same identity
 when drawn in several outfits. A pack maps a requested key, state, facing
-and frame to an image. Keep specific sheet positions in the pack. The
-following is an illustrative entry for discussion.
+and frame to an image. Keep specific sheet positions in the pack.
+
+The bundled catalog is in [art_pack.py](../src/art_pack.py). Game content
+uses the string-valued enums in [art_ids.py](../src/art_ids.py), so a rat's
+appearance is `SpriteId.RAT` in Python and its stable value is `actor.rat`.
+The catalog holds the source cells, mirroring, frame timing, anchors, and
+material variants. Appearance tints are retained alongside the sprite ID
+for the renderer to use. The current console renderer still uses its
+visibility colors for entity tiles.
+
+The following is an illustrative entry for discussion.
 
 ```yaml
 cell_px: 32

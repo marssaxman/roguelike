@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from numpy.typing import NDArray
 
+from art_ids import SpriteId, WallMaterial
 import graphics
 from maze.basemap import BaseMap, Tile
 import tile_types
@@ -28,7 +29,7 @@ def paint_terrain(base_map: BaseMap, room_styles: dict[int, RoomStyle]) -> NDArr
 def _paint_floors(
     base_map: BaseMap,
     terrain: NDArray,
-    floor_glyphs: dict[int, graphics.FloorTiles],
+    floor_glyphs: dict[int, graphics.TerrainGlyphs],
 ) -> NDArray:
     """Paint the dungeon with floor tiles appropriate to each room."""
     map_shape = base_map.shape
@@ -52,7 +53,7 @@ def _paint_doors(
     base_map: BaseMap,
     room_grid: NDArray,
     terrain: NDArray,
-    floor_glyphs: dict[int, graphics.FloorTiles],
+    floor_glyphs: dict[int, graphics.TerrainGlyphs],
 ) -> None:
     WALL = Tile.WALL
     DOOR = Tile.DOOR
@@ -76,7 +77,7 @@ def _paint_doors(
             pass_code = graphics.adjoin(left_code, right_code)
             if base_map.tiles[x, y] == DOOR:
                 # doorway
-                door_code = graphics.composite(pass_code, graphics.DOOR_V)
+                door_code = graphics.composite(pass_code, graphics.sprite_glyph(SpriteId.DOOR_VERTICAL))
                 terrain[x, y] = tile_types.terrain(door_code)
             else:
                 # open passageway
@@ -91,7 +92,7 @@ def _paint_doors(
             pass_code = glyphs.pick(above=True, below=True)
             if base_map.tiles[x, y] == DOOR:
                 # doorway
-                door_code = graphics.composite(pass_code, graphics.DOOR_H)
+                door_code = graphics.composite(pass_code, graphics.sprite_glyph(SpriteId.DOOR_HORIZONTAL))
                 terrain[x, y] = tile_types.terrain(door_code)
             else:
                 # open passageway
@@ -102,7 +103,7 @@ def _paint_walls(
     base_map: BaseMap,
     room_grid: NDArray,
     terrain: NDArray,
-    wall_glyphs: dict[int, graphics.WallTiles],
+    wall_glyphs: dict[int, graphics.TerrainGlyphs],
 ) -> None:
     """
     Paint all the wall tiles on this map.
@@ -124,7 +125,7 @@ def _paint_walls(
             elif y + 1 < height:
                 smear_grid[x, y] = room_grid[x, y + 1]
     room_grid = smear_grid
-    outer_glyphs = graphics.WALLS["brick-4"]
+    outer_glyphs = graphics.WALLS[WallMaterial.BRICK_4]
 
     for x, y in np.ndindex(width, height):
         if base_map.tiles[x, y] != WALL:

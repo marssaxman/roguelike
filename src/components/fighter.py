@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 import color
-import graphics
+from art_ids import SpriteId
 
+from components.appearance import Appearance
 from components.base_component import BaseComponent
 from render_order import RenderOrder
 
@@ -59,7 +60,7 @@ class Fighter(BaseComponent):
         else:
             death_message = f"{self.parent.name} is an idiot!"
             death_message_color = color.enemy_die
-        self.parent.appearance = graphics.corpse
+        self.parent.appearance = Appearance(SpriteId.CORPSE, tint=(191, 0, 0))
         self.parent.blocks_movement = False
         self.parent.ai = None
         self.parent.name = f"remains of {self.parent.name}"
