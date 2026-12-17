@@ -3,19 +3,24 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import numpy as np
-import tcod
 from PIL import Image
 
 import graphics
 from art_ids import Facing, FloorMaterial, SpriteId, WallMaterial
-from art_pack import BUNDLED, COOZ, ODDBALL, Sheet, load_sheet
+from art_pack import BUNDLED, COOZ, ODDBALL, Frame, Sheet, load_atlas, load_font
 from components.appearance import Appearance
+
+
+def _frame_pixels(frame: Frame) -> np.ndarray:
+    size = frame.sheet.cell_px
+    row, col = divmod(frame.cell, frame.sheet.columns)
+    atlas = load_atlas(frame.sheet)
+    return atlas[row * size:(row + 1) * size, col * size:(col + 1) * size]
 
 
 class GraphicsTests(TestCase):
     def test_first_cells_match_the_bundled_art(self) -> None:
-        tileset = graphics.build_console_tileset()
-        for path, sprite, frame, mirrored in (
+        for path, key, index, mirrored in (
             ("Characters/Player0.png", SpriteId.PLAYER, 0, True),
             ("Characters/Player1.png", SpriteId.PLAYER, 1, True),
             ("Objects/Door0.png", SpriteId.DOOR_HORIZONTAL, 0, False),
@@ -24,58 +29,39 @@ class GraphicsTests(TestCase):
         ):
             with self.subTest(sheet=path), Image.open(f"assets/DawnLike/{path}") as sheet:
                 expected = np.asarray(sheet.crop((0, 0, 16, 16)).convert("RGBA"))
-                np.testing.assert_array_equal(tileset[graphics.sprite_glyph(sprite, Facing.LEFT, frame)], expected)
-                if mirrored:
-                    np.testing.assert_array_equal(
-                        tileset[graphics.sprite_glyph(sprite, Facing.RIGHT, frame)], expected[:, ::-1],
-                    )
+                sprite = BUNDLED.sprite(key)
+                np.testing.assert_array_equal(_frame_pixels(sprite.frame(index, Facing.LEFT)), expected)
+                self.assertEqual(sprite.frame(index, Facing.RIGHT).flip_x, mirrored)
 
     def test_giant_uses_both_source_frames_and_facings(self) -> None:
-        tileset = graphics.build_console_tileset()
-        for frame in range(2):
-            with self.subTest(frame=frame), Image.open(f"assets/DawnLike/Characters/Humanoid{frame}.png") as sheet:
+        sprite = BUNDLED.sprite(SpriteId.GIANT)
+        for index in range(2):
+            with self.subTest(frame=index), Image.open(f"assets/DawnLike/Characters/Humanoid{index}.png") as sheet:
                 expected = np.asarray(sheet.crop((0, 336, 16, 352)).convert("RGBA"))
                 self.assertTrue(expected[:, :, 3].any())
-                np.testing.assert_array_equal(
-                    tileset[graphics.sprite_glyph(SpriteId.GIANT, Facing.LEFT, frame)], expected,
-                )
-                np.testing.assert_array_equal(
-                    tileset[graphics.sprite_glyph(SpriteId.GIANT, Facing.RIGHT, frame)], expected[:, ::-1],
-                )
+                np.testing.assert_array_equal(_frame_pixels(sprite.frame(index, Facing.LEFT)), expected)
+                self.assertTrue(sprite.frame(index, Facing.RIGHT).flip_x)
 
     def test_frame_overrides_replace_only_available_glyphs(self) -> None:
-        cp437 = tcod.tileset.CHARMAP_CP437
-        cooz = load_sheet(COOZ, cp437).tiles
-        oddball = load_sheet(ODDBALL, cp437)
-        regular = graphics.build_console_tileset()
+        cooz = load_font(COOZ)
+        oddball = load_font(ODDBALL)
+        regular = graphics.build_ui_tileset()
         self.assertFalse(np.array_equal(cooz[ord("┌")], oddball[ord("╔")]))
         np.testing.assert_array_equal(regular[ord("┌")], oddball[ord("╔")])
 
-        del oddball.tiles[ord("╔")]
+        del oddball[ord("╔")]
 
-        def load_with_missing_corner(source, charmap=None):
-            if source == ODDBALL:
-                return oddball
-            return load_sheet(source, charmap)
+        def load_with_missing_corner(source):
+            return oddball if source == ODDBALL else load_font(source)
 
-        with patch.object(graphics, "load_sheet", side_effect=load_with_missing_corner):
-            fallback = graphics.build_console_tileset()
+        with patch.object(graphics, "load_font", side_effect=load_with_missing_corner):
+            fallback = graphics.build_ui_tileset()
         np.testing.assert_array_equal(fallback[ord("┌")], cooz[ord("┌")])
         np.testing.assert_array_equal(fallback[ord("┐")], oddball[ord("╗")])
 
-    def test_bad_sheet_dimensions_and_missing_cells_name_the_source(self) -> None:
+    def test_bad_sheet_dimensions_name_the_source(self) -> None:
         with self.assertRaisesRegex(ValueError, r"Potion\.png: expected a 128×96 tilesheet, found 128×80"):
-            load_sheet(Sheet("DawnLike/Items/Potion.png", 8, 6))
-
-        sheet = load_sheet(Sheet("DawnLike/Items/Potion.png", 8, 5))
-        with self.assertRaisesRegex(ValueError, r"Potion\.png: missing tile 40"):
-            sheet[40]
-
-    def test_building_a_tileset_does_not_replace_the_active_one(self) -> None:
-        with patch.object(graphics, "_tileset", tcod.tileset.Tileset(16, 16), create=True) as active:
-            tileset = graphics.build_console_tileset()
-            self.assertIs(graphics._tileset, active)
-            self.assertIsNot(tileset, active)
+            load_atlas(Sheet("DawnLike/Items/Potion.png", 8, 6))
 
     def test_complete_bundled_catalog_and_missing_pack_entries(self) -> None:
         self.assertEqual(set(BUNDLED.sprites), set(SpriteId))
@@ -93,10 +79,11 @@ class GraphicsTests(TestCase):
 
     def test_sprite_animation_uses_catalog_timing(self) -> None:
         appearance = Appearance(SpriteId.RAT)
-        frame_ms = BUNDLED.sprite(SpriteId.RAT).frame_ms
-        graphics.animate(appearance, frame_ms - 1)
+        sprite = BUNDLED.sprite(SpriteId.RAT)
+        frame_ms = sprite.frame_ms
+        graphics.animate(appearance, sprite, frame_ms - 1)
         self.assertEqual(appearance.frame, 0)
-        graphics.animate(appearance, 1)
+        graphics.animate(appearance, sprite, 1)
         self.assertEqual(appearance.frame, 1)
-        graphics.animate(appearance, frame_ms)
+        graphics.animate(appearance, sprite, frame_ms)
         self.assertEqual(appearance.frame, 0)

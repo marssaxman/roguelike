@@ -7,12 +7,11 @@ import time
 import numpy as np
 
 from entity import Actor, Item
-from map_painter import paint_terrain
 from maze.basemap import BaseMap, Tile
-import tile_types
 import graphics
 
 if TYPE_CHECKING:
+    from art_pack import ArtPack
     from engine import Engine
     from entity import Entity
     from room_plans import RoomPlan, RoomStyle
@@ -28,8 +27,6 @@ class MapViewport:
     top: int
     right: int
     bottom: int
-    screen_x: int
-    screen_y: int
 
     @property
     def width(self) -> int:
@@ -57,14 +54,12 @@ class GameMap:
         self.entities = set(entities)
         self.room_plans: dict[int, RoomPlan] = {}
         self.room_styles: dict[int, RoomStyle] = {}
-        self.terrain_graphics: NDArray[np.void] | None = None
         self._derive_terrain_masks()
         self.visible: NDArray[np.bool_] = np.full(shape, fill_value=False, order="F")
         self.explored: NDArray[np.bool_] = np.full(shape, fill_value=False, order="F")
         self.exit_location = base_map.exit
         self.entry_location = base_map.entry
         self.starting_location: Optional[Tuple[int, int]] = None
-        self.render_origin = (0, 0)
         self.last_animate_time: float | None = None
         self.combat_effects: dict[tuple[int, int, int, int], tuple[float, bool]] = {}
 
@@ -76,16 +71,17 @@ class GameMap:
 
     def __getstate__(self) -> dict[str, object]:
         state = vars(self).copy()
-        del state["combat_effects"], state["terrain_graphics"], state["last_animate_time"], state["render_origin"]
+        del state["combat_effects"], state["last_animate_time"]
         del state["walkable"], state["transparent"], state["visible"]
         return state
 
     def __setstate__(self, state: dict[str, object]) -> None:
+        # Older snapshots may include presentation fields from the console map.
+        state.pop("terrain_graphics", None)
+        state.pop("render_origin", None)
         vars(self).update(state)
         self.combat_effects = {}
-        self.terrain_graphics = None
         self.last_animate_time = None
-        self.render_origin = (0, 0)
         self.visible = np.zeros(self.base_map.shape, dtype=np.bool_, order="F")
         self._derive_terrain_masks()
 
@@ -136,24 +132,6 @@ class GameMap:
         """Return True if x and y are inside of the bounds of this map."""
         return 0 <= x < self.width and 0 <= y < self.height
 
-    def translate_from_window(self, loc: Tuple[int, int]) -> Tuple[int, int]:
-        """
-        Given a coordinate in the display window, return the corresponding
-        map location.
-        """
-        window_x, window_y = loc
-        origin_x, origin_y = self.render_origin
-        return window_x + origin_x, window_y + origin_y
-
-    def translate_to_window(self, loc: Tuple[int, int]) -> Tuple[int, int]:
-        """
-        Given a coordinate on the map, return the corresponding window
-        location.
-        """
-        map_x, map_y = loc
-        origin_x, origin_y = self.render_origin
-        return map_x - origin_x, map_y - origin_y
-
     def show_attack(self, attacker: Actor, target: Actor, *, hit: bool) -> None:
         dx = max(-1, min(1, attacker.x - target.x))
         dy = max(-1, min(1, attacker.y - target.y))
@@ -169,17 +147,9 @@ class GameMap:
             x, y = target
             left = min(max(left, x - view_width + 1), x)
             top = min(max(top, y - view_height + 1), y)
-        return MapViewport(
-            left, top, left + view_width, top + view_height,
-            (width - view_width) // 2, (height - view_height) // 2,
-        )
+        return MapViewport(left, top, left + view_width, top + view_height)
 
-    def prepare_viewport(self, width: int, height: int) -> MapViewport:
-        view = self.get_viewport(width, height)
-        self.render_origin = view.left - view.screen_x, view.top - view.screen_y
-        return view
-
-    def render_entities(self, viewport: MapViewport, now: float) -> Iterator[Entity]:
+    def render_entities(self, viewport: MapViewport, now: float, pack: ArtPack) -> Iterator[Entity]:
         elapsed_ms = 0.0
         if self.last_animate_time is not None:
             elapsed_ms = max(0.0, (now - self.last_animate_time) * 1000)
@@ -187,7 +157,7 @@ class GameMap:
         for entity in sorted(self.entities, key=lambda entity: entity.render_order.value):
             if self.visible[entity.x, entity.y]:
                 if elapsed_ms:
-                    graphics.animate(entity.appearance, elapsed_ms)
+                    graphics.animate(entity.appearance, pack.sprite(entity.appearance.sprite), elapsed_ms)
             elif entity.mobile or not self.explored[entity.x, entity.y]:
                 continue
             if viewport.contains(entity.x, entity.y):
@@ -208,34 +178,3 @@ class GameMap:
                 frame = int(age >= duration / 2)
                 markers_by_tile.setdefault((x, y), []).append(graphics.CombatMarker(dx, dy, hit, frame))
         return markers_by_tile
-
-    def render(self, window: NDArray[np.void]) -> None:
-        """Draw the console map used for renderer comparisons."""
-        viewport = self.prepare_viewport(*window.shape)
-        world = np.s_[viewport.left:viewport.right, viewport.top:viewport.bottom]
-        screen = np.s_[
-            viewport.screen_x:viewport.screen_x + viewport.width,
-            viewport.screen_y:viewport.screen_y + viewport.height,
-        ]
-        if self.terrain_graphics is None:
-            terrain = paint_terrain(self.base_map, self.room_styles)
-            self.terrain_graphics = graphics.console_terrain(terrain, (self.width, self.height))
-        terrain_tiles = self.terrain_graphics[world]
-        window[:] = tile_types.SHROUD
-        window[screen] = np.select(
-            [self.visible[world], self.explored[world]],
-            [terrain_tiles["light"], terrain_tiles["dark"]],
-            default=tile_types.SHROUD,
-        )
-        now = time.monotonic()
-        for entity in self.render_entities(viewport, now):
-            appearance = entity.appearance
-            glyph = graphics.sprite_glyph(appearance.sprite, appearance.facing, appearance.frame)
-            position = self.translate_to_window((entity.x, entity.y))
-            window[position]["ch"] = graphics.composite(window[position]["ch"], glyph)
-
-        markers_by_tile = self.combat_markers(viewport, now)
-        if markers_by_tile:
-            graphics.draw_combat_markers(window, {
-                self.translate_to_window(position): markers for position, markers in markers_by_tile.items()
-            })

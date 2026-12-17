@@ -14,6 +14,8 @@ from unittest.mock import patch
 import numpy as np
 from tcod.console import Console
 from tcod.event import KeyDown, KeySym, Modifier, Scancode
+from tcod.sdl.render import new_renderer
+from tcod.sdl.video import new_window
 
 from actions import WaitAction
 from art_ids import Facing
@@ -27,6 +29,8 @@ import graphics
 from input_handlers import LevelUpEventHandler, MainGameEventHandler, PopupMessage
 from maze.basemap import BaseMap, Tile
 from savegame import SAVE_VERSION, SaveError, _HEADER, _MAGIC, load_game
+from sdl_game import SDLGame
+from sdl_support import software_video
 from setup_game import MainMenu, new_game
 
 
@@ -65,11 +69,16 @@ def _run_state(engine: Engine) -> dict[str, object]:
 
 
 def _frame(engine: Engine) -> str:
-    tileset = graphics.build_console_tileset()
-    graphics.set_render_tileset(tileset)
-    console = Console(60, 32, order="F")
-    engine.render(console)
-    return sha256(tileset.render(console).tobytes()).hexdigest()
+    with software_video():
+        return _draw_frame(engine)
+
+
+def _draw_frame(engine: Engine) -> str:
+    window = new_window(960, 512)
+    renderer = new_renderer(window, driver="software", vsync=0)
+    game = SDLGame(renderer, graphics.build_ui_tileset(), 60, 32)
+    game.draw(MainGameEventHandler(engine), Console(60, 32, order="F"))
+    return sha256(renderer.read_pixels(format="RGB").tobytes()).hexdigest()
 
 
 def _revisit_first_floor(engine: Engine) -> dict[str, object]:
@@ -112,7 +121,6 @@ class SaveGameTests(TestCase):
         confused.ai = ConfusedEnemy(confused, confused.ai, turns_remaining=3)
 
         expected_frame = _frame(engine)
-        self.assertIsNotNone(engine.game_map.terrain_graphics)
         engine.game_map.show_attack(confused, engine.player, hit=True)
         engine.mouse_location = (11, 12)
         engine.player.appearance.frame = 1
@@ -135,10 +143,8 @@ with patch("setup_game.SAVE_FILENAME", sys.argv[1]):
     handler = MainMenu().handle_events(KeyDown(sym=KeySym.C, scancode=Scancode.UNKNOWN, mod=Modifier.NONE))
 assert isinstance(handler, MainGameEventHandler)
 engine = handler.engine
-assert engine.game_map.terrain_graphics is None
 assert not engine.game_map.combat_effects
 assert engine.game_map.last_animate_time is None
-assert engine.game_map.render_origin == (0, 0)
 assert not engine.game_world.tower[0].visible.any()
 assert engine.mouse_location == (0, 0)
 assert engine.player.appearance.frame == 0

@@ -9,6 +9,7 @@ import exceptions
 import setup_game
 import input_handlers
 import graphics
+from art_pack import ArtPack, BUNDLED
 from generation_seeds import nonnegative_int, parse_seed
 from opening_screen import OpeningScreen
 from savegame import SAVE_FILENAME
@@ -22,7 +23,7 @@ def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
         print("Game saved.")
 
 
-def main(*, sdl_map: bool = False, seed: int | None = None, decoration_variant: int = 0) -> None:
+def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtPack = BUNDLED) -> None:
     # SDL emits routine driver and application details during startup.
     lib.SDL_SetLogPriorities(lib.SDL_LOG_PRIORITY_WARN)
 
@@ -30,11 +31,7 @@ def main(*, sdl_map: bool = False, seed: int | None = None, decoration_variant: 
     screen_width = 60
     screen_height = 32
 
-    if sdl_map:
-        tileset = graphics.build_ui_tileset()
-    else:
-        tileset = graphics.build_console_tileset()
-        graphics.set_render_tileset(tileset)
+    tileset = graphics.build_ui_tileset()
     handler: input_handlers.BaseEventHandler = setup_game.MainMenu(seed=seed, decoration_variant=decoration_variant)
 
     # create a terminal window to put the game interface in
@@ -56,7 +53,7 @@ def main(*, sdl_map: bool = False, seed: int | None = None, decoration_variant: 
         )
         renderer = context.sdl_renderer
         assert renderer is not None
-        sdl_game = SDLGame(renderer, tileset, screen_width, screen_height) if sdl_map else None
+        sdl_game = SDLGame(renderer, tileset, screen_width, screen_height, pack=art_pack)
         # take over the whole screen - no window chrome
         window = context.sdl_window
         if window:
@@ -67,7 +64,7 @@ def main(*, sdl_map: bool = False, seed: int | None = None, decoration_variant: 
                 if isinstance(handler, OpeningScreen):
                     handler.draw(renderer, tileset)
                     renderer.present()
-                elif sdl_game is not None and isinstance(handler, input_handlers.EventHandler):
+                elif isinstance(handler, input_handlers.EventHandler):
                     sdl_game.draw(handler, root_console)
                     renderer.present()
                 else:
@@ -87,10 +84,9 @@ def main(*, sdl_map: bool = False, seed: int | None = None, decoration_variant: 
                         ):
                             if not event.repeat:
                                 window.fullscreen = not window.fullscreen
-                                if sdl_game is not None:
-                                    break
+                                break
                             continue
-                        if sdl_game is not None and isinstance(handler, input_handlers.EventHandler):
+                        if isinstance(handler, input_handlers.EventHandler):
                             if isinstance(event, tcod.event.KeyDown) and event.sym == tcod.event.KeySym.F10:
                                 if not event.repeat:
                                     sdl_game.toggle_zoom()
@@ -129,14 +125,13 @@ def main(*, sdl_map: bool = False, seed: int | None = None, decoration_variant: 
             if isinstance(handler, OpeningScreen):
                 handler.release_textures()
             # Release the game's textures while their renderer is still alive.
-            sdl_game = None
+            del sdl_game
 
 
 # python magic to call the main function when the program begins
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("--sdl-map", action="store_true", help="draw the map with SDL layers")
     parser.add_argument("--seed", type=parse_seed, help="reuse a 32-bit tower seed for new games")
     parser.add_argument("--decoration-variant", type=nonnegative_int, default=0, help="vary a new tower's decoration")
     args = parser.parse_args()
-    main(sdl_map=args.sdl_map, seed=args.seed, decoration_variant=args.decoration_variant)
+    main(seed=args.seed, decoration_variant=args.decoration_variant)

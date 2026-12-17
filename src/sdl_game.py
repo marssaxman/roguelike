@@ -14,7 +14,7 @@ from tcod.sdl.render import BlendMode, LogicalPresentation, Renderer, RendererFl
 from tcod.tileset import Tileset
 
 from art_ids import FloorMaterial
-from art_pack import BUNDLED, COOZ, Frame, Sheet, load_atlas
+from art_pack import ArtPack, BUNDLED, COOZ, Frame, Sheet, load_atlas
 import color
 from game_map import GameMap, MapViewport
 import graphics
@@ -23,7 +23,6 @@ from input_handlers import (
 )
 from map_painter import MaterialTile, Terrain, paint_terrain
 from render_functions import HUD_HEIGHT
-import tile_types
 
 _LIT = (255, 255, 255)
 _REMEMBERED = (95, 95, 127)
@@ -74,11 +73,13 @@ class SDLGame:
     """Own the reusable textures and the layout of the last drawn frame."""
 
     def __init__(
-        self, renderer: Renderer, ui_tileset: Tileset, columns: int, rows: int, *, cell_px: int | None = None,
+        self, renderer: Renderer, ui_tileset: Tileset, columns: int, rows: int,
+        *, cell_px: int | None = None, pack: ArtPack = BUNDLED,
     ) -> None:
         if cell_px is not None and cell_px < 1:
             raise ValueError("Display cell size must be positive.")
         self.renderer = renderer
+        self._pack = pack
         self._fixed_cell_px = cell_px
         self._cell_px = _DEFAULT_MAP_CELL_PX if cell_px is None else cell_px
         self._zoomed = False
@@ -141,9 +142,9 @@ class SDLGame:
         self, tile: MaterialTile, x: int, y: int, tint: tuple[int, int, int], half: int | None = None,
     ) -> None:
         if isinstance(tile.material, FloorMaterial):
-            material = BUNDLED.floor(tile.material)
+            material = self._pack.floor(tile.material)
         else:
-            material = BUNDLED.wall(tile.material)
+            material = self._pack.wall(tile.material)
         self._draw_source(
             material.frame(tile.neighbors), x, y, tint,
             warm=material.swap_red_blue, half=half,
@@ -161,24 +162,21 @@ class SDLGame:
                 tint = _LIT if visible else _REMEMBERED
                 cell = self._terrain.get((x, y))
                 if cell is None:
-                    # Keep the console renderer's marker for unpainted cells.
-                    default = tile_types.DEFAULT["light" if visible else "dark"]
-                    red, green, blue = default["bg"]
-                    self.renderer.draw_color = (int(red), int(green), int(blue), 255)
+                    self.renderer.draw_color = (200, 180, 50, 255) if visible else (50, 50, 150, 255)
                     self.renderer.fill_rect(rect)
-                    red, green, blue = default["fg"]
-                    self._draw_source(Frame(COOZ, ord("#")), pixel_x, pixel_y, (int(red), int(green), int(blue)))
+                    marker_tint = _LIT if visible else (127, 127, 127)
+                    self._draw_source(Frame(COOZ, ord("#")), pixel_x, pixel_y, marker_tint)
                     continue
                 self._draw_material(cell.base, pixel_x, pixel_y, tint, 0 if cell.right is not None else None)
                 if cell.right is not None:
                     self._draw_material(cell.right, pixel_x, pixel_y, tint, 1)
                 if cell.door is not None:
-                    source = BUNDLED.sprite(cell.door).frames[0]
+                    source = self._pack.sprite(cell.door).frames[0]
                     self._draw_source(source, pixel_x, pixel_y, tint)
 
     def _draw_entities(self, game_map: GameMap, layout: MapPresentation, now: float) -> None:
-        for entity in game_map.render_entities(layout.view, now):
-            sprite = BUNDLED.sprite(entity.appearance.sprite)
+        for entity in game_map.render_entities(layout.view, now, self._pack):
+            sprite = self._pack.sprite(entity.appearance.sprite)
             source = sprite.frame(entity.appearance.frame, entity.appearance.facing)
             anchor_x, anchor_y = sprite.anchor_px
             x, y, size, _ = layout.cell_rect(entity.x, entity.y)
@@ -246,9 +244,9 @@ class SDLGame:
         if isinstance(handler, InventoryHandler):
             player = handler.engine.player
             x, _, size, _ = layout.cell_rect(player.x, player.y)
-            handler.on_render(console, draw_map=False, player_on_left=2 * x + size < self._output_size[0])
+            handler.on_render(console, player_on_left=2 * x + size < self._output_size[0])
         else:
-            handler.on_render(console, draw_map=False)
+            handler.on_render(console)
         overlay = self.ui.render(console)
         overlay.blend_mode = BlendMode.BLEND
         overlay.scale_mode = ScaleMode.NEAREST

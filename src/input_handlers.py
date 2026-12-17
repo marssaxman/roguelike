@@ -166,19 +166,11 @@ class EventHandler(BaseEventHandler):
             return LevelUpEventHandler(self.engine)
         return MainGameEventHandler(self.engine)
 
-    def ev_mousemotion(self, event: tcod.event.MouseMotion) -> None:
-        x, y = self.engine.game_map.translate_from_window(event.integer_position)
-        if self.engine.game_map.in_bounds(x, y):
-            self.engine.mouse_location = x, y
-
     def ev_map_click(self, event: tcod.event.MouseButtonDown, location: tuple[int, int]) -> Optional[ActionOrHandler]:
         return self.ev_mousebuttondown(event)
 
-    def on_render(self, console: tcod.console.Console, *, draw_map: bool = True) -> None:
-        if draw_map:
-            self.engine.render(console)
-        else:
-            self.engine.render_hud(console)
+    def on_render(self, console: tcod.console.Console) -> None:
+        self.engine.render_hud(console)
 
 
 class AskUserEventHandler(EventHandler):
@@ -224,8 +216,8 @@ def _draw_titled_panel(console: tcod.Console, x: int, y: int, width: int, height
 class CharacterScreenEventHandler(AskUserEventHandler):
     TITLE = "Character Information"
 
-    def on_render(self, console: tcod.Console, *, draw_map: bool = True) -> None:
-        super().on_render(console, draw_map=draw_map)
+    def on_render(self, console: tcod.Console) -> None:
+        super().on_render(console)
 
         width = len(self.TITLE) + 4
         height = 7
@@ -260,8 +252,8 @@ class CharacterScreenEventHandler(AskUserEventHandler):
 class LevelUpEventHandler(AskUserEventHandler):
     TITLE = "Level Up"
 
-    def on_render(self, console: tcod.Console, *, draw_map: bool = True) -> None:
-        super().on_render(console, draw_map=draw_map)
+    def on_render(self, console: tcod.Console) -> None:
+        super().on_render(console)
 
         width = 35
         height = 8
@@ -349,17 +341,14 @@ class InventoryHandler(AskUserEventHandler):
         return None
 
     def on_render(
-        self, console: tcod.console.Console, *, draw_map: bool = True, player_on_left: bool | None = None,
+        self, console: tcod.console.Console, *, player_on_left: bool = True,
     ) -> None:
         """Draw the pack above the HUD, on the side away from the player."""
-        super().on_render(console, draw_map=draw_map)
+        super().on_render(console)
         player = self.engine.player
         items = player.inventory.items
         width = 23
         height = max(1, len(items)) + 3
-        if player_on_left is None:
-            player_x, _ = self.engine.game_map.translate_to_window((player.x, player.y))
-            player_on_left = player_x < console.width // 2
         x = console.width - width - 1 if player_on_left else 1
         y = console.height - HUD_HEIGHT - height
         frame_color = (139, 128, 0)
@@ -385,20 +374,6 @@ class SelectIndexHandler(AskUserEventHandler):
         player = self.engine.player
         engine.mouse_location = player.x, player.y
 
-    def on_render(self, console: tcod.Console, *, draw_map: bool = True) -> None:
-        """Highlight the tile under the cursor on the console map."""
-        super().on_render(console, draw_map=draw_map)
-        if not draw_map:
-            return
-        map_loc = self.engine.mouse_location
-        x, y = self.engine.game_map.translate_to_window(map_loc)
-        if x < 0 or x >= console.rgb.shape[0]:
-            return
-        if y < 0 or y >= console.rgb.shape[1]:
-            return
-        console.rgb["bg"][x, y] = color.white
-        console.rgb["fg"][x, y] = color.black
-
     def ev_keydown(self, event: tcod.event.KeyDown)  -> Optional[ActionOrHandler]:
         """Check for key movement or confirmation keys."""
         key = event.sym
@@ -423,13 +398,6 @@ class SelectIndexHandler(AskUserEventHandler):
         elif key in CONFIRM_KEYS:
             return self.on_index_selected(self.engine.mouse_location)
         return super().ev_keydown(event)
-
-    def ev_mousebuttondown(self, event: tcod.event.MouseButtonDown)  -> Optional[ActionOrHandler]:
-        """Left click confirms a selection."""
-        map_loc = self.engine.game_map.translate_from_window(event.integer_position)
-        if self.engine.game_map.in_bounds(*map_loc):
-            return self.ev_map_click(event, map_loc)
-        return super().ev_mousebuttondown(event)
 
     def ev_map_click(self, event: tcod.event.MouseButtonDown, location: tuple[int, int]) -> Optional[ActionOrHandler]:
         if event.button == tcod.event.MouseButton.LEFT:
@@ -483,14 +451,6 @@ class AreaRangedAttackHandler(SelectIndexHandler):
 
         self.radius = radius
         self.callback = callback
-
-    def on_render(self, console: tcod.Console, *, draw_map: bool = True) -> None:
-        """Highlight the tile under the cursor."""
-        super().on_render(console, draw_map=draw_map)
-        if draw_map:
-            x, y, size = self.preview_bounds()
-            col, row = self.engine.game_map.translate_to_window((x, y))
-            console.draw_frame(x=col, y=row, width=size, height=size, fg=color.red, clear=False)
 
     def preview_bounds(self) -> tuple[int, int, int]:
         """Return the world origin and side length of the targeting outline."""
@@ -546,8 +506,8 @@ class MainGameEventHandler(EventHandler):
         return action
 
 class GameOverEventHandler(EventHandler):
-    def on_render(self, console: tcod.console.Console, *, draw_map: bool = True) -> None:
-        super().on_render(console, draw_map=draw_map)
+    def on_render(self, console: tcod.console.Console) -> None:
+        super().on_render(console)
         victory = self.engine.outcome is RunOutcome.VICTORY
         label = " Victory " if victory else " Defeat "
         _opaque_background(console, console.width // 2 - len(label) // 2, 0, len(label), 1)
@@ -589,8 +549,8 @@ class HistoryViewer(EventHandler):
         self.log_length = len(engine.message_log.messages)
         self.cursor = self.log_length - 1
 
-    def on_render(self, console: tcod.console.Console, *, draw_map: bool = True) -> None:
-        super().on_render(console, draw_map=draw_map)  # Draw the main state as the background.
+    def on_render(self, console: tcod.console.Console) -> None:
+        super().on_render(console)  # Draw the main state as the background.
 
         log_console = tcod.console.Console(console.width - 6, console.height - 6)
 

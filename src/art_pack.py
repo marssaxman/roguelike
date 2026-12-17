@@ -1,6 +1,6 @@
 """Source art and presentation metadata for the bundled pack."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
 import logging
@@ -208,18 +208,6 @@ _WALLS = {
 BUNDLED = ArtPack("Bundled DawnLike", 16, _SPRITES, _FLOORS, _WALLS)
 
 
-@dataclass(frozen=True)
-class LoadedSheet:
-    path: Path
-    tiles: tcod.tileset.Tileset
-
-    def __getitem__(self, index: int) -> NDArray[np.uint8]:
-        try:
-            return self.tiles[index]
-        except KeyError as exc:
-            raise ValueError(f"{self.path}: missing tile {index}.") from exc
-
-
 def _read_sheet(source: Sheet) -> Image.Image:
     path = Path("assets", source.filename)
     size = source.cell_px
@@ -241,15 +229,9 @@ def load_atlas(source: Sheet) -> NDArray[np.uint8]:
     return pixels
 
 
-def load_sheet(source: Sheet, charmap: Iterable[int] | None = None) -> LoadedSheet:
-    path = Path("assets", source.filename)
-    image = _read_sheet(source)
-    sheet = tcod.tileset.load_tilesheet(
-        path, source.columns, source.rows,
-        range(source.columns * source.rows) if charmap is None else charmap,
+def load_font(source: Sheet) -> tcod.tileset.Tileset:
+    """Validate a font sheet and load its fixed character mapping."""
+    _read_sheet(source)
+    return tcod.tileset.load_tilesheet(
+        Path("assets", source.filename), source.columns, source.rows, tcod.tileset.CHARMAP_CP437,
     )
-    if charmap is None:
-        # libtcod reserves codepoint zero. Read the first indexed cell directly.
-        size = source.cell_px
-        sheet[0] = np.array(image.crop((0, 0, size, size)))
-    return LoadedSheet(path, sheet)

@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from copy import deepcopy
 from dataclasses import replace
 from functools import cache
+from hashlib import sha256
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -23,6 +24,7 @@ from input_handlers import (
 from map_painter import paint_terrain
 from maze.basemap import Tile
 from sdl_game import MapPresentation, SDLGame
+from sdl_support import software_video
 from setup_game import new_game
 
 
@@ -58,18 +60,9 @@ def reference_views() -> Iterator[tuple[str, EventHandler]]:
 class SDLGameTests(TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        lib = tcod.lib
-        if not lib.SDL_WasInit(lib.SDL_INIT_VIDEO):
-            hint = b"SDL_VIDEO_DRIVER"
-            previous = lib.SDL_GetHint(hint)
-            if previous == tcod.ffi.NULL:
-                cls.addClassCleanup(lib.SDL_ResetHint, hint)
-            else:
-                cls.addClassCleanup(lib.SDL_SetHint, hint, tcod.ffi.string(previous))
-            lib.SDL_SetHint(hint, b"dummy")
-            if not lib.SDL_InitSubSystem(lib.SDL_INIT_VIDEO):
-                raise RuntimeError(tcod.ffi.string(lib.SDL_GetError()).decode())
-            cls.addClassCleanup(lib.SDL_QuitSubSystem, lib.SDL_INIT_VIDEO)
+        video = software_video()
+        video.__enter__()
+        cls.addClassCleanup(video.__exit__, None, None, None)
 
     def setUp(self) -> None:
         self.window = new_window(960, 512, flags=tcod.lib.SDL_WINDOW_HIDDEN)
@@ -85,37 +78,42 @@ class SDLGameTests(TestCase):
         assert game._map is not None
         return game._map
 
-    def reference_tileset(self) -> tcod.tileset.Tileset:
-        tileset = graphics.build_console_tileset()
-        graphics.set_render_tileset(tileset)
-        return tileset
-
-    def assert_frame_matches(self, handler: EventHandler, reference: tcod.tileset.Tileset) -> None:
+    def assert_reference_frame(self, handler: EventHandler, digest: str) -> None:
         with patch("game_map.time.monotonic", return_value=100.0):
-            self.console.clear()
-            handler.on_render(self.console)
-            expected = reference.render(self.console)[:, :, :3]
             self.game.draw(handler, self.console)
-        actual = self.renderer.read_pixels(format="RGB")
-        np.testing.assert_array_equal(actual, expected)
+        pixels = self.renderer.read_pixels(format="RGB")
+        self.assertEqual(sha256(pixels.tobytes()).hexdigest(), digest)
 
-    def test_reference_views_match_the_console_renderer(self) -> None:
-        reference = self.reference_tileset()
+    def test_reference_views_match_the_previous_renderer(self) -> None:
+        # These 960×512 software frames matched both renderers before the cutover.
+        digests = {
+            "42 floor 1": "9413255302bab50a9eb878df768eaecf30fc2daa29799ed8d5cfcc097fe28a9c",
+            "42 inventory 1": "93bbb1339e53c93e8cbaea29ab642e77e78cad521a8f5c17d3463500ef41bad5",
+            "42 floor 8": "5cddd3d15a51bff9ff1a0c6ff55b04f2dc107082e84eeadfb0a5fb61f8412bc3",
+            "42 inventory 8": "8dae3a88875d333aa5e5b383ca78553790da8ab9f86eb01cef53d6f5205b1185",
+            "42 floor 9": "1dc50dc01d2a02ee42522c3a55cd711dc77b33abacef051ddb5c08bfe00b97fa",
+            "42 floor 10": "1c5dbf7d117fc3e7ffdff0a28eea1a69207f5959290c77d859a8b677de936ae6",
+            "78 entrance": "beaaa16333ab2cf3c1714e761f400ac36add88f80a9757de991437903eb92850",
+            "78 kitchen": "29bd656d5fcb7c039851719923f01080f225ad9813107181561cdd5f104e9729",
+        }
         for label, handler in reference_views():
             with self.subTest(scene=label):
-                self.assert_frame_matches(handler, reference)
+                self.assert_reference_frame(handler, digests[label])
 
     def test_modal_panels_composite_over_the_map(self) -> None:
-        reference = self.reference_tileset()
         engine = new_game(seed=42)
-        for handler_type in (CharacterScreenEventHandler, LevelUpEventHandler, HistoryViewer, GameOverEventHandler):
+        for handler_type, digest in (
+            (CharacterScreenEventHandler, "77469d0c679c001136bde60fffa81f209f7a487ae34d39e403d373b5a2b86646"),
+            (LevelUpEventHandler, "9d655fcd6e4136c3dc4ae3c61c210f6bd4bb50328985b9498a742c7104c5dab0"),
+            (HistoryViewer, "fe522456f6c16b0686ca14164f415b6f7a6072404d8595ae5731a7c47b0712ea"),
+            (GameOverEventHandler, "6e6de900e6f6dbc9efaf55f0bb5c719b54c3ac36bf2aaeee20e6a8aee853093e"),
+        ):
             with self.subTest(handler=handler_type.__name__):
-                self.assert_frame_matches(handler_type(engine), reference)
+                self.assert_reference_frame(handler_type(engine), digest)
 
     def test_split_closed_door_items_under_player_and_remembered_fixture(self) -> None:
         engine = new_game(seed=0)
         game_map = engine.game_map
-        view = game_map.prepare_viewport(60, 25)
         player_cell = engine.player.x, engine.player.y
         terrain = paint_terrain(game_map.base_map, game_map.room_styles)
         self.assertTrue(any(
@@ -124,50 +122,49 @@ class SDLGameTests(TestCase):
             for position, cell in terrain.items()
         ))
         handler = MainGameEventHandler(engine)
-        reference = self.reference_tileset()
-        self.assert_frame_matches(handler, reference)
-        without_items = self.renderer.read_pixels(format="RGB")
+        self.assert_reference_frame(handler, "46b9b50750edf91fd66c9bfe9d5653b23aef858d04e9c8643c5dccf8f2f6a8fe")
+        layout = self.layout(self.game)
+        rect = layout.cell_rect(*player_cell)
+        without_items = self.renderer.read_pixels(rect=rect, format="RGB")
 
-        entity_factories.ration.spawn(game_map, *player_cell)
-        entity_factories.health_potion.spawn(game_map, *player_cell)
-        self.assert_frame_matches(handler, reference)
-        with_items = self.renderer.read_pixels(format="RGB")
-        col, row = game_map.translate_to_window(player_cell)
-        cell_pixels = np.s_[row * 16:(row + 1) * 16, col * 16:(col + 1) * 16]
-        self.assertTrue(np.any(without_items[cell_pixels] != with_items[cell_pixels]))
+        with patch("game_map.time.monotonic", return_value=100.0):
+            entity_factories.ration.spawn(game_map, *player_cell)
+            entity_factories.health_potion.spawn(game_map, *player_cell)
+            self.game.draw(handler, self.console)
+            with_items = self.renderer.read_pixels(rect=rect, format="RGB")
+            self.assertTrue(np.any(without_items != with_items))
 
-        remembered = next(
-            (x, y) for x, y in terrain
-            if view.contains(x, y) and not game_map.visible[x, y] and game_map.base_map.tiles[x, y] == Tile.FLOOR
-        )
-        game_map.explored[remembered] = True
-        self.assert_frame_matches(handler, reference)
-        background = self.renderer.read_pixels(format="RGB")
-        entity_factories.rat.spawn(game_map, *remembered)
-        self.assert_frame_matches(handler, reference)
-        np.testing.assert_array_equal(self.renderer.read_pixels(format="RGB"), background)
-        entity_factories.pantry_cupboard.spawn(game_map, *remembered)
-        self.assert_frame_matches(handler, reference)
-        self.assertTrue(np.any(self.renderer.read_pixels(format="RGB") != background))
+            remembered = next(
+                (x, y) for x, y in terrain
+                if layout.view.contains(x, y) and not game_map.visible[x, y]
+                and game_map.base_map.tiles[x, y] == Tile.FLOOR
+            )
+            game_map.explored[remembered] = True
+            self.game.draw(handler, self.console)
+            rect = layout.cell_rect(*remembered)
+            background = self.renderer.read_pixels(rect=rect, format="RGB")
+            entity_factories.rat.spawn(game_map, *remembered)
+            self.game.draw(handler, self.console)
+            np.testing.assert_array_equal(self.renderer.read_pixels(rect=rect, format="RGB"), background)
+            entity_factories.pantry_cupboard.spawn(game_map, *remembered)
+            self.game.draw(handler, self.console)
+            self.assertTrue(np.any(self.renderer.read_pixels(rect=rect, format="RGB") != background))
 
     def test_multiple_castles_reuse_atlases_without_map_glyphs(self) -> None:
-        self.assertTrue(all(key < graphics.PUA_BEGIN or key > graphics.PUA_END for key in self.ui_tileset))
-        with (
-            patch.object(graphics, "_console_glyphs", side_effect=AssertionError("SDL requested map glyphs")),
-            patch.object(graphics, "_alloc", side_effect=AssertionError("SDL allocated a map glyph")),
-        ):
-            for seed in (0, 4, 22):
-                engine = new_game(seed=seed)
-                rng_state = deepcopy(engine.rng.bit_generator.state)
-                for floor in engine.game_world.tower:
-                    engine.game_map = floor
-                    floor.explored[:] = True
-                    handler = MainGameEventHandler(engine)
-                    self.game.draw(handler, self.console)
-                    atlases = dict(self.game._atlases)
-                    self.game.draw(handler, self.console)
-                    self.assertEqual(self.game._atlases, atlases)
-                self.assertEqual(engine.rng.bit_generator.state, rng_state)
+        ui_glyphs = set(self.ui_tileset)
+        for seed in (0, 4, 22):
+            engine = new_game(seed=seed)
+            rng_state = deepcopy(engine.rng.bit_generator.state)
+            for floor in engine.game_world.tower:
+                engine.game_map = floor
+                floor.explored[:] = True
+                handler = MainGameEventHandler(engine)
+                self.game.draw(handler, self.console)
+                atlases = dict(self.game._atlases)
+                self.game.draw(handler, self.console)
+                self.assertEqual(self.game._atlases, atlases)
+            self.assertEqual(engine.rng.bit_generator.state, rng_state)
+        self.assertEqual(set(self.ui_tileset), ui_glyphs)
 
     def test_combat_markers_use_reusable_textures_and_expire(self) -> None:
         engine = new_game(seed=78)
@@ -503,14 +500,10 @@ class SDLGameTests(TestCase):
                 key: replace(material, sheet=replace(material.sheet, cell_px=source))
                 for key, material in BUNDLED.walls.items()
             })
-            with (
-                patch("sdl_game.BUNDLED", pack),
-                patch("graphics.BUNDLED", pack),
-                patch("sdl_game.load_atlas", side_effect=proxy_atlas),
-            ):
+            with patch("sdl_game.load_atlas", side_effect=proxy_atlas):
                 for display in (16, 32, 48):
                     with self.subTest(source=source, display=display):
-                        game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=display)
+                        game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=display, pack=pack)
                         for scene, position in enumerate(((2, 2), (27, 19))):
                             engine.player.place(*position)
                             appearance.facing = Facing.RIGHT

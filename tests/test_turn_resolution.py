@@ -108,10 +108,10 @@ class TurnResolutionTests(TestCase):
             warnings.simplefilter("error", RuntimeWarning)
             self.assertIs(handler.handle_events(resize), handler)
             look = self.press(handler, KeySym.SLASH)
-            self.assertIsInstance(look, LookHandler)
-            self.assertIs(look.handle_events(move), look)
+            assert isinstance(look, LookHandler)
+            self.assertIs(look.handle_map_pointer(move, (3, 2)), look)
             self.assertEqual(self.engine.mouse_location, (3, 2))
-            self.assertIsInstance(look.handle_events(click), MainGameEventHandler)
+            self.assertIsInstance(look.handle_map_pointer(click, (3, 2)), MainGameEventHandler)
             action.assert_not_called()
 
     def test_archer_loses_sight_before_it_can_shoot(self) -> None:

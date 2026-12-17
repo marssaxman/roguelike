@@ -68,8 +68,8 @@ are 32-bit decimal numbers from `0` through `4294967295`. To compare material
 variants, launch twice with the same seed and start a new game each time.
 
 ```sh
-./run.sh --sdl-map --seed 42 --decoration-variant 0
-./run.sh --sdl-map --seed 42 --decoration-variant 1
+./run.sh --seed 42 --decoration-variant 0
+./run.sh --seed 42 --decoration-variant 1
 ```
 
 The maze demo shows the same geometry with matching tower parameters.

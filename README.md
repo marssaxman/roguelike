@@ -11,7 +11,7 @@ With Python 3.10 or later installed, run these commands from the game directory.
 
 ```sh
 ./develop.sh
-./run.sh --sdl-map
+./run.sh
 ```
 
 Press **N** to preview the castle for a new game, then **Enter** to go
@@ -34,7 +34,7 @@ inside or **Esc** to return to the menu. Press **C** to continue a saved run.
 ## Replay a castle
 
 Find the tower seed in the message history. Start a new game with that seed to
-revisit the same starting layout. For example, run `./run.sh --sdl-map --seed 42`.
+revisit the same starting layout. For example, run `./run.sh --seed 42`.
 
 Malcolm and Mars started this game with the
 [Python roguelike tutorial](http://rogueliketutorials.com/tutorials/tcod/v2/).
