@@ -1,21 +1,28 @@
 
-import numpy as np
+from collections.abc import Iterable, Iterator
 from typing import List, Tuple
+
+import numpy as np
+from numpy.typing import NDArray
+
 from . import offgrid
 from . import basemap
 from . import connect
 
+Rectangle = tuple[int, int, int, int]
+RoomGrid = NDArray[np.uint]
 
-def _grid_seed(rng):
-    return offgrid.hash64(rng.integers(0xFFFFFFFF))
+
+def _grid_seed(rng: np.random.Generator) -> np.int64:
+    return offgrid.hash64(np.int64(rng.integers(0xFFFFFFFF)))
 
 
 def _coarse_grid(
     shape: Tuple[int, int],
-    box_size: np.uint,
+    box_size: int | np.uint,
     seed: np.int64,
     edge: float, # range 0..0.5, controls irregularity of grid
-):
+) -> Iterator[Rectangle]:
     """
     Generate an offset grid using a fraction of the target resolution.
     This allows us to set a floor on the minimum room dimension.
@@ -34,10 +41,10 @@ def _coarse_grid(
         seed=seed,
         edge=np.double(edge),
     ):
-        yield left * factor, top * factor, right * factor, bottom * factor
+        yield int(left) * factor, int(top) * factor, int(right) * factor, int(bottom) * factor
 
 
-def _rasterize(rects, grid):
+def _rasterize(rects: Iterable[Rectangle], grid: RoomGrid) -> None:
     # Allocate an extra row and column, which will be left empty;
     # this means we can skip the range checks when scanning 2x2 boxes.
     width = grid.shape[0]
@@ -48,13 +55,13 @@ def _rasterize(rects, grid):
         left, top, right, bottom = rect
         # Skip rects that don't lie completely within the requested area
         if left < 0 or top < 0 or right > width or bottom > height:
-            continue;
+            continue
         # Increment the room counter and assign it to the cell region
         counter += 1
         grid[left:right, top:bottom] = counter
 
 
-def _apply_grid(grid, builder):
+def _apply_grid(grid: RoomGrid, builder: basemap.Builder) -> None:
     """Generate map tiles from a raster grid containing room numbers."""
     # Each intersection of four grid cells yields one map tile, so we expect
     # that the grid's width and height are at least one greater than the
@@ -63,10 +70,10 @@ def _apply_grid(grid, builder):
     assert grid.shape[1] > builder.shape[1]
     for x, y in np.ndindex(builder.shape):
         # Get the four room indexes touching this grid junction
-        tl = grid[x, y]
-        tr = grid[x+1, y]
-        bl = grid[x, y+1]
-        br = grid[x+1, y+1]
+        tl = int(grid[x, y])
+        tr = int(grid[x+1, y])
+        bl = int(grid[x, y+1])
+        br = int(grid[x+1, y+1])
         if tl == tr == bl == br:
             builder.place_floor(x, y, tl)
         elif tl == tr and bl == br:
@@ -79,7 +86,7 @@ def _apply_grid(grid, builder):
 
 def level(
     shape: Tuple[int, int],
-    box_size: np.uint = np.uint(8), # minimum 3
+    box_size: int | np.uint = np.uint(8), # minimum 3
     rng: np.random.Generator = np.random.default_rng(),
 ) -> basemap.BaseMap:
     """Generate a basemap for a level having the specified dimensions."""
@@ -114,22 +121,22 @@ def level(
     return builder.build()
 
 
-def _filter_rects(rects, mask):
+def _filter_rects(rects: Iterable[Rectangle], mask: RoomGrid) -> Iterator[Rectangle]:
     """Return each rect which intersects any nonzero element of the mask."""
     width = mask.shape[0]
     height = mask.shape[1]
     for left, top, right, bottom in rects:
-        left = np.clip(left, 0, width)
-        top = np.clip(top, 0, height)
-        right = np.clip(right, 0, width)
-        bottom = np.clip(bottom, 0, height)
+        left = max(0, min(left, width))
+        top = max(0, min(top, height))
+        right = max(0, min(right, width))
+        bottom = max(0, min(bottom, height))
         if right-left <= 1 or bottom-top <= 1:
             continue
         if np.any(mask[left:right, top:bottom]):
             yield left, top, right, bottom
 
 
-def _make_lair_mask(grid, size=8):
+def _make_lair_mask(grid: RoomGrid, size: int = 8) -> None:
     # The topmost floor contains the Lair of Bob, which must cover at least
     # the centermost NxN tiles of the game map.
     width = grid.shape[0]
@@ -143,13 +150,13 @@ def _make_lair_mask(grid, size=8):
     mask_b = np.add(center_y, half_size, dtype=np.uint)
     assert mask_l >= 0 and mask_t >= 0
     assert mask_r <= width and mask_b <= height
-    _rasterize([(mask_l, mask_t, mask_r, mask_b)], grid)
+    _rasterize([(int(mask_l), int(mask_t), int(mask_r), int(mask_b))], grid)
 
 
 def tower(
     shape: Tuple[int, int],
-    stories: np.uint, # minimum 1
-    box_size: np.uint = np.uint(8), # minimum 3
+    stories: int | np.uint, # minimum 1
+    box_size: int | np.uint = np.uint(8), # minimum 3
     rng: np.random.Generator = np.random.default_rng(),
 ) -> List[basemap.BaseMap]:
     assert stories > 0

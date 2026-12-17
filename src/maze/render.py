@@ -3,38 +3,38 @@
 
 import numpy as np
 from dataclasses import dataclass
-from typing import Any
+from numpy.typing import NDArray
 
-from .basemap import Tile
+from .basemap import Tile, TileGrid
 
 
 @dataclass
 class Palette:
-    void: Any
-    floor: Any
-    door: Any
-    door_H: Any
-    door_V: Any
-    wall: Any
-    wall_B: Any
-    wall_R: Any
-    wall_RB: Any
-    wall_A: Any
-    wall_AB: Any
-    wall_AR: Any
-    wall_ARB: Any
-    wall_L: Any
-    wall_LB: Any
-    wall_LR: Any
-    wall_LRB: Any
-    wall_LA: Any
-    wall_LAB: Any
-    wall_LAR: Any
-    wall_LARB: Any
-    debug: Any
+    void: int
+    floor: int
+    door: int
+    door_H: int
+    door_V: int
+    wall: int
+    wall_B: int
+    wall_R: int
+    wall_RB: int
+    wall_A: int
+    wall_AB: int
+    wall_AR: int
+    wall_ARB: int
+    wall_L: int
+    wall_LB: int
+    wall_LR: int
+    wall_LRB: int
+    wall_LA: int
+    wall_LAB: int
+    wall_LAR: int
+    wall_LARB: int
+    debug: int
 
 
-def place_door(grid, x, y, palette: Palette):
+def place_door(grid: TileGrid, x: int, y: int, palette: Palette) -> int:
     # If there are walls above and below, return a vertical door.
     # If there are walls left and right, return a horizontal door.
     # Otherwise - this should never happen - return a plus sign.
@@ -47,7 +47,7 @@ def place_door(grid, x, y, palette: Palette):
     return palette.door
 
 
-def place_wall(grid, x: np.uint, y:np.uint, palette: Palette):
+def place_wall(grid: TileGrid, x: int, y: int, palette: Palette) -> int:
     wall_left = x > 0 and grid[x-1, y] == Tile.WALL
     wall_above = y > 0 and grid[x, y-1] == Tile.WALL
     wall_right = (x+1) < grid.shape[0] and grid[x+1, y] == Tile.WALL
@@ -78,7 +78,7 @@ def place_wall(grid, x: np.uint, y:np.uint, palette: Palette):
     return glyphs[index]
 
 
-def tiles(src, dest, palette: Palette):
+def tiles(src: TileGrid, dest: NDArray[np.uint32], palette: Palette) -> None:
     assert len(src.shape) == 2 and len(dest.shape) == 2
     assert dest.shape[0] >= src.shape[0] and dest.shape[1] >= src.shape[1]
     for x, y in np.ndindex(src.shape):

@@ -1,4 +1,5 @@
-import numpy as np  # type: ignore
+import numpy as np
+from numpy.typing import NDArray
 from functools import lru_cache
 
 import color
@@ -20,7 +21,7 @@ terrain_dt = np.dtype(
 )
 
 @lru_cache(maxsize=None)
-def terrain(char_id: int) -> np.ndarray:
+def terrain(char_id: int) -> NDArray[np.void]:
     return np.array(
         ((char_id, (95, 95, 127), color.black), (char_id, color.white, color.black)),
         dtype=terrain_dt,

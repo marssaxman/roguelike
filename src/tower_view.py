@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image, ImageDraw
 
 from maze.basemap import BaseMap, Tile
@@ -44,7 +45,7 @@ ENTRY, EXIT = 1, 2
 CUT_COLORS = {WALL: "#ffe4ab", FLOOR: "#46606a", DOOR: "#db9553"}
 
 
-def _prepare_floor(level: BaseMap, rotation: int):
+def _prepare_floor(level: BaseMap, rotation: int) -> tuple[NDArray[np.uint8], NDArray[np.uint8]]:
     """Rotate the map and its landmarks together, keeping the game's [x, y] order."""
     cells = np.zeros(level.tiles.shape, dtype=np.uint8)
     cells[level.tiles != Tile.VOID] = FLOOR
@@ -112,9 +113,7 @@ def _frame(floors, cut, slope, width, height):
         if not len(x):
             continue
         u, base = _project(x, y, story * HEIGHT, slope)
-        rise = HEIGHT
-        if story + 1 == cut:
-            rise = np.where(grid[x, y] == WALL, CUT_WALL, CUT_FLOOR)
+        rise = np.where(grid[x, y] == WALL, CUT_WALL, CUT_FLOOR) if story + 1 == cut else HEIGHT
 
         # The back corner is highest. Allow one unit on either side and
         # space below the base for the front corner.
@@ -195,7 +194,7 @@ def render_tower(
     rotation: int | None = None,
     samples: int = 2,
     background: tuple[int, int, int] | None = (20, 35, 49),
-) -> np.ndarray:
+) -> NDArray[np.uint8]:
     """Return uint8 pixels [y, x, channel] for a (width, height) viewport.
 
     Leave cut unset for the exterior. Set it to 1 to open the ground floor.

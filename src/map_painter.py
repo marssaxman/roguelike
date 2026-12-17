@@ -8,7 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from art_ids import FloorMaterial, Neighbors, SpriteId, WallMaterial
-from maze.basemap import BaseMap, Tile
+from maze.basemap import BaseMap, Position, Tile, TileGrid
 
 if TYPE_CHECKING:
     from room_plans import RoomStyle
@@ -27,7 +27,7 @@ class TerrainCell:
     door: SpriteId | None = None
 
 
-Terrain = dict[tuple[int, int], TerrainCell]
+Terrain = dict[Position, TerrainCell]
 
 
 def paint_terrain(base_map: BaseMap, room_styles: dict[int, RoomStyle]) -> Terrain:
@@ -39,7 +39,7 @@ def paint_terrain(base_map: BaseMap, room_styles: dict[int, RoomStyle]) -> Terra
     return terrain
 
 
-def _neighbors(tiles: NDArray, x: int, y: int, *, wall: bool) -> Neighbors:
+def _neighbors(tiles: TileGrid, x: int, y: int, *, wall: bool) -> Neighbors:
     width, height = tiles.shape
     result = Neighbors(0)
     if x > 0 and (tiles[x - 1, y] == Tile.WALL) == wall:
@@ -53,7 +53,7 @@ def _neighbors(tiles: NDArray, x: int, y: int, *, wall: bool) -> Neighbors:
     return result
 
 
-def _paint_floors(base_map: BaseMap, terrain: Terrain, styles: dict[int, RoomStyle]) -> NDArray:
+def _paint_floors(base_map: BaseMap, terrain: Terrain, styles: dict[int, RoomStyle]) -> NDArray[np.intp]:
     room_grid = np.zeros(base_map.shape, dtype=np.intp)
     for room in base_map.rooms:
         material = styles[room.id].floor
@@ -64,11 +64,14 @@ def _paint_floors(base_map: BaseMap, terrain: Terrain, styles: dict[int, RoomSty
     return room_grid
 
 
-def _paint_doors(base_map: BaseMap, room_grid: NDArray, terrain: Terrain, styles: dict[int, RoomStyle]) -> None:
+def _paint_doors(
+    base_map: BaseMap, room_grid: NDArray[np.intp], terrain: Terrain, styles: dict[int, RoomStyle],
+) -> None:
     for wall in base_map.walls:
-        if not wall.has_doorway():
+        doorway = wall.doorway
+        if doorway is None:
             continue
-        x, y = wall.doorway
+        x, y = doorway
         closed = base_map.tiles[x, y] == Tile.DOOR
         if base_map.tiles[x, y - 1] == Tile.WALL:
             assert base_map.tiles[x, y + 1] == Tile.WALL
@@ -87,7 +90,9 @@ def _paint_doors(base_map: BaseMap, room_grid: NDArray, terrain: Terrain, styles
             terrain[x, y] = TerrainCell(lower, door=SpriteId.DOOR_HORIZONTAL if closed else None)
 
 
-def _paint_walls(base_map: BaseMap, room_grid: NDArray, terrain: Terrain, styles: dict[int, RoomStyle]) -> None:
+def _paint_walls(
+    base_map: BaseMap, room_grid: NDArray[np.intp], terrain: Terrain, styles: dict[int, RoomStyle],
+) -> None:
     width, height = base_map.shape
     tiles = base_map.tiles
 

@@ -44,7 +44,7 @@ class OpeningScreenTests(TestCase):
             patch("opening_screen.render_tower", return_value=np.zeros((2, 3, 4), dtype=np.uint8)) as render,
         ):
             opening = menu.handle_events(key(KeySym.N))
-            self.assertIsInstance(opening, opening_screen.OpeningScreen)
+            assert isinstance(opening, opening_screen.OpeningScreen)
             engine = opening._engine
             tower = engine.game_world.tower
             rng_state = deepcopy(engine.rng.bit_generator.state)
@@ -67,7 +67,7 @@ class OpeningScreenTests(TestCase):
                 self.assertIs(opening.handle_events(key(KeySym.PERIOD)), opening)
                 gameplay = opening.handle_events(key(KeySym.RETURN))
             action.assert_not_called()
-            self.assertIsInstance(gameplay, MainGameEventHandler)
+            assert isinstance(gameplay, MainGameEventHandler)
             self.assertIs(gameplay.engine, engine)
             self.assertIs(engine.game_map, tower[0])
             self.assertEqual(engine.game_world.current_floor, 1)

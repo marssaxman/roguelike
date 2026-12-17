@@ -1,16 +1,21 @@
-import numpy as np
-from .basemap import Tile
+from collections.abc import Iterator
 
-def _collect_connections(builder, room_id, katamari):
+import numpy as np
+from numpy.random import Generator
+from numpy.typing import NDArray
+
+from .basemap import BaseMap, Builder, Room, Tile
+
+def _collect_connections(builder: Builder, room_id: int, katamari: set[int]) -> None:
     if room_id in katamari:
-        return katamari
+        return
     katamari.add(room_id)
     room = builder.room(room_id)
     for conex in room.connection_ids():
         _collect_connections(builder, conex, katamari)
 
 
-def _disconnected_neighbors(builder, katamari):
+def _disconnected_neighbors(builder: Builder, katamari: set[int]) -> Iterator[tuple[int, int]]:
     for room_id in katamari:
         room = builder.room(room_id)
         for n_id in room.neighbor_ids():
@@ -19,29 +24,29 @@ def _disconnected_neighbors(builder, katamari):
             yield (room_id, n_id)
 
 
-def _open_random_door(builder, a, b, rng):
+def _open_random_door(builder: Builder, a: int, b: int, rng: Generator) -> None:
     wall = builder.wall_between(a, b)
-    x, y = rng.choice(list(wall.tiles()))
+    x, y = map(int, rng.choice(list(wall.tiles())))
     if rng.choice([0, 1]):
         builder.open_door(x, y, a, b)
     else:
         builder.open_passage(x, y, a, b)
 
 
-def fully(builder, rng):
+def fully(builder: Builder, rng: Generator) -> None:
     """Ensure that every room is reachable from every other room."""
     # Pick a room at random.
     if not builder.room_ids():
         return
     other_ids = set(builder.room_ids())
-    start_id = rng.choice(list(builder.room_ids()))
-    katamari = set()
+    start_id = int(rng.choice(list(builder.room_ids())))
+    katamari: set[int] = set()
     _collect_connections(builder, start_id, katamari)
     other_ids -= katamari
     while other_ids:
         options = list(_disconnected_neighbors(builder, katamari))
         # Pick a connection at random. Open a random spot in its wall.
-        joint_a, joint_b = rng.choice(options)
+        joint_a, joint_b = map(int, rng.choice(options))
         _open_random_door(builder, joint_a, joint_b, rng)
         # Absorb both neighboring connected sets into the work set.
         _collect_connections(builder, joint_a, katamari)
@@ -49,7 +54,7 @@ def fully(builder, rng):
         other_ids -= katamari
 
 
-def some(builder, rng):
+def some(builder: Builder, rng: Generator) -> None:
     """Add some connections between disconnected rooms."""
     # Pick a randomly distributed number of rooms between 1/4 and 3/4.
     # Randomly select that many rooms. For each of these rooms, if it has
@@ -63,15 +68,15 @@ def some(builder, rng):
     link_count = rng.integers(min_rooms, max_rooms)
     linkables = rng.choice(room_ids, link_count)
     for r_id in linkables:
-        room = builder.room(r_id)
+        room = builder.room(int(r_id))
         unlinked_ids = room.neighbor_ids() - room.connection_ids()
         if not unlinked_ids:
             continue
-        other_id = rng.choice(list(unlinked_ids))
-        _open_random_door(builder, r_id, other_id, rng)
+        other_id = int(rng.choice(list(unlinked_ids)))
+        _open_random_door(builder, room.id, other_id, rng)
 
 
-def corridors(builder):
+def corridors(builder: Builder) -> None:
     """Open all one-square walls."""
     # Try to make corridors useful by opening doors at their extreme ends.
     # Find all the corridors and iterate through their single-cell walls;
@@ -84,7 +89,7 @@ def corridors(builder):
                 builder.open_door(x, y, wall.a, wall.b)
 
 
-def lair(builder, rng):
+def lair(builder: Builder, rng: Generator) -> bool:
     """Connect doors in the pattern required for Bob's lair."""
     # Identify the largest room.
     # Open doors to its two adjacent rooms.
@@ -97,16 +102,18 @@ def lair(builder, rng):
         if biggest and len(room.tiles()) < len(biggest.tiles()):
             continue
         biggest = room
+    if biggest is None:
+        return False
     nb_ids = list(biggest.neighbor_ids())
     if len(nb_ids) < 2:
         return False
     for i in range(2):
         wall = builder.wall_between(biggest.id, nb_ids[i])
-        x, y = rng.choice(list(wall.tiles()))
+        x, y = map(int, rng.choice(list(wall.tiles())))
         builder.open_door(x, y, biggest.id, nb_ids[i])
     return True
 
-def _adjacent_wall_count(maze):
+def _adjacent_wall_count(maze: BaseMap) -> NDArray[np.int_]:
     # For each tile, how many adjacent tiles are walls?
     walls = np.where(maze.tiles == Tile.WALL, 1, 0)
     mask = np.zeros_like(walls)
@@ -116,7 +123,7 @@ def _adjacent_wall_count(maze):
     mask[::, 1::] += walls[::, 0:-1]
     return mask
 
-def _stair_scores(maze):
+def _stair_scores(maze: BaseMap) -> NDArray[np.int_]:
     # Compute stair placement desirability score for each maze tile.
     # Maximum score is 4; illegal placements are scored zero.
     # Utility function for `floors`.
@@ -127,9 +134,10 @@ def _stair_scores(maze):
     for wall in maze.walls:
         for x,y in wall.tiles():
             mask[x,y] = 0
-        if not wall.has_doorway():
+        doorway = wall.doorway
+        if doorway is None:
             continue
-        dx,dy = wall.doorway
+        dx, dy = doorway
         for y in range(max(0, dy-1), min(maze.shape[1], dy+2)):
             for x in range(max(0, dx-1), min(maze.shape[0], dx+2)):
                 mask[x,y] = 0
@@ -157,16 +165,18 @@ def _stair_scores(maze):
     mask += wall_bonus
     return mask
 
-def _traverse_connections(room, steps, distances):
+def _traverse_connections(room: Room, steps: int, distances: dict[Room, int]) -> None:
     # Record this room's distance from the origin.
     if room not in distances or distances[room] > steps:
         distances[room] = steps
     else:
         return
-    for connection in room.connections:
+    connections = room.connections
+    assert connections is not None, "Room connections must be resolved by Builder.build()"
+    for connection in connections:
         _traverse_connections(connection, steps+1, distances)
 
-def _room_remoteness(maze):
+def _room_remoteness(maze: BaseMap) -> dict[Room, int]:
     """
     How many walls must one cross to reach each room?
     If the maze has an exit, we use that as a starting point.
@@ -188,36 +198,38 @@ def _room_remoteness(maze):
             if start and len(room.tiles()) < len(start.tiles()):
                 continue
             start = room
+    if start is None:
+        raise ValueError("Cannot measure distances on a floor without rooms.")
     # Compute roomwise distance to each other room.
-    distances = dict()
+    distances: dict[Room, int] = {}
     _traverse_connections(start, 0, distances)
     return distances
 
-def _remoteness_scores(maze):
+def _remoteness_scores(maze: BaseMap) -> NDArray[np.int_]:
     """
     Compute the remoteness score for each floor square in this maze.
     """
     distances = _room_remoteness(maze)
-    mask = np.zeros_like(maze.tiles)
+    mask = np.zeros(maze.shape, dtype=np.int_)
     for room, steps in distances.items():
         for x, y in room.tiles():
             mask[x, y] = steps
     return mask
 
-def floors(above, below, rng):
+def floors(above: BaseMap, below: BaseMap, rng: Generator) -> None:
     """Create a stairway linking these maps."""
     # We want the best placement which is legal for both floors.
     sites = _stair_scores(above) * _stair_scores(below)
     weights = sites * _remoteness_scores(above)
     best_weight = weights.max()
     # Pick at random from equivalent best options.
-    x, y = rng.choice(np.argwhere(weights == best_weight))
+    x, y = map(int, rng.choice(np.argwhere(weights == best_weight)))
     assert above.tiles[x, y] == Tile.FLOOR
     assert below.tiles[x, y] == Tile.FLOOR
     above.entry = (x, y)
     below.exit = (x, y)
 
-def entrance(level, rng):
+def entrance(level: BaseMap, rng: Generator) -> None:
     """
     Place an outside entrance point in this ground-floor level.
     We want this to be a prominent, face-on door, so it must be placed in the
@@ -243,4 +255,5 @@ def entrance(level, rng):
     perimeter = upper + lower
     # Pick any of the furthest wall tiles, at random.
     options = list(np.transpose(np.where(perimeter == np.max(perimeter))))
-    level.entry = tuple(rng.choice(options))
+    x, y = map(int, rng.choice(options))
+    level.entry = x, y

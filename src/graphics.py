@@ -119,8 +119,8 @@ def _material_glyph(tile: MaterialTile) -> int:
     return wall_glyphs[tile.material] + tile.neighbors
 
 
-def console_terrain(terrain: Terrain, shape: tuple[int, int]) -> NDArray:
-    window = np.full(shape, tile_types.DEFAULT, order="F")
+def console_terrain(terrain: Terrain, shape: tuple[int, int]) -> NDArray[np.void]:
+    window: NDArray[np.void] = np.full(shape, tile_types.DEFAULT, order="F")
     for position, cell in terrain.items():
         glyph = _material_glyph(cell.base)
         if cell.right is not None:
@@ -145,7 +145,7 @@ class CombatMarker:
 
 
 def draw_combat_markers(
-    window: np.ndarray, markers_by_tile: dict[tuple[int, int], list[CombatMarker]]
+    window: NDArray[np.void], markers_by_tile: dict[tuple[int, int], list[CombatMarker]]
 ) -> None:
     global _combat_glyph_buffer
     # SDL caches console cells by glyph, so alternate between two sets of slots.
@@ -202,7 +202,7 @@ def paint_combat_marker(pixels: NDArray[np.uint8], marker: CombatMarker) -> None
 
 
 @lru_cache(maxsize=None)
-def composite(below: int, above: int):
+def composite(below: int, above: int) -> int:
     """Layer one tile on another to create a new tile."""
     global _tileset
     below_tile = _tileset.get_tile(below)
@@ -223,7 +223,7 @@ def composite(below: int, above: int):
     return out_code
 
 @lru_cache(maxsize=None)
-def adjoin(left: int, right: int):
+def adjoin(left: int, right: int) -> int:
     """Combine the left half of one tile with the right half of another."""
     global _tileset
     left_tile = _tileset.get_tile(left)

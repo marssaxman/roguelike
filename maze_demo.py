@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
 
 import argparse
-import numpy as np
+from collections.abc import Sequence
+from pathlib import Path
+import sys
 import time
-import src.maze.render as render
-import src.maze.create as create
+
+import numpy as np
+from numpy.typing import NDArray
+
+# Allow direct execution from the repository root using the game's module names.
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+from maze import create, render
+from maze.basemap import BaseMap
 
 
 SPACE = 0x0020
@@ -35,7 +43,7 @@ WHITE_SQUARE_CONTAINING_BLACK_SMALL_SQUARE = 0x25A3
 GEAR = 0x2699
 BLACK_LARGE_SQUARE = 0x2B1B
 
-def to_chars(maze, level: int):
+def to_chars(maze: BaseMap, level: int) -> NDArray[np.uint32]:
     grid = np.full(shape=maze.shape, dtype=np.uint32, fill_value=SPACE)
     palette = render.Palette(
         void=SPACE,
@@ -71,7 +79,7 @@ def to_chars(maze, level: int):
     return grid
 
 
-def print_maze(maze, level):
+def print_maze(maze: BaseMap, level: int) -> None:
     text = to_chars(maze, level)
     for y in range(maze.shape[1]):
         line = ""
@@ -80,7 +88,7 @@ def print_maze(maze, level):
         print(line)
 
 
-def print_tower(tower):
+def print_tower(tower: Sequence[BaseMap]) -> None:
     for level, maze in enumerate(tower):
         print_maze(maze, level)
         line = ""
@@ -124,16 +132,17 @@ if __name__ == '__main__':
     seed = args.seed if args.seed else np.int64(time.time_ns())
     rng = np.random.default_rng(seed)
 
-    width = args.width or np.uint(80)
-    height = args.height or np.uint(50)
-    box_size = args.box_size or max(4, int((width+height)//16))
+    width: int = args.width or 80
+    height: int = args.height or 50
+    box_size: int = args.box_size or max(4, (width + height) // 16)
+    stories: int | None = args.stories
 
     print(f"seed: {seed}; x,y=({width},{height}); box_size={box_size}")
-    if args.stories:
+    if stories:
         tower = create.tower(
             shape=(width, height),
             box_size=box_size,
-            stories = args.stories,
+            stories=stories,
             rng=rng
         )
         print_tower(tower)

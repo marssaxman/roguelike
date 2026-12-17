@@ -52,15 +52,15 @@ class TurnResolutionTests(TestCase):
 
         with patch.object(self.engine, "handle_enemy_turns") as enemy_turns:
             pack = self.press(gameplay, KeySym.E)
-            gameplay = self.press(pack, KeySym.D)
-            self.assertIsInstance(gameplay, MainGameEventHandler)
+            after_drop = self.press(pack, KeySym.D)
+            assert isinstance(after_drop, MainGameEventHandler)
             self.assertIn(dagger, game_map.entities)
             self.assertFalse(self.player.inventory.items)
             enemy_turns.assert_called_once()
             enemy_turns.reset_mock()
 
-            pack = self.press(gameplay, KeySym.E)
-            self.assertIsInstance(pack, InventoryHandler)
+            pack = self.press(after_drop, KeySym.E)
+            assert isinstance(pack, InventoryHandler)
             for key in (KeySym.UP, KeySym.DOWN, KeySym.A, KeySym.D):
                 self.assertIs(self.press(pack, key), pack)
                 self.assertEqual(pack.selection, 0)

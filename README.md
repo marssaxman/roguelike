@@ -54,6 +54,15 @@ Run `./develop.sh` to install the game and development dependencies into
 ./check.sh
 ```
 
+`./check.sh` checks all Python modules under `src/` and `tests/`, plus the
+standalone `maze_demo.py`. It checks function bodies even where signatures
+are still untyped. The core modules named in [mypy.ini](mypy.ini) also
+require typed signatures and explicit generic arguments, and flag unexpected
+`Any` returns.
+The checker uses the installed NumPy and tcod types. It allows missing type
+information from older supported Pillow releases.
+[Pillow 10.3 release notes](https://pillow.readthedocs.io/en/stable/releasenotes/10.3.0.html#type-hints)
+
 ## See the current castle
 
 With the project's Python environment installed, run `./run.sh` from the

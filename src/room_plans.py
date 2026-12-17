@@ -9,10 +9,8 @@ from art_ids import FloorMaterial, SpriteId, WallMaterial
 from components.appearance import Appearance
 from entity import Fixture
 import entity_factories
-from maze.basemap import BaseMap, Tile
+from maze.basemap import BaseMap, Position, Tile
 
-
-Position = tuple[int, int]
 CARDINAL = ((0, -1), (1, 0), (0, 1), (-1, 0))
 
 
@@ -75,9 +73,10 @@ def plan_kitchen_neighborhood(
 
     approaches: dict[int, set[Position]] = {room_id: set() for room_id in rooms}
     for wall in base_map.walls:
-        if not wall.has_doorway():
+        doorway = wall.doorway
+        if doorway is None:
             continue
-        x, y = wall.doorway
+        x, y = doorway
         adjacent = {(x + dx, y + dy) for dx, dy in CARDINAL}
         for room_id in (wall.a, wall.b):
             if room_id in rooms:

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable, Iterator, Optional, Tuple, Any, TYPE_CHECKING
+from typing import Iterable, Iterator, Optional, Tuple, TYPE_CHECKING
 from numpy.typing import NDArray
 import time
-import numpy as np  # type: ignore
+import numpy as np
 
 from entity import Actor, Item
 from map_painter import paint_terrain
@@ -57,10 +57,10 @@ class GameMap:
         self.entities = set(entities)
         self.room_plans: dict[int, RoomPlan] = {}
         self.room_styles: dict[int, RoomStyle] = {}
-        self.terrain_graphics: NDArray | None = None
+        self.terrain_graphics: NDArray[np.void] | None = None
         self._derive_terrain_masks()
-        self.visible = np.full(shape, fill_value=False, order="F")
-        self.explored = np.full(shape, fill_value=False, order="F")
+        self.visible: NDArray[np.bool_] = np.full(shape, fill_value=False, order="F")
+        self.explored: NDArray[np.bool_] = np.full(shape, fill_value=False, order="F")
         self.exit_location = base_map.exit
         self.entry_location = base_map.entry
         self.starting_location: Optional[Tuple[int, int]] = None
@@ -74,13 +74,13 @@ class GameMap:
         self.transparent = np.asfortranarray(tiles == Tile.FLOOR)
         self.walkable = self.transparent | (tiles == Tile.DOOR)
 
-    def __getstate__(self) -> dict[str, Any]:
+    def __getstate__(self) -> dict[str, object]:
         state = vars(self).copy()
         del state["combat_effects"], state["terrain_graphics"], state["last_animate_time"]
         del state["walkable"], state["transparent"]
         return state
 
-    def __setstate__(self, state: dict[str, Any]) -> None:
+    def __setstate__(self, state: dict[str, object]) -> None:
         vars(self).update(state)
         self.combat_effects = {}
         self.terrain_graphics = None
@@ -207,7 +207,7 @@ class GameMap:
                 markers_by_tile.setdefault((x, y), []).append(graphics.CombatMarker(dx, dy, hit, frame))
         return markers_by_tile
 
-    def render(self, window: NDArray[Any]) -> None:
+    def render(self, window: NDArray[np.void]) -> None:
         """Draw the console map used for renderer comparisons."""
         viewport = self.prepare_viewport(*window.shape)
         world = np.s_[viewport.left:viewport.right, viewport.top:viewport.bottom]

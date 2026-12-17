@@ -4,6 +4,8 @@
 
 # method of use: call `generate`, iterate over resulting rectangles
 
+from collections.abc import Iterator
+
 import numpy as np
 
 def hash64(x: np.int64) -> np.int64:
@@ -27,7 +29,7 @@ def hash_to_double(x: np.int64) -> np.double:
     MASK: np.uint = np.left_shift(1, BITS, dtype=np.uint64) - np.uint(1)
     scale: np.double = 1.0 / np.double(MASK);
 
-    result = np.bitwise_and(np.uint64(x), MASK, dtype=np.uint64) * scale;
+    result: np.double = np.bitwise_and(np.uint64(x), MASK, dtype=np.uint64) * scale
     return result
 
 
@@ -50,14 +52,14 @@ def box_random(
 
 
 class rectFloat:
-    def __init__(self, t: np.double, l: np.double, b: np.double, r: np.double):
+    def __init__(self, t: np.double, l: np.double, b: np.double, r: np.double) -> None:
         self.top = t
         self.left = l
         self.bottom = b
         self.right = r
 
     # also fails for NaNs
-    def isValid(self):
+    def isValid(self) -> np.bool_:
         return (self.top < self.bottom) and (self.left < self.right)
 
 
@@ -106,7 +108,7 @@ def generate(
     box_size: np.uint,
     seed: np.int64,
     edge: np.double = np.double(0.1) # range: 0..0.5
-):
+) -> Iterator[tuple[np.int64, np.int64, np.int64, np.int64]]:
     boxes_wide = np.floor_divide(width, box_size, dtype=np.int64)
     boxes_high = np.floor_divide(height, box_size, dtype=np.int64)
 
@@ -144,7 +146,7 @@ def OffGridPrintf(
     box_size: np.uint,
     seed: np.int64,
     edge: np.double = np.double(0.1) # range: 0..0.5
-):
+) -> None:
     boxes_wide = np.floor_divide(width, box_size, dtype=np.int64)
     boxes_high = np.floor_divide(height, box_size, dtype=np.int64)
     print(f"boxes_wide={boxes_wide}, boxes_high={boxes_high}")

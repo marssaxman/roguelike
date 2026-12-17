@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 import lzma
 import pickle
-from typing import Any, Tuple, TYPE_CHECKING
+from typing import Tuple, TYPE_CHECKING
 import numpy as np
 
 from tcod.console import Console
@@ -51,7 +51,7 @@ class Engine:
             return RunOutcome.DEFEAT
         return RunOutcome.IN_PROGRESS
 
-    def __setstate__(self, state: dict[str, Any]) -> None:
+    def __setstate__(self, state: dict[str, object]) -> None:
         vars(self).update(state)
         if "_escaped" not in state:
             # Older victories cleared the player's AI while leaving their HP intact.
