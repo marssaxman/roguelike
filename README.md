@@ -78,8 +78,8 @@ at the main menu to resume it. [Save format and test fixtures](docs/graphics.md#
 New Game prints the tower seed and records it in the message history.
 Seeds are 32-bit decimal numbers from `0` through `4294967295`.
 Pass `--seed` to play the same starting tower again.
-To compare decoration samples, launch twice with the same seed and
-different decoration variants, then start a new game each time.
+For development comparisons, launch twice with the same seed and different
+decoration variants, then start a new game each time.
 
 ```sh
 ./run.sh --sdl-map --seed 42 --decoration-variant 0

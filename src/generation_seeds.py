@@ -57,8 +57,7 @@ class GenerationSeeds:
             raise ValueError("Decoration variant must be nonnegative.")
 
     def label(self) -> str:
-        variant = f" (decoration variant {self.decoration_variant})" if self.decoration_variant else ""
-        return f"Tower seed {self.seed}{variant}"
+        return f"Tower seed {self.seed}"
 
     def rng(self, stream: Stream, *, floor: int = 0) -> Generator:
         """Start a stream for one pass. Floor zero identifies a run-wide stream."""

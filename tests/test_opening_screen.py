@@ -37,7 +37,7 @@ class OpeningScreenTests(TestCase):
         np.testing.assert_array_equal(pixels[32, -13], (0, 0, 255))
 
     def test_new_game_draws_the_same_tower_once_and_enters_without_a_turn(self) -> None:
-        menu = setup_game.MainMenu()
+        menu = setup_game.MainMenu(decoration_variant=3)
         with (
             patch("generation_seeds.randbits", return_value=42) as choose,
             patch("maze.create.tower", wraps=maze.create.tower) as generate,
@@ -49,6 +49,7 @@ class OpeningScreenTests(TestCase):
             engine = opening._engine
             choose.assert_called_once_with(32)
             self.assertEqual(engine.game_world.seed, 42)
+            self.assertEqual(engine.game_world.decoration_variant, 3)
             terminal.assert_called_once_with("Tower seed 42")
             self.assertEqual(engine.message_log.messages[0].plain_text, terminal.call_args.args[0])
             tower = engine.game_world.tower

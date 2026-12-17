@@ -29,7 +29,7 @@ def _lettering(welcome: str, tileset: Tileset) -> Image.Image:
     prompt_row = 13 + len(taunt)
     image = Image.new("RGBA", (columns * cell_width, (prompt_row + 1) * cell_height))
     for lines, start_row, scale, fg in (
-        (("Bob's", "Insanity"), 0, 2, color.menu_title),
+        (("Bob's House", "of Insanity"), 0, 2, color.menu_title),
         (("Steal Bob's amulet", "from the summit.", "Take his life savings", "out the front door."),
          6, 1, color.menu_text),
         (taunt, 11, 1, color.menu_text),
