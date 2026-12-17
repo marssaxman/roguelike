@@ -11,6 +11,9 @@ from . import connect
 
 Rectangle = tuple[int, int, int, int]
 RoomGrid = NDArray[np.uint]
+TOWER_SHAPE = (50, 50)
+TOWER_STORIES = 10
+TOWER_BOX_SIZE = 8
 
 
 def _grid_seed(rng: np.random.Generator) -> np.int64:

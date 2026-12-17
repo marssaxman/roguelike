@@ -92,6 +92,10 @@ The maze demo shows the same geometry with corresponding tower parameters.
 venv/bin/python maze_demo.py -s 42 -x 50 -y 50 --box_size 8 --stories 10
 ```
 
+To audit the geometry across seeds 1–100, run
+`PYTHONPATH=src venv/bin/python -m maze.audit`. Pass `--seed 42` to inspect
+one tower. [Audit measurements](docs/playtesting.md#headless-generator-audit)
+
 The [original brainstorm](docs/archive/BRAINSTORM.md), [room measurements](docs/archive/ROOM-SIZES.txt)
 and [early to-do list](docs/archive/TODO.txt) retain the design history.
 

@@ -34,7 +34,7 @@ class GameWorld:
         self.decoration_variant = seeds.decoration_variant
         base_tower = maze.create.tower(
             shape=map_shape,
-            box_size=8,
+            box_size=maze.create.TOWER_BOX_SIZE,
             stories=tower_floors,
             rng=seeds.rng(Stream.GEOMETRY),
         )

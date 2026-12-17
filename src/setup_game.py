@@ -17,6 +17,7 @@ import entity_factories
 from game_world import GameWorld
 from generation_seeds import GenerationSeeds, Stream, choose_seed
 import input_handlers
+from maze.create import TOWER_SHAPE, TOWER_STORIES
 from opening_screen import OpeningScreen
 from savegame import SAVE_FILENAME, SaveError, load_game as load_game
 
@@ -40,8 +41,6 @@ def _fit_menu_background(columns: int, rows: int) -> np.ndarray:
 
 def new_game(*, seed: int | None = None, decoration_variant: int = 0, print_seed: bool = False) -> Engine:
     """Return a brand new game session as an Engine instance."""
-    map_shape = 50, 50
-    tower_floors = 10
     seeds = GenerationSeeds(choose_seed(seed), decoration_variant)
     player = copy.deepcopy(entity_factories.player)
 
@@ -49,8 +48,8 @@ def new_game(*, seed: int | None = None, decoration_variant: int = 0, print_seed
     engine.game_world = GameWorld(
         engine=engine,
         seeds=seeds,
-        tower_floors=tower_floors,
-        map_shape=map_shape,
+        tower_floors=TOWER_STORIES,
+        map_shape=TOWER_SHAPE,
     )
     engine.game_world.go_to_starting_level()
     engine.update_fov()

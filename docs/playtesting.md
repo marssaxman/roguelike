@@ -89,9 +89,29 @@ decoration each have one stream per floor. Simulation has a separate
 stream for the run. A decoration variant changes the sampling for
 materials while keeping the same floor plans, furniture and encounters.
 Use `new_game(seed=42, decoration_variant=1)` for a headless comparison.
-The [headless generator report](../.tickets/rog-334h.md) tracks checks of
-the buildings themselves. Full action replay also needs a record of
-player actions and stable simulation order.
+Full action replay also needs a record of player actions and stable
+simulation order.
+
+## Headless generator audit
+
+Run `PYTHONPATH=src venv/bin/python -m maze.audit` from the project root.
+It uses the game's tower dimensions and geometry stream for seeds 1–100.
+Pass `--seed 42` to check one tower. A failure prints the seed and the
+offending floor, room, or coordinate when available. Each seed has a
+ten-second timeout. An invariant failure gives the command a nonzero exit
+status, and the table summarizes the towers that passed.
+
+The audit checks room and tile connectivity, the exterior entrance,
+aligned stair landings, and entry at one end of the three-room lair.
+Every walkable tile above the ground floor needs a non-void tile
+beneath it. The report counts wall tiles that extend over void.
+
+Room sizes are the three most frequent bounding-box dimensions per floor,
+with the shorter side first. Routes run from the inside landing to the
+upward stair, or to the nearest tile in the far room of the lair. Room
+distances include both endpoints, and move distances allow eight-way
+movement through ordinary doors. Junctions count rooms with at least three
+connections. Loops count independent cycles in the room graph.
 
 ## Combat arithmetic
 
