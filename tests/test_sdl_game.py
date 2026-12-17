@@ -5,20 +5,25 @@ from unittest.mock import patch
 
 import numpy as np
 import tcod
-from tcod.event import MouseButton, MouseButtonDown, MouseMotion, Point
+from tcod.event import KeyDown, KeySym, Modifier, MouseButton, MouseButtonDown, MouseMotion, Point, Scancode
 from tcod.sdl.render import new_renderer
 from tcod.sdl.video import new_window
 
 import entity_factories
 import graphics
+from art_pack import Frame, Sheet
 from input_handlers import (
-    CharacterScreenEventHandler, EventHandler, GameOverEventHandler, HistoryViewer,
-    InventoryHandler, LevelUpEventHandler, LookHandler, MainGameEventHandler,
+    AreaRangedAttackHandler, CharacterScreenEventHandler, EventHandler, GameOverEventHandler, HistoryViewer,
+    InventoryHandler, LevelUpEventHandler, LookHandler, MainGameEventHandler, SingleRangedAttackHandler,
 )
 from map_painter import paint_terrain
 from maze.basemap import Tile
-from sdl_game import SDLGame
+from sdl_game import MapPresentation, SDLGame
 from setup_game import new_game
+
+
+def key_press(sym: KeySym) -> KeyDown:
+    return KeyDown(sym=sym, scancode=Scancode.UNKNOWN, mod=Modifier.NONE)
 
 
 def reference_views() -> Iterator[tuple[str, EventHandler]]:
@@ -71,6 +76,10 @@ class SDLGameTests(TestCase):
 
     def tearDown(self) -> None:
         del self.game, self.renderer, self.window
+
+    def layout(self, game: SDLGame) -> MapPresentation:
+        assert game._map is not None
+        return game._map
 
     def reference_tileset(self) -> tcod.tileset.Tileset:
         tileset = graphics.build_console_tileset()
@@ -166,8 +175,8 @@ class SDLGameTests(TestCase):
         self.assertTrue(game_map.visible[x, y])
         with patch("game_map.time.monotonic", return_value=100.01):
             self.game.draw(handler, self.console)
-            col, row = game_map.translate_to_window((x, y))
-            pixel = self.renderer.read_pixels(format="RGB")[row * 16 + 8, col * 16 + 12]
+            left, top, _, _ = self.layout(self.game).cell_rect(x, y)
+            pixel = self.renderer.read_pixels(format="RGB")[top + 8, left + 12]
             np.testing.assert_array_equal(pixel, (255, 245, 184))
             textures = dict(self.game._markers)
             self.game.draw(handler, self.console)
@@ -176,26 +185,244 @@ class SDLGameTests(TestCase):
             self.game.draw(handler, self.console)
         self.assertNotIn(key, game_map.combat_effects)
 
-    def test_picking_matches_scrolled_map_and_ignores_padding_and_hud(self) -> None:
-        self.window.size = (1200, 720)
+    def test_default_map_and_hud_enlarge_with_the_window(self) -> None:
         engine = new_game(seed=78)
-        look = LookHandler(engine)
-        self.game.draw(look, self.console)
-        # At native scale the 960 by 512 presentation starts at (120, 104).
-        col, row = engine.game_map.translate_to_window((engine.player.x, engine.player.y))
-        point = Point(120.0 + col * 16 + 8, 104.0 + row * 16 + 8)
-        move = MouseMotion(position=point)
-        converted = self.game.convert_event(move, engine.game_map)
-        self.assertIsInstance(converted, MouseMotion)
-        assert isinstance(converted, MouseMotion)
-        self.assertEqual(converted.integer_position, (col, row))
-        self.assertEqual(move.position, point)
+        handler = MainGameEventHandler(engine)
+        player = (engine.player.x, engine.player.y)
+        reference = None
+        with patch("game_map.time.monotonic", return_value=100.0):
+            for width, height, scale in ((1280, 720, 1), (1920, 1080, 2), (1280, 720, 1)):
+                self.window.size = width, height
+                self.game.draw(handler, self.console)
+                layout = self.layout(self.game)
+                self.assertEqual(layout.cell_px, 16 * scale)
+                x, y, size, _ = layout.cell_rect(*player)
+                point = self.renderer.coordinates_to_window((x + size / 2, y + size / 2))
+                self.assertEqual(self.game.pick(point, engine.game_map), player)
+                ui_width, hud_height = 960 * scale, 112 * scale
+                hud_left, hud_top = (width - ui_width) // 2, height - hud_height
+                cell = self.renderer.read_pixels(rect=(x, y, size, size), format="RGB")
+                hud = self.renderer.read_pixels(rect=(hud_left, hud_top, ui_width, hud_height), format="RGB")
+                if reference is None:
+                    reference = cell, hud
+                else:
+                    for pixels, native in zip((cell, hud), reference):
+                        np.testing.assert_array_equal(pixels, native.repeat(scale, axis=0).repeat(scale, axis=1))
 
-        click = MouseButtonDown(position=point, button=MouseButton.LEFT)
-        converted_click = self.game.convert_event(click, engine.game_map)
-        assert converted_click is not None
-        self.assertIsInstance(look.handle_events(converted_click), MainGameEventHandler)
-        for invalid in (Point(119.0, point.y), Point(125.0, point.y), Point(point.x, 104.0 + 25 * 16)):
-            self.assertIsNone(self.game.convert_event(MouseMotion(position=invalid), engine.game_map))
+    def test_layout_and_picking_at_each_display_size(self) -> None:
+        engine = new_game(seed=78)
+        game_map = engine.game_map
+        engine.player.place(25, 25)
+        engine.update_fov()
+        main = MainGameEventHandler(engine)
+        inventory = InventoryHandler(engine)
+        for width, height, font_px in ((1280, 720, 16), (1920, 1080, 32)):
+            self.window.size = width, height
+            reference = None
+            for size in (16, 32, 48):
+                with self.subTest(window=self.window.size, cell_px=size):
+                    game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=size)
+                    game.draw(main, self.console)
+                    layout = self.layout(game)
+                    left, top, map_width, map_height = layout.rect
+                    hud_top = height - 7 * font_px
+                    self.assertEqual(map_width, min(width // size, game_map.width) * size)
+                    self.assertEqual(map_height, min(hud_top // size, game_map.height) * size)
+                    self.assertEqual((left, top), ((width - map_width) // 2, (hud_top - map_height) // 2))
+                    view = layout.view
+                    corners = [(x, y) for x in (view.left, view.right - 1) for y in (view.top, view.bottom - 1)]
+                    for cell in [*corners, (25, 25)]:
+                        x, y, _, _ = layout.cell_rect(*cell)
+                        point = self.renderer.coordinates_to_window((x + size / 2, y + size / 2))
+                        self.assertEqual(game.pick(point, game_map), cell)
+                    for invalid in ((left - 0.25, top), (left, top - 0.25), (left + map_width, top),
+                                    (left, top + map_height), (width / 2, hud_top)):
+                        self.assertIsNone(game.pick(self.renderer.coordinates_to_window(invalid), game_map))
+                    for point, cell in (((left, top), corners[0]),
+                                        ((left + map_width - 0.25, top + map_height - 0.25), corners[-1])):
+                        self.assertEqual(game.pick(self.renderer.coordinates_to_window(point), game_map), cell)
+
+                    game.draw(inventory, self.console)
+                    frame = self.renderer.read_pixels(format="RGB")
+                    hud = frame[hud_top:, :, :]
+                    # Locate the opaque inventory panel and compare its pixels even if it moved sides.
+                    cols, rows = np.nonzero(self.console.rgba["bg"][:, :25, 3])
+                    ui_left = (width - 60 * font_px) // 2
+                    panel_left = ui_left + int(cols.min()) * font_px
+                    panel_top = height - 32 * font_px + int(rows.min()) * font_px
+                    panel = frame[panel_top:hud_top, panel_left:panel_left + 23 * font_px]
+                    self.assertIsNone(game.pick((panel_left + 1, panel_top + 1), game_map))
+                    if reference is None:
+                        reference = hud, panel
+                    else:
+                        np.testing.assert_array_equal(hud, reference[0])
+                        np.testing.assert_array_equal(panel, reference[1])
+
+    def test_picking_round_trips_after_resize_and_fullscreen(self) -> None:
+        engine = new_game(seed=78)
+        game_map = engine.game_map
+        stair = game_map.exit_location
+        assert stair is not None
+        engine.player.place(*stair)
+        engine.update_fov()
+        look = LookHandler(engine)
+        game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=48)
+        game.draw(look, self.console)
+        self.window.size = (1280, 720)
+        self.assertIsNone(game.pick((0, 0), game_map))
+        for fullscreen in (False, True, False):
+            self.window.fullscreen = fullscreen
+            game.draw(look, self.console)
+            left, top, size, _ = self.layout(game).cell_rect(*stair)
+            # A half-sized SDL coordinate scale simulates two drawable pixels per window point.
+            for ratio in (1, 2):
+                with self.subTest(fullscreen=fullscreen, pixel_ratio=ratio):
+                    self.renderer.scale = (1 / ratio, 1 / ratio)
+                    try:
+                        center = left + size / 2, top + size / 2
+                        point = Point(*self.renderer.coordinates_to_window(center))
+                        self.assertEqual(point, Point(center[0] / ratio, center[1] / ratio))
+                        self.assertEqual(game.pick(point, game_map), stair)
+                        engine.mouse_location = (0, 0)
+                        move = MouseMotion(position=point)
+                        self.assertIs(game.handle_event(look, move), look)
+                        self.assertEqual(engine.mouse_location, stair)
+                        self.assertEqual(move.position, point)
+                        click = MouseButtonDown(position=point, button=MouseButton.LEFT)
+                        self.assertIsInstance(game.handle_event(look, click), MainGameEventHandler)
+                        map_left, map_top, map_width, map_height = self.layout(game).rect
+                        for x, y in ((map_left - 0.25, top), (map_left + map_width, top),
+                                     (left, map_top - 0.25), (left, map_top + map_height)):
+                            self.assertIsNone(game.pick(self.renderer.coordinates_to_window((x, y)), game_map))
+                    finally:
+                        self.renderer.scale = (1, 1)
         engine.game_world.go_to_next_level()
-        self.assertIsNone(self.game.convert_event(click, engine.game_map))
+        self.assertIsNone(game.pick(point, engine.game_map))
+
+    def test_camera_clamps_to_each_corner_and_follows_keyboard_targeting(self) -> None:
+        engine = new_game(seed=42)
+        game_map = engine.game_map
+        game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=48)
+        main = MainGameEventHandler(engine)
+        for x in (0, game_map.width - 1):
+            for y in (0, game_map.height - 1):
+                engine.player.place(x, y)
+                game.draw(main, self.console)
+                view = self.layout(game).view
+                self.assertEqual(view.left if x == 0 else view.right - 1, x)
+                self.assertEqual(view.top if y == 0 else view.bottom - 1, y)
+
+        player = 25, 25
+        engine.player.place(*player)
+        engine.update_fov()
+        visible, explored = game_map.visible.copy(), game_map.explored.copy()
+        rng = deepcopy(engine.rng.bit_generator.state)
+        game.draw(main, self.console)
+        normal_view = self.layout(game).view
+        for key, target in (
+            (KeySym.LEFT, (normal_view.left - 1, player[1])),
+            (KeySym.RIGHT, (normal_view.right, player[1])),
+            (KeySym.UP, (player[0], normal_view.top - 1)),
+            (KeySym.DOWN, (player[0], normal_view.bottom)),
+        ):
+            with self.subTest(key=key), patch.object(engine, "perform_player_action") as action:
+                selected: list[tuple[int, int]] = []
+                look = SingleRangedAttackHandler(engine, selected.append)
+                steps = abs(target[0] - player[0]) + abs(target[1] - player[1])
+                for _ in range(steps):
+                    self.assertIs(game.handle_event(look, key_press(key)), look)
+                self.assertEqual(engine.mouse_location, target)
+                self.assertFalse(normal_view.contains(*target))
+                game.draw(look, self.console)
+                layout = self.layout(game)
+                self.assertTrue(layout.view.contains(*target))
+                self.assertTrue(layout.view.contains(*player))
+                left, top, size, _ = layout.cell_rect(*target)
+                frame = self.renderer.read_pixels(format="RGB")
+                self.assertTrue(np.all(frame[top, left] > frame[top + 2, left + 2]))
+                point = Point(*self.renderer.coordinates_to_window((left + size / 2, top + size / 2)))
+                game.handle_event(look, MouseButtonDown(position=point, button=MouseButton.LEFT))
+                game.handle_event(look, key_press(KeySym.RETURN))
+                self.assertEqual(selected, [target, target])
+                resumed = game.handle_event(look, key_press(KeySym.ESCAPE))
+                assert isinstance(resumed, MainGameEventHandler)
+                game.draw(resumed, self.console)
+                self.assertEqual(self.layout(game).view, normal_view)
+                action.assert_not_called()
+        self.assertEqual((engine.player.x, engine.player.y), player)
+        self.assertEqual(engine.rng.bit_generator.state, rng)
+        np.testing.assert_array_equal(game_map.visible, visible)
+        np.testing.assert_array_equal(game_map.explored, explored)
+
+    def test_area_outline_tracks_the_map_and_clips_at_the_viewport(self) -> None:
+        engine = new_game(seed=78)
+        engine.player.place(25, 25)
+        target = AreaRangedAttackHandler(engine, radius=3, callback=lambda location: None)
+        engine.mouse_location = (25, 32)
+        game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=48)
+        game.draw(target, self.console)
+        layout = self.layout(game)
+        x, y, _ = target.preview_bounds()
+        left, top, _, _ = layout.cell_rect(x, y)
+        _, map_top, _, map_height = layout.rect
+        self.assertEqual(layout.view.bottom - 1, 32)
+        pixels = self.renderer.read_pixels(format="RGB")
+        np.testing.assert_array_equal(pixels[top:map_top + map_height, left], np.tile(
+            (255, 0, 0), (map_top + map_height - top, 1),
+        ))
+        np.testing.assert_array_equal(pixels[map_top + map_height, left], (0, 0, 0))
+
+    def test_asymmetric_atlas_cell_replicates_every_pixel(self) -> None:
+        sheet = Sheet("asymmetric", 2, 1)
+        atlas = np.full((16, 32, 4), 255, dtype=np.uint8)
+        y, x = np.indices((16, 16))
+        atlas[:, 16:, 0] = x * 16 + y
+        atlas[:, 16:, 1] = y * 16 + x
+        atlas[:, 16:, 2] = (x * 13 + y * 7) % 256
+        with patch("sdl_game.load_atlas", return_value=atlas):
+            for factor in (1, 2, 3):
+                with self.subTest(factor=factor):
+                    size = 16 * factor
+                    game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=size)
+                    game._draw_source(Frame(sheet, 1, flip_x=True), 7, 9, (255, 255, 255))
+                    pixels = self.renderer.read_pixels(rect=(7, 9, size, size), format="RGB")
+                    expected = atlas[:, 16:, :3][:, ::-1].repeat(factor, axis=0).repeat(factor, axis=1)
+                    np.testing.assert_array_equal(pixels, expected)
+            game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=25)
+            game._draw_source(Frame(sheet, 1), 0, 0, (255, 255, 255))
+            game._draw_source(Frame(sheet, 0), 25, 0, (255, 255, 255))
+            full_cells = self.renderer.read_pixels(rect=(0, 0, 50, 25), format="RGB")
+            game._draw_source(Frame(sheet, 1), 0, 25, (255, 255, 255), half=0)
+            game._draw_source(Frame(sheet, 0), 0, 25, (255, 255, 255), half=1)
+            split = self.renderer.read_pixels(rect=(0, 25, 25, 25), format="RGB")
+            np.testing.assert_array_equal(split[:, :12], full_cells[:, :12])
+            np.testing.assert_array_equal(split[:, 12:], full_cells[:, 37:])
+
+    def test_split_wall_replication_survives_scrolling(self) -> None:
+        engine = new_game(seed=78)
+        game_map = engine.game_map
+        game_map.visible[:] = True
+        handler = MainGameEventHandler(engine)
+        terrain = paint_terrain(game_map.base_map, game_map.room_styles)
+        x, y = next(
+            (x, y) for (x, y), cell in terrain.items()
+            if 5 < x < 45 and 14 < y < 36 and cell.door is None
+            and cell.right is not None and cell.base.material != cell.right.material
+            and not any((entity.x, entity.y) == (x, y) for entity in game_map.entities)
+        )
+        reference = None
+        with patch("game_map.time.monotonic", return_value=100.0):
+            for factor in (1, 2, 3):
+                game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=16 * factor)
+                origins = set()
+                for player_x, player_y in ((x - 1, y - 2), (x + 1, y + 2)):
+                    engine.player.place(player_x, player_y)
+                    game.draw(handler, self.console)
+                    layout = self.layout(game)
+                    self.assertTrue(layout.view.contains(x, y))
+                    origins.add((layout.view.left, layout.view.top))
+                    pixels = self.renderer.read_pixels(rect=layout.cell_rect(x, y), format="RGB")
+                    if reference is None:
+                        reference = pixels
+                    np.testing.assert_array_equal(pixels, reference.repeat(factor, axis=0).repeat(factor, axis=1))
+                self.assertEqual(len(origins), 2)

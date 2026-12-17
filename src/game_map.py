@@ -42,12 +42,6 @@ class MapViewport:
     def contains(self, x: int, y: int) -> bool:
         return self.left <= x < self.right and self.top <= y < self.bottom
 
-    def contains_screen(self, x: float, y: float) -> bool:
-        return (
-            self.screen_x <= x < self.screen_x + self.width
-            and self.screen_y <= y < self.screen_y + self.height
-        )
-
 
 class GameMap:
     def __init__(
@@ -163,47 +157,25 @@ class GameMap:
         dy = max(-1, min(1, attacker.y - target.y))
         self.combat_effects[target.x, target.y, dx, dy] = time.monotonic(), hit
 
-    def get_viewport(self, window_shape: Tuple[int, ...]):
-        """
-        Given the shape of a display window, find the viewable region.
-
-        If the window is larger than the map, we will try to center the
-        viewport on the player, until the player is too close to an edge to
-        make this work without displaying tiles that would be outside the map.
-        """
-        x = self.engine.player.x
-        y = self.engine.player.y
-        view_width = min(window_shape[0], self.width)
-        view_height = min(window_shape[1], self.height)
-        half_width = int(view_width / 2)
-        half_height = int(view_height / 2)
-        # Try to center the viewport on the player, but don't scroll off the
-        # left or top edges of the map.
-        left = max(x - half_width, 0)
-        top = max(y - half_height, 0)
-        right = left + view_width
-        bottom = top + view_height
-        # Do not scroll off the bottom or right edges of the map, either.
-        if right > self.width:
-            left -= (right - self.width)
-            right = self.width
-            if left < 0:
-                left = 0
-        if bottom > self.height:
-            top -= (bottom - self.height)
-            bottom = self.height
-            if top < 0:
-                top = 0
-        # Return the map-coordinates for the viewport.
-        return (left, top, right, bottom)
-
+    def get_viewport(self, width: int, height: int, *, target: tuple[int, int] | None = None) -> MapViewport:
+        """Center on the player, shifting just enough to show a targeting cursor."""
+        view_width, view_height = min(width, self.width), min(height, self.height)
+        player = self.engine.player
+        left = max(0, min(player.x - view_width // 2, self.width - view_width))
+        top = max(0, min(player.y - view_height // 2, self.height - view_height))
+        if target is not None and view_width and view_height:
+            x, y = target
+            left = min(max(left, x - view_width + 1), x)
+            top = min(max(top, y - view_height + 1), y)
+        return MapViewport(
+            left, top, left + view_width, top + view_height,
+            (width - view_width) // 2, (height - view_height) // 2,
+        )
 
     def prepare_viewport(self, width: int, height: int) -> MapViewport:
-        left, top, right, bottom = self.get_viewport((width, height))
-        screen_x = (width - (right - left)) // 2
-        screen_y = (height - (bottom - top)) // 2
-        self.render_origin = left - screen_x, top - screen_y
-        return MapViewport(left, top, right, bottom, screen_x, screen_y)
+        view = self.get_viewport(width, height)
+        self.render_origin = view.left - view.screen_x, view.top - view.screen_y
+        return view
 
     def render_entities(self, viewport: MapViewport, now: float) -> Iterator[Entity]:
         elapsed_ms = 0.0
@@ -232,8 +204,7 @@ class GameMap:
                 continue
             if viewport.contains(x, y):
                 frame = int(age >= duration / 2)
-                position = self.translate_to_window((x, y))
-                markers_by_tile.setdefault(position, []).append(graphics.CombatMarker(dx, dy, hit, frame))
+                markers_by_tile.setdefault((x, y), []).append(graphics.CombatMarker(dx, dy, hit, frame))
         return markers_by_tile
 
     def render(self, window: NDArray[Any]) -> None:
@@ -263,4 +234,6 @@ class GameMap:
 
         markers_by_tile = self.combat_markers(viewport, now)
         if markers_by_tile:
-            graphics.draw_combat_markers(window, markers_by_tile)
+            graphics.draw_combat_markers(window, {
+                self.translate_to_window(position): markers for position, markers in markers_by_tile.items()
+            })

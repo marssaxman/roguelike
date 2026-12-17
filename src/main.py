@@ -84,13 +84,17 @@ def main(*, sdl_map: bool = False) -> None:
                         ):
                             if not event.repeat:
                                 window.fullscreen = not window.fullscreen
+                                if sdl_game is not None:
+                                    break
                             continue
                         if sdl_game is not None and isinstance(handler, input_handlers.EventHandler):
-                            converted = sdl_game.convert_event(event, handler.engine.game_map)
-                            if converted is None:
-                                continue
-                            event = converted
-                        elif not isinstance(handler, OpeningScreen):
+                            if isinstance(event, tcod.event.WindowEvent) and event.type in {
+                                "WindowResized", "PixelSizeChanged", "DisplayScaleChanged",
+                            }:
+                                break
+                            handler = sdl_game.handle_event(handler, event)
+                            continue
+                        if not isinstance(handler, OpeningScreen):
                             event = context.convert_event(event)
                         handler = handler.handle_events(event)
                 except Exception:  # Handle exceptions in game.

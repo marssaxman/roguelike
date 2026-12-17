@@ -14,9 +14,9 @@ selection on an existing save.
 | Display scale | Draw each visible cell at 48 pixels | Camera, viewport, pointer picking |
 
 Give the interface its own font size and layout. Bigger source art adds
-detail. Increasing display size makes everything larger and usually reduces
-how much of the castle fits. Integer enlargement of the existing pack is
-a useful preview of framing. A redraw supplies the extra detail.
+detail. Drawing each map cell larger usually reduces how much of the castle
+fits. Integer enlargement of the existing pack is a useful preview of
+framing. A redraw supplies the extra detail.
 
 The current console is 60×32 cells. The map occupies 60×25 of those cells,
 including padding for a 50-wide map. Scaling that entire console produces the following dimensions.
@@ -29,10 +29,13 @@ including padding for a 50-wide map. Scaling that entire console produces the fo
 
 At 1920×1080 a 48-pixel view with 120 pixels reserved for a HUD fits
 40×20 map cells. A 32-pixel view with the same HUD fits 60×30, leaving
-space to center a 50-wide floor. Support scrolling, integer zoom where
-practical and a smaller overview. Keep the character visible near edges.
-A player zooming in should retain situational awareness of nearby threats,
-including cues for events outside the viewport.
+space to center a 50-wide floor. Scroll the map to keep the character
+visible as they approach the edge of the view. Test different display cell
+sizes with the same interface font and layout.
+
+[Evaluate player-controlled zoom](../.tickets/rog-u8rk.md) in fullscreen
+playtests. Check how different scales affect awareness of nearby threats
+and whether an overview or off-screen cues would help.
 
 ### Mapping the pointer
 
@@ -127,9 +130,10 @@ recipe. Document when the pack permits mirroring, tinting and role variants.
    actors and effects in controlled order. Apply shroud and explored-area
    shading consistently. Hide unseen mobile actors. Preserve low-wall
    visibility rules. Draw targeting and the interface on top.
-4. [Separate camera and UI](../.tickets/rog-yl8z.md). Check map picking and
-   actual gameplay under every supported display scale. [Exercise all nine
-   size combinations](../.tickets/rog-2t3m.md) and test a partly replaced pack.
+4. [Give map tiles their own display size](../.tickets/rog-yl8z.md). Keep the
+   interface at its own font size and check map picking through resize and
+   fullscreen changes. [Exercise all nine size combinations](../.tickets/rog-2t3m.md)
+   and test a partly replaced pack.
 5. [Compare the ordinary launch path](../.tickets/rog-cx7r.md) with the
    existing game. When the replacement covers controls, rendering and
    restart, remove the global composite glyph allocator.

@@ -144,7 +144,18 @@ class EventHandler(BaseEventHandler):
 
     def handle_events(self, event: tcod.event.Event) -> BaseEventHandler:
         """Handle events for input handlers with an engine."""
-        action_or_state = self.dispatch(event)
+        return self._handle_result(self.dispatch(event))
+
+    def handle_map_pointer(
+        self, event: tcod.event.MouseMotion | tcod.event.MouseButtonDown, location: tuple[int, int],
+    ) -> BaseEventHandler:
+        """Dispatch an SDL pointer event at the world cell under it."""
+        if isinstance(event, tcod.event.MouseMotion):
+            self.engine.mouse_location = location
+            return self
+        return self._handle_result(self.ev_map_click(event, location))
+
+    def _handle_result(self, action_or_state: Optional[ActionOrHandler]) -> BaseEventHandler:
         if isinstance(action_or_state, BaseEventHandler):
             return action_or_state
         if action_or_state is None or not self.engine.perform_player_action(action_or_state):
@@ -159,6 +170,9 @@ class EventHandler(BaseEventHandler):
         x, y = self.engine.game_map.translate_from_window(event.integer_position)
         if self.engine.game_map.in_bounds(x, y):
             self.engine.mouse_location = x, y
+
+    def ev_map_click(self, event: tcod.event.MouseButtonDown, location: tuple[int, int]) -> Optional[ActionOrHandler]:
+        return self.ev_mousebuttondown(event)
 
     def on_render(self, console: tcod.console.Console, *, draw_map: bool = True) -> None:
         if draw_map:
@@ -334,15 +348,19 @@ class InventoryHandler(AskUserEventHandler):
             return actions.EquipAction(player, item)
         return None
 
-    def on_render(self, console: tcod.console.Console, *, draw_map: bool = True) -> None:
+    def on_render(
+        self, console: tcod.console.Console, *, draw_map: bool = True, player_on_left: bool | None = None,
+    ) -> None:
         """Draw the pack above the HUD, on the side away from the player."""
         super().on_render(console, draw_map=draw_map)
         player = self.engine.player
         items = player.inventory.items
         width = 23
         height = max(1, len(items)) + 3
-        player_x, _ = self.engine.game_map.translate_to_window((player.x, player.y))
-        x = console.width - width - 1 if player_x < console.width // 2 else 1
+        if player_on_left is None:
+            player_x, _ = self.engine.game_map.translate_to_window((player.x, player.y))
+            player_on_left = player_x < console.width // 2
+        x = console.width - width - 1 if player_on_left else 1
         y = console.height - HUD_HEIGHT - height
         frame_color = (139, 128, 0)
         _opaque_background(console, x, y, width, height)
@@ -410,8 +428,12 @@ class SelectIndexHandler(AskUserEventHandler):
         """Left click confirms a selection."""
         map_loc = self.engine.game_map.translate_from_window(event.integer_position)
         if self.engine.game_map.in_bounds(*map_loc):
-            if event.button == tcod.event.MouseButton.LEFT:
-                return self.on_index_selected(map_loc)
+            return self.ev_map_click(event, map_loc)
+        return super().ev_mousebuttondown(event)
+
+    def ev_map_click(self, event: tcod.event.MouseButtonDown, location: tuple[int, int]) -> Optional[ActionOrHandler]:
+        if event.button == tcod.event.MouseButton.LEFT:
+            return self.on_index_selected(location)
         return super().ev_mousebuttondown(event)
 
     def on_index_selected(
@@ -465,18 +487,15 @@ class AreaRangedAttackHandler(SelectIndexHandler):
     def on_render(self, console: tcod.Console, *, draw_map: bool = True) -> None:
         """Highlight the tile under the cursor."""
         super().on_render(console, draw_map=draw_map)
+        if draw_map:
+            x, y, size = self.preview_bounds()
+            col, row = self.engine.game_map.translate_to_window((x, y))
+            console.draw_frame(x=col, y=row, width=size, height=size, fg=color.red, clear=False)
 
-        map_loc = self.engine.mouse_location
-        x, y = self.engine.game_map.translate_to_window(map_loc)
-        # Draw a rectangle around the targeted area, so the player can see the affected tiles.
-        console.draw_frame(
-            x=x - self.radius - 1,
-            y=y - self.radius - 1,
-            width=self.radius ** 2,
-            height=self.radius ** 2,
-            fg=color.red,
-            clear=False,
-        )
+    def preview_bounds(self) -> tuple[int, int, int]:
+        """Return the world origin and side length of the targeting outline."""
+        x, y = self.engine.mouse_location
+        return x - self.radius - 1, y - self.radius - 1, self.radius ** 2
 
     def on_index_selected(
         self, map_loc: Tuple[int, int]
