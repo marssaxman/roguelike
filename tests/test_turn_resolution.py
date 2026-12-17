@@ -1,4 +1,6 @@
 from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 import warnings
@@ -10,6 +12,7 @@ from tcod.event import (
 )
 
 import entity_factories
+from components.ai import ConfusedEnemy
 from engine import Engine, RunOutcome
 from game_map import GameMap
 from game_world import GameWorld
@@ -17,6 +20,7 @@ from input_handlers import (
     BaseEventHandler, GameOverEventHandler, InventoryHandler, LookHandler, MainGameEventHandler,
 )
 from maze.basemap import BaseMap, Tile
+from setup_game import load_game
 
 
 class TurnResolutionTests(TestCase):
@@ -122,6 +126,29 @@ class TurnResolutionTests(TestCase):
         self.assertEqual((self.player.x, self.player.y), (5, 3))
         self.assertFalse(game_map.visible[archer.x, archer.y])
         self.assertEqual(self.player.fighter.hp, self.player.fighter.max_hp)
+
+    def test_confused_enemy_repeats_its_next_turn_after_loading(self) -> None:
+        game_map = self.make_map()
+        orc = entity_factories.orc.spawn(game_map, 3, 3)
+        orc.ai = ConfusedEnemy(orc, orc.ai, turns_remaining=2)
+        handler = self.start_on(game_map, 7, 4)
+
+        expected_rng = deepcopy(self.engine.rng)
+        expected_rng.integers(8)
+        with TemporaryDirectory() as directory:
+            save = str(Path(directory) / "confused.sav")
+            self.engine.save_as(save)
+            resumed = load_game(save)
+        resumed_orc = resumed.game_map.get_actor_at_location(3, 3)
+        assert resumed_orc is not None
+
+        self.press(handler, KeySym.PERIOD)
+        self.press(MainGameEventHandler(resumed), KeySym.PERIOD)
+
+        self.assertNotEqual((orc.x, orc.y), (3, 3))
+        self.assertEqual((resumed_orc.x, resumed_orc.y), (orc.x, orc.y))
+        for engine in (self.engine, resumed):
+            self.assertEqual(engine.rng.bit_generator.state, expected_rng.bit_generator.state)
 
     def test_stairs_refresh_the_destination_before_enemies_act(self) -> None:
         origin = self.make_map()
