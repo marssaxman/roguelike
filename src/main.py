@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import sys
 import traceback
 import tcod
 from tcod import lib
@@ -9,6 +10,7 @@ import setup_game
 import input_handlers
 import graphics
 from opening_screen import OpeningScreen
+from savegame import SAVE_FILENAME
 from sdl_game import SDLGame
 
 
@@ -109,10 +111,13 @@ def main(*, sdl_map: bool = False) -> None:
         except exceptions.QuitWithoutSaving:
             raise
         except SystemExit:  # Save and quit.
-            save_game(handler, "savegame.sav")
+            save_game(handler, SAVE_FILENAME)
             raise
         except BaseException:  # Save on any other unexpected exception.
-            save_game(handler, "savegame.sav")
+            try:
+                save_game(handler, SAVE_FILENAME)
+            except Exception as exc:
+                print(f"Failed to save game: {exc}", file=sys.stderr)
             raise
         finally:
             if isinstance(handler, OpeningScreen):

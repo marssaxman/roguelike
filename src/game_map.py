@@ -76,8 +76,8 @@ class GameMap:
 
     def __getstate__(self) -> dict[str, object]:
         state = vars(self).copy()
-        del state["combat_effects"], state["terrain_graphics"], state["last_animate_time"]
-        del state["walkable"], state["transparent"]
+        del state["combat_effects"], state["terrain_graphics"], state["last_animate_time"], state["render_origin"]
+        del state["walkable"], state["transparent"], state["visible"]
         return state
 
     def __setstate__(self, state: dict[str, object]) -> None:
@@ -85,6 +85,8 @@ class GameMap:
         self.combat_effects = {}
         self.terrain_graphics = None
         self.last_animate_time = None
+        self.render_origin = (0, 0)
+        self.visible = np.zeros(self.base_map.shape, dtype=np.bool_, order="F")
         self._derive_terrain_masks()
 
     @property

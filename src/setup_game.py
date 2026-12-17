@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import copy
-import lzma
-import pickle
 import time
 import traceback
 from functools import lru_cache
@@ -20,6 +18,7 @@ import entity_factories
 from game_world import GameWorld
 import input_handlers
 from opening_screen import OpeningScreen
+from savegame import SAVE_FILENAME, SaveError, load_game as load_game
 
 
 # The menu's semigraphics use RGB pixels.
@@ -76,14 +75,6 @@ def new_game(*, seed: int | None = None) -> Engine:
     return engine
 
 
-def load_game(filename: str) -> Engine:
-    """Load an Engine instance from a file."""
-    with open(filename, "rb") as f:
-        engine = pickle.loads(lzma.decompress(f.read()))
-    assert isinstance(engine, Engine)
-    return engine
-
-
 class MainMenu(input_handlers.BaseEventHandler):
     """Handle the main menu rendering and input."""
 
@@ -127,12 +118,18 @@ class MainMenu(input_handlers.BaseEventHandler):
             raise SystemExit()
         elif event.sym == tcod.event.KeySym.C:
             try:
-                engine = load_game("savegame.sav")
+                engine = load_game(SAVE_FILENAME)
+                if getattr(engine, "game_world", None) is None:
+                    raise SaveError("This snapshot has no castle to continue.")
                 if engine.outcome is not RunOutcome.IN_PROGRESS:
                     return input_handlers.GameOverEventHandler(engine)
+                if engine.player.level.requires_level_up:
+                    return input_handlers.LevelUpEventHandler(engine)
                 return input_handlers.MainGameEventHandler(engine)
             except FileNotFoundError:
                 return input_handlers.PopupMessage(self, "No saved game to load.")
+            except (SaveError, OSError) as exc:
+                return input_handlers.PopupMessage(self, f"Failed to load save:\n{exc}")
             except Exception as exc:
                 traceback.print_exc()  # Print to stderr.
                 return input_handlers.PopupMessage(self, f"Failed to load save:\n{exc}")

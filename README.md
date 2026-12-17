@@ -72,8 +72,8 @@ Run `./run.sh --sdl-map` to play with the layered SDL map renderer.
 Use arrows or the number pad to move,
 **Z** to pick up, **E** for inventory, **A** to use or equip, **D** to drop,
 **/** to look, **V** for history and **.** to wait. Walk into stairs and the
-outside door to use them. See the [save issue](.tickets/rog-bwnv.md) before
-relying on Continue.
+outside door to use them. **Q** saves an active run and quits. Press **C**
+at the main menu to resume it. [Save format and test fixtures](docs/graphics.md#what-persists)
 
 To inspect a reproducible ten-story layout independently of the game window,
 run the following command with NumPy installed.

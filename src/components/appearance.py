@@ -16,6 +16,16 @@ class Appearance(BaseComponent):
         self.frame = 0
         self.frame_elapsed_ms = 0.0
 
+    def __getstate__(self) -> dict[str, object]:
+        state = vars(self).copy()
+        del state["frame"], state["frame_elapsed_ms"]
+        return state
+
+    def __setstate__(self, state: dict[str, object]) -> None:
+        vars(self).update(state)
+        self.frame = 0
+        self.frame_elapsed_ms = 0.0
+
     def move(self, dx: int, dy: int) -> None:
         if dx < 0:
             self.facing = Facing.LEFT

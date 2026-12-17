@@ -56,15 +56,26 @@ burglar's half-finished trip.
 | Durable world data | Derived at load or display time |
 | --- | --- |
 | Generator revision, seed and simulation RNG state | Rendering caches and animation clocks |
-| Per-floor geometry, room IDs, connections and stair coordinates | Viewport, paths and current FOV |
+| Per-floor geometry, room IDs, connections and stair coordinates | Viewport, pathfinder graphs and current FOV |
 | Chosen function, formality, named materials and layout | Wall masks, shared edges, texture rectangles and colors |
 | Doors, contents, occupants, facing, learned map and defeated residents | Sprite frames, remembered shading and overlays |
-| Inventory, equipment, XP, alerts, one-time events and run outcome | HUD, fonts, window dimensions and active pack |
+| Inventory, equipment, XP, actor plans, alerts, one-time events and run outcome | HUD, fonts, window dimensions and active pack |
 
-Give the save a schema version. Validate a new save before replacing a
-previous good one, using a temporary file in the same directory and an
-atomic rename. Rebuild the graphics from the saved floor plan on resume.
-Report unsupported schema versions and preserve the file.
+The local save uses a version header followed by a compressed Python object
+snapshot. Version 1 stores the generated castle and its changes with the
+existing room, sprite and material IDs. The reader also accepts unversioned
+snapshots from the art catalog era. Changes to serialized classes may need
+a migration for older snapshots.
+
+The writer reads and validates a temporary file in the same directory before
+atomically replacing the previous save. Continue reports unsupported versions
+and leaves the file intact. The game rebuilds field of view and graphics on
+resume, using the saved exploration history and floor plan.
+
+Tests can create a situation with `new_game(seed=...)`, write it to a temporary
+path with `engine.save_as(path)`, and load it with `savegame.load_game(path)`.
+The landing regression loads through Continue in a fresh process, checks the
+next turn, and revisits the looted pantry. [Save tests](../tests/test_savegame.py)
 
 ## Art pack contract
 

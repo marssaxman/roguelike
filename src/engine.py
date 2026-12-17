@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 from enum import Enum
-import lzma
-import pickle
+from pathlib import Path
 from typing import Tuple, TYPE_CHECKING
 import numpy as np
 
@@ -51,17 +50,23 @@ class Engine:
             return RunOutcome.DEFEAT
         return RunOutcome.IN_PROGRESS
 
+    def __getstate__(self) -> dict[str, object]:
+        state = vars(self).copy()
+        del state["mouse_location"]
+        return state
+
     def __setstate__(self, state: dict[str, object]) -> None:
         vars(self).update(state)
+        self.mouse_location = (0, 0)
         if "_escaped" not in state:
             # Older victories cleared the player's AI while leaving their HP intact.
             self._escaped = not self.player.is_alive and self.player.fighter.hp > 0
 
-    def save_as(self, filename: str) -> None:
-        """Save this game engine instance as a compressed file."""
-        save_data = lzma.compress(pickle.dumps(self))
-        with open(filename, "wb") as f:
-            f.write(save_data)
+    def save_as(self, filename: str | Path) -> None:
+        """Write a validated snapshot of this run."""
+        from savegame import write_save
+
+        write_save(self, filename)
 
     def perform_player_action(self, action: Action) -> bool:
         """Resolve a player action and return whether it advanced the turn."""
@@ -94,7 +99,7 @@ class Engine:
                 except exceptions.Impossible:
                     pass # ignore impossible actions by the AI
 
-    def update_fov(self) -> None:
+    def update_fov(self, *, record_exploration: bool = True) -> None:
         """Recompute the visible area based on the player's point of view."""
         fov = compute_fov(
             self.game_map.transparent,
@@ -102,8 +107,8 @@ class Engine:
             radius=0,
             algorithm=libtcodpy.FOV_SYMMETRIC_SHADOWCAST,
         )
-        # If a tile is visible, add it to the "explored" map.
-        self.game_map.explored |= fov
+        if record_exploration:
+            self.game_map.explored |= fov
         # Subtract walls along the bottom edge of the FOV from visibility.
         # Our quasi-isometric tile perspective shows the face of the wall
         # which belongs to the room below, not above: it doesn't make sense

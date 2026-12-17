@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import os
+from pathlib import Path
 
 from typing import Callable, Optional, Tuple, TYPE_CHECKING, Union
 
@@ -559,8 +559,9 @@ class GameOverEventHandler(EventHandler):
 
     def on_quit(self) -> None:
         """Handle exiting out of a finished game."""
-        if os.path.exists("savegame.sav"):
-            os.remove("savegame.sav")
+        from savegame import SAVE_FILENAME
+
+        Path(SAVE_FILENAME).unlink(missing_ok=True)
         raise exceptions.QuitWithoutSaving()
 
     def ev_quit(self, event: tcod.event.Quit) -> None:
