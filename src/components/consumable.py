@@ -146,8 +146,9 @@ class DeathDamageConsumable(Consumable):
                     closest_distance = distance
 
         if target:
+            self.engine.game_map.show_attack(consumer, target, hit=self.damage > 0)
             self.engine.message_log.add_message(
-                f"A lighting bolt strikes the {target.name} with a loud thunder, for {self.damage} damage!"
+                f"{self.parent.name} hits {target.name} for {self.damage} damage!", color.player_atk,
             )
             target.fighter.take_damage(self.damage)
             self.consume()

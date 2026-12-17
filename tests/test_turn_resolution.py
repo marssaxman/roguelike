@@ -12,7 +12,7 @@ from tcod.event import (
 )
 
 import entity_factories
-from components.ai import ConfusedEnemy
+from components.ai import ConfusedEnemy, HostileArcher
 from engine import Engine, RunOutcome
 from game_map import GameMap
 from game_world import GameWorld
@@ -126,6 +126,28 @@ class TurnResolutionTests(TestCase):
         self.assertEqual((self.player.x, self.player.y), (5, 3))
         self.assertFalse(game_map.visible[archer.x, archer.y])
         self.assertEqual(self.player.fighter.hp, self.player.fighter.max_hp)
+
+    def test_death_scroll_and_archer_have_distinct_feedback_on_the_same_turn(self) -> None:
+        game_map = self.make_map()
+        rat = entity_factories.rat.spawn(game_map, 3, 3)
+        archer = entity_factories.archer.spawn(game_map, 6, 3)
+        assert isinstance(archer.ai, HostileArcher)
+        archer.ai.readybow = 0
+        handler = self.start_on(game_map, 2, 3)
+        self.player.fighter.hp = 4
+        scroll = deepcopy(entity_factories.Death_Scroll)
+        self.assertTrue(self.player.inventory.add(scroll))
+
+        inventory = self.press(handler, KeySym.E)
+        result = self.press(inventory, KeySym.A)
+
+        self.assertFalse(rat.is_alive)
+        self.assertNotIn(scroll, self.player.inventory.items)
+        self.assertIsInstance(result, GameOverEventHandler)
+        self.assertEqual({position[:2] for position in game_map.combat_effects}, {(3, 3), (2, 3)})
+        messages = [message.plain_text for message in self.engine.message_log.messages]
+        self.assertIn("Death Scroll hits Rat for 20 damage!", messages)
+        self.assertIn("Archer shoots Player for 4 damage!", messages)
 
     def test_confused_enemy_repeats_its_next_turn_after_loading(self) -> None:
         game_map = self.make_map()

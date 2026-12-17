@@ -206,6 +206,6 @@ class ShootBowAction(ActionWithDirection):
         self.entity.appearance.move(self.dx, self.dy)
         self.entity.gamemap.show_attack(self.entity, target, hit=True)
         self.engine.message_log.add_message(
-            f"A lighting bolt strikes the {target.name} with a loud thunder, for {damage} damage!"
+            f"{self.entity.name} shoots {target.name} for {damage} damage!", color.enemy_atk,
         )
         target.fighter.take_damage(damage)
