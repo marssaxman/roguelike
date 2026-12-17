@@ -1,0 +1,133 @@
+from argparse import ArgumentTypeError
+from hashlib import sha256
+import os
+from pathlib import Path
+import subprocess
+import sys
+from unittest import TestCase
+from unittest.mock import patch
+
+import numpy as np
+
+from engine import Engine
+from generation_seeds import GENERATOR_REVISION, GenerationSeeds, parse_seed
+from maze.basemap import BaseMap
+from procgen import style_rooms
+from room_plans import RoomPlan, RoomStyle
+from setup_game import new_game
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _digest(value: object) -> str:
+    return sha256(repr(value).encode()).hexdigest()
+
+
+def _physical_state(engine: Engine) -> str:
+    floors = [
+        (
+            list(floor.base_map.tiles.flat),
+            floor.entry_location,
+            floor.exit_location,
+            floor.starting_location,
+            sorted((room.id, sorted(room.tiles()), sorted(room.connection_ids())) for room in floor.base_map.rooms),
+            sorted((wall.a, wall.b, sorted(wall.tiles()), wall.doorway) for wall in floor.base_map.walls),
+            sorted(floor.room_plans.items()),
+            sorted((type(entity).__name__, entity.name, entity.x, entity.y, entity.appearance.sprite.value)
+                   for entity in floor.entities),
+        )
+        for floor in engine.game_world.tower
+    ]
+    return _digest((floors, engine.rng.bit_generator.state))
+
+
+def _decoration(engine: Engine) -> list[str]:
+    return [_digest(sorted(floor.room_styles.items())) for floor in engine.game_world.tower]
+
+
+class GenerationSeedTests(TestCase):
+    def _run_python(self, *args: str, hash_seed: str = "1") -> str:
+        result = subprocess.run(
+            [sys.executable, *args],
+            cwd=ROOT,
+            env={
+                **os.environ,
+                "PYTHONPATH": os.pathsep.join((str(ROOT / "src"), str(ROOT / "tests"))),
+                "PYTHONHASHSEED": hash_seed,
+            },
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def test_seed_inputs_accept_the_full_32_bit_range(self) -> None:
+        maximum = 4_294_967_295
+        self.assertEqual(parse_seed("0"), GenerationSeeds(0).seed)
+        self.assertEqual(parse_seed(str(maximum)), GenerationSeeds(maximum).seed)
+        for invalid in (-1, maximum + 1):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ArgumentTypeError):
+                    parse_seed(str(invalid))
+                with self.assertRaises(ValueError):
+                    GenerationSeeds(invalid)
+
+    def test_zero_and_forty_two_reproduce_and_match_the_maze_preview(self) -> None:
+        signature_script = """
+import sys
+from setup_game import new_game
+from test_generation_seeds import _decoration, _physical_state
+engine = new_game(seed=int(sys.argv[1]))
+print(engine.game_world.seed, engine.game_world.generator_revision, _physical_state(engine), _decoration(engine))
+"""
+        map_script = """
+import sys
+from maze_demo import print_tower
+from setup_game import new_game
+world = new_game(seed=int(sys.argv[1])).game_world
+print_tower([floor.base_map for floor in world.tower])
+"""
+        for seed in ("0", "42"):
+            with self.subTest(seed=seed):
+                first = self._run_python("-c", signature_script, seed, hash_seed="1")
+                second = self._run_python("-c", signature_script, seed, hash_seed="57")
+                self.assertEqual(first, second)
+                self.assertTrue(first.startswith(f"{seed} {GENERATOR_REVISION} "))
+
+                preview = self._run_python("maze_demo.py", "-s", seed, "-x", "50", "-y", "50",
+                                           "--box_size", "8", "--stories", "10")
+                header, settings, map_text = preview.split("\n", 2)
+                self.assertEqual(header, f"Tower seed {seed}")
+                self.assertEqual(settings, "x,y=(50,50) box_size=8 stories=10")
+                self.assertEqual(map_text, self._run_python("-c", map_script, seed))
+
+    def test_decoration_variant_changes_only_materials(self) -> None:
+        original = new_game(seed=78)
+        variant = new_game(seed=78, decoration_variant=1)
+
+        self.assertEqual(variant.game_world.decoration_variant, 1)
+        self.assertEqual(_physical_state(variant), _physical_state(original))
+        self.assertNotEqual(_decoration(variant), _decoration(original))
+
+    def test_extra_cosmetic_draw_on_first_floor_stays_local(self) -> None:
+        first_floor = True
+
+        def extra_draw(
+            base: BaseMap, plans: dict[int, RoomPlan], rng: np.random.Generator,
+        ) -> dict[int, RoomStyle]:
+            nonlocal first_floor
+            if first_floor:
+                rng.integers(1_000)
+                first_floor = False
+            return style_rooms(base, plans, rng)
+
+        original = new_game(seed=78)
+        with patch("procgen.style_rooms", side_effect=extra_draw):
+            altered = new_game(seed=78)
+
+        self.assertEqual(_physical_state(altered), _physical_state(original))
+        original_materials, altered_materials = _decoration(original), _decoration(altered)
+        self.assertNotEqual(original_materials[0], altered_materials[0])
+        self.assertEqual(original_materials[1:], altered_materials[1:])

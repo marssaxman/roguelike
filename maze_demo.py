@@ -4,13 +4,13 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 import sys
-import time
 
 import numpy as np
 from numpy.typing import NDArray
 
 # Allow direct execution from the repository root using the game's module names.
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+from generation_seeds import GenerationSeeds, Stream, choose_seed, parse_seed
 from maze import create, render
 from maze.basemap import BaseMap
 
@@ -102,8 +102,8 @@ if __name__ == '__main__':
     argparser.add_argument(
         "-s",
         "--seed",
-        help="specify random generator seed",
-        type=int,
+        help="reuse a 32-bit tower seed",
+        type=parse_seed,
     )
     argparser.add_argument(
         "-x",
@@ -129,15 +129,16 @@ if __name__ == '__main__':
     )
     args = argparser.parse_args()
 
-    seed = args.seed if args.seed else np.int64(time.time_ns())
-    rng = np.random.default_rng(seed)
+    seeds = GenerationSeeds(choose_seed(args.seed))
+    rng = seeds.rng(Stream.GEOMETRY)
 
     width: int = args.width or 80
     height: int = args.height or 50
     box_size: int = args.box_size or max(4, (width + height) // 16)
     stories: int | None = args.stories
 
-    print(f"seed: {seed}; x,y=({width},{height}); box_size={box_size}")
+    print(seeds.label())
+    print(f"x,y=({width},{height}) box_size={box_size} stories={stories or 1}")
     if stories:
         tower = create.tower(
             shape=(width, height),

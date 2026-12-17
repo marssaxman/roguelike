@@ -9,6 +9,7 @@ import exceptions
 import setup_game
 import input_handlers
 import graphics
+from generation_seeds import nonnegative_int, parse_seed
 from opening_screen import OpeningScreen
 from savegame import SAVE_FILENAME
 from sdl_game import SDLGame
@@ -21,7 +22,7 @@ def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
         print("Game saved.")
 
 
-def main(*, sdl_map: bool = False) -> None:
+def main(*, sdl_map: bool = False, seed: int | None = None, decoration_variant: int = 0) -> None:
     # SDL emits routine driver and application details during startup.
     lib.SDL_SetLogPriorities(lib.SDL_LOG_PRIORITY_WARN)
 
@@ -34,7 +35,7 @@ def main(*, sdl_map: bool = False) -> None:
     else:
         tileset = graphics.build_console_tileset()
         graphics.set_render_tileset(tileset)
-    handler: input_handlers.BaseEventHandler = setup_game.MainMenu()
+    handler: input_handlers.BaseEventHandler = setup_game.MainMenu(seed=seed, decoration_variant=decoration_variant)
 
     # create a terminal window to put the game interface in
     with tcod.context.new(
@@ -130,4 +131,7 @@ def main(*, sdl_map: bool = False) -> None:
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--sdl-map", action="store_true", help="draw the map with SDL layers")
-    main(sdl_map=parser.parse_args().sdl_map)
+    parser.add_argument("--seed", type=parse_seed, help="reuse a 32-bit tower seed for new games")
+    parser.add_argument("--decoration-variant", type=nonnegative_int, default=0, help="vary a new tower's decoration")
+    args = parser.parse_args()
+    main(sdl_map=args.sdl_map, seed=args.seed, decoration_variant=args.decoration_variant)

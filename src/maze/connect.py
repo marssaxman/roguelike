@@ -16,9 +16,9 @@ def _collect_connections(builder: Builder, room_id: int, katamari: set[int]) -> 
 
 
 def _disconnected_neighbors(builder: Builder, katamari: set[int]) -> Iterator[tuple[int, int]]:
-    for room_id in katamari:
+    for room_id in sorted(katamari):
         room = builder.room(room_id)
-        for n_id in room.neighbor_ids():
+        for n_id in sorted(room.neighbor_ids()):
             if n_id in katamari:
                 continue
             yield (room_id, n_id)
@@ -26,7 +26,7 @@ def _disconnected_neighbors(builder: Builder, katamari: set[int]) -> Iterator[tu
 
 def _open_random_door(builder: Builder, a: int, b: int, rng: Generator) -> None:
     wall = builder.wall_between(a, b)
-    x, y = map(int, rng.choice(list(wall.tiles())))
+    x, y = map(int, rng.choice(sorted(wall.tiles())))
     if rng.choice([0, 1]):
         builder.open_door(x, y, a, b)
     else:
@@ -39,7 +39,7 @@ def fully(builder: Builder, rng: Generator) -> None:
     if not builder.room_ids():
         return
     other_ids = set(builder.room_ids())
-    start_id = int(rng.choice(list(builder.room_ids())))
+    start_id = int(rng.choice(sorted(other_ids)))
     katamari: set[int] = set()
     _collect_connections(builder, start_id, katamari)
     other_ids -= katamari
@@ -59,7 +59,7 @@ def some(builder: Builder, rng: Generator) -> None:
     # Pick a randomly distributed number of rooms between 1/4 and 3/4.
     # Randomly select that many rooms. For each of these rooms, if it has
     # any disconnected neighbors, pick one of them randomly and connect.
-    room_ids = list(builder.room_ids())
+    room_ids = sorted(builder.room_ids())
     room_count = len(room_ids)
     if room_count < 2:
         return
@@ -72,7 +72,7 @@ def some(builder: Builder, rng: Generator) -> None:
         unlinked_ids = room.neighbor_ids() - room.connection_ids()
         if not unlinked_ids:
             continue
-        other_id = int(rng.choice(list(unlinked_ids)))
+        other_id = int(rng.choice(sorted(unlinked_ids)))
         _open_random_door(builder, room.id, other_id, rng)
 
 
@@ -96,7 +96,7 @@ def lair(builder: Builder, rng: Generator) -> bool:
     # If there are other rooms, ignore them.
     # Return true if we were able to do this.
     biggest = None
-    for room in builder.rooms():
+    for room in sorted(builder.rooms(), key=lambda room: room.id):
         if room.is_corridor():
             return False
         if biggest and len(room.tiles()) < len(biggest.tiles()):
@@ -104,12 +104,12 @@ def lair(builder: Builder, rng: Generator) -> bool:
         biggest = room
     if biggest is None:
         return False
-    nb_ids = list(biggest.neighbor_ids())
+    nb_ids = sorted(biggest.neighbor_ids())
     if len(nb_ids) < 2:
         return False
     for i in range(2):
         wall = builder.wall_between(biggest.id, nb_ids[i])
-        x, y = map(int, rng.choice(list(wall.tiles())))
+        x, y = map(int, rng.choice(sorted(wall.tiles())))
         builder.open_door(x, y, biggest.id, nb_ids[i])
     return True
 

@@ -53,6 +53,7 @@ def _floor_state(game_map: GameMap) -> dict[str, object]:
 
 def _run_state(engine: Engine) -> dict[str, object]:
     return {
+        "generation": [engine.game_world.seed, engine.game_world.generator_revision, engine.game_world.decoration_variant],
         "floor": engine.game_world.current_floor,
         "maps": [_floor_state(floor) for floor in engine.game_world.tower],
         "visible": sha256(engine.game_map.visible.tobytes()).hexdigest(),
@@ -94,7 +95,7 @@ class SaveGameTests(TestCase):
         return engine
 
     def test_continue_in_a_fresh_process_after_saving_on_a_landing(self) -> None:
-        engine = new_game(seed=78)
+        engine = new_game(seed=78, decoration_variant=3)
         first_floor = engine.game_map
         cupboard = next(
             entity.mechanism for entity in first_floor.entities

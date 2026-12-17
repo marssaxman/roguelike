@@ -109,7 +109,7 @@ class SDLGameTests(TestCase):
                 self.assert_frame_matches(handler_type(engine), reference)
 
     def test_split_closed_door_items_under_player_and_remembered_fixture(self) -> None:
-        engine = new_game(seed=78)
+        engine = new_game(seed=0)
         game_map = engine.game_map
         view = game_map.prepare_viewport(60, 25)
         player_cell = engine.player.x, engine.player.y

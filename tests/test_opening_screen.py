@@ -39,13 +39,18 @@ class OpeningScreenTests(TestCase):
     def test_new_game_draws_the_same_tower_once_and_enters_without_a_turn(self) -> None:
         menu = setup_game.MainMenu()
         with (
-            patch("setup_game.time.time_ns", return_value=42),
+            patch("generation_seeds.randbits", return_value=42) as choose,
             patch("maze.create.tower", wraps=maze.create.tower) as generate,
             patch("opening_screen.render_tower", return_value=np.zeros((2, 3, 4), dtype=np.uint8)) as render,
+            patch("setup_game.print", create=True) as terminal,
         ):
             opening = menu.handle_events(key(KeySym.N))
             assert isinstance(opening, opening_screen.OpeningScreen)
             engine = opening._engine
+            choose.assert_called_once_with(32)
+            self.assertEqual(engine.game_world.seed, 42)
+            terminal.assert_called_once_with("Tower seed 42")
+            self.assertEqual(engine.message_log.messages[0].plain_text, terminal.call_args.args[0])
             tower = engine.game_world.tower
             rng_state = deepcopy(engine.rng.bit_generator.state)
             renderer = Mock(spec=Renderer, output_size=(960, 512))

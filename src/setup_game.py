@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import copy
-import time
 import traceback
 from functools import lru_cache
 from typing import Optional
@@ -16,6 +15,7 @@ import color
 from engine import Engine, RunOutcome
 import entity_factories
 from game_world import GameWorld
+from generation_seeds import GenerationSeeds, Stream, choose_seed
 import input_handlers
 from opening_screen import OpeningScreen
 from savegame import SAVE_FILENAME, SaveError, load_game as load_game
@@ -38,25 +38,27 @@ def _fit_menu_background(columns: int, rows: int) -> np.ndarray:
     return np.asarray(fitted)
 
 
-def new_game(*, seed: int | None = None) -> Engine:
+def new_game(*, seed: int | None = None, decoration_variant: int = 0, print_seed: bool = False) -> Engine:
     """Return a brand new game session as an Engine instance."""
     map_shape = 50, 50
     tower_floors = 10
-    if seed is None:
-        seed = time.time_ns()
-    rng = np.random.default_rng(seed)
-
+    seeds = GenerationSeeds(choose_seed(seed), decoration_variant)
     player = copy.deepcopy(entity_factories.player)
 
-    engine = Engine(player=player, rng=rng)
+    engine = Engine(player=player, rng=seeds.rng(Stream.SIMULATION))
     engine.game_world = GameWorld(
         engine=engine,
+        seeds=seeds,
         tower_floors=tower_floors,
         map_shape=map_shape,
     )
     engine.game_world.go_to_starting_level()
     engine.update_fov()
 
+    seed_label = seeds.label()
+    engine.message_log.add_message(seed_label)
+    if print_seed:
+        print(seed_label)
     engine.message_log.add_message(
         f"Bob: {BOB_WELCOME} ", color.welcome_text
     )
@@ -77,6 +79,10 @@ def new_game(*, seed: int | None = None) -> Engine:
 
 class MainMenu(input_handlers.BaseEventHandler):
     """Handle the main menu rendering and input."""
+
+    def __init__(self, *, seed: int | None = None, decoration_variant: int = 0) -> None:
+        self.seed = seed
+        self.decoration_variant = decoration_variant
 
     def on_render(self, console: tcod.Console) -> None:
         """Render the main menu on a background image."""
@@ -120,7 +126,7 @@ class MainMenu(input_handlers.BaseEventHandler):
             try:
                 engine = load_game(SAVE_FILENAME)
                 if getattr(engine, "game_world", None) is None:
-                    raise SaveError("This snapshot has no castle to continue.")
+                    raise SaveError("This snapshot has no tower to continue.")
                 if engine.outcome is not RunOutcome.IN_PROGRESS:
                     return input_handlers.GameOverEventHandler(engine)
                 if engine.player.level.requires_level_up:
@@ -135,6 +141,7 @@ class MainMenu(input_handlers.BaseEventHandler):
                 return input_handlers.PopupMessage(self, f"Failed to load save:\n{exc}")
 
         elif event.sym == tcod.event.KeySym.N:
-            return OpeningScreen(new_game(), BOB_WELCOME, self, background_image)
+            engine = new_game(seed=self.seed, decoration_variant=self.decoration_variant, print_seed=True)
+            return OpeningScreen(engine, BOB_WELCOME, self, background_image)
 
         return None

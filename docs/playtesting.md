@@ -78,12 +78,20 @@ for comparison.
 | Take the amulet, return and bump the exit | A distinct victory with the entire message visible |
 | Run maze_demo.py with and without --stories 10 | Both previews accept the same map parameters |
 
-The [README command](../README.md#see-the-current-castle) reproduces the
-tower geometry now. [Seed selection](../.tickets/rog-zxgs.md) and the
-[headless report](../.tickets/rog-334h.md) are planned work. Record the
-generation revision with each new seed. Layout, room decisions, population
-and simulation need separate checks. Full action replay also requires
-stable turn order and controlling randomness such as confused movement.
+The [README commands](../README.md#see-the-current-castle) use matching
+generation inputs in the game and maze demo. Report the seed together with
+the generator revision. Generation revision 1 is the first baseline with
+independent streams. The seed examples in the historical table above
+refer to the prototype layout.
+
+Geometry has one stream for the tower. Room planning, population and
+decoration each have one stream per floor. Simulation has a separate
+stream for the run. A decoration variant changes the sampling for
+materials while keeping the same floor plans, furniture and encounters.
+Use `new_game(seed=42, decoration_variant=1)` for a headless comparison.
+The [headless generator report](../.tickets/rog-334h.md) tracks checks of
+the buildings themselves. Full action replay also needs a record of
+player actions and stable simulation order.
 
 ## Combat arithmetic
 

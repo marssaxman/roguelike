@@ -69,7 +69,7 @@ class Room:
         return True
 
     def random_location(self, rng: np.random.Generator) -> Position:
-        x, y = rng.choice(list(self._tiles))
+        x, y = rng.choice(sorted(self._tiles))
         return int(x), int(y)
 
     def area(self) -> int:

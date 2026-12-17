@@ -1,8 +1,8 @@
 from typing import Tuple
 from engine import Engine
+from generation_seeds import GENERATOR_REVISION, GenerationSeeds, Stream
 import maze.create
 from procgen import generate_dungeon
-import numpy as np
 
 class GameWorld:
     """
@@ -11,11 +11,16 @@ class GameWorld:
     engine: Engine
     map_shape: Tuple[int, int]
     current_floor: int
+    # Snapshots made before generation metadata was recorded have no known seed or revision.
+    seed: int | None = None
+    generator_revision: int | None = None
+    decoration_variant: int = 0
 
     def __init__(
         self,
         *,
         engine: Engine,
+        seeds: GenerationSeeds,
         map_shape: Tuple[int, int],
         tower_floors: int = 1,
         current_floor: int = 0,
@@ -24,18 +29,21 @@ class GameWorld:
         self.map_shape = map_shape
         self.tower_floors = tower_floors
         self.current_floor = current_floor
-        box_size = np.uint(8)
+        self.seed = seeds.seed
+        self.generator_revision = GENERATOR_REVISION
+        self.decoration_variant = seeds.decoration_variant
         base_tower = maze.create.tower(
             shape=map_shape,
-            box_size=box_size,
-            stories=np.uint(tower_floors),
-            rng=engine.rng,
+            box_size=8,
+            stories=tower_floors,
+            rng=seeds.rng(Stream.GEOMETRY),
         )
         self.tower = [generate_dungeon(
             base_map = base_map,
             engine=self.engine,
-            floor=floor+1
-        ) for floor, base_map in enumerate(base_tower)]
+            floor=floor,
+            seeds=seeds,
+        ) for floor, base_map in enumerate(base_tower, 1)]
 
     def go_to_starting_level(self) -> None:
         game_map = self.tower[0]

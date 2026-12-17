@@ -7,6 +7,7 @@ import numpy as np
 from art_ids import FloorMaterial, WallMaterial
 import entity_factories
 from game_map import GameMap
+from generation_seeds import GenerationSeeds, Stream
 from maze import basemap
 from room_plans import RECIPES, RoomPlan, RoomStyle, plan_kitchen_neighborhood
 
@@ -88,7 +89,8 @@ def get_entities_at_random(
 
                 entity_weighted_chances[entity] = weighted_chance
 
-    entities = list(entity_weighted_chances.keys())
+    # The tables give prototypes their sampling order. Updating a weight keeps that position.
+    entities = list(entity_weighted_chances)
     entity_chance_weights = list(entity_weighted_chances.values())
 
     # get p-values by dividing each value by the sum of the weights
@@ -204,7 +206,7 @@ def style_rooms(
     floor_materials = tuple(FloorMaterial)
     wall_materials = tuple(WallMaterial)
     room_styles = {}
-    for room in base_map.rooms:
+    for room in sorted(base_map.rooms, key=lambda room: room.id):
         # Keep the same RNG draws for rooms whose recipes override the materials.
         floor = floor_materials[rng.integers(len(floor_materials))]
         wall = wall_materials[rng.integers(len(wall_materials))]
@@ -219,9 +221,10 @@ def generate_dungeon(
     base_map: basemap.BaseMap,
     engine: Engine,
     floor: int,
+    *,
+    seeds: GenerationSeeds,
 ) -> GameMap:
     """Generate a new dungeon map."""
-    rng = engine.rng
     dungeon = GameMap(engine, base_map)
 
     if floor == 1 and dungeon.entry_location is not None:
@@ -234,13 +237,15 @@ def generate_dungeon(
             dungeon.starting_location = (x, y - 1)
 
     if floor == 1 and dungeon.starting_location is not None:
-        dungeon.room_plans = plan_kitchen_neighborhood(base_map, dungeon.starting_location, rng)
+        dungeon.room_plans = plan_kitchen_neighborhood(
+            base_map, dungeon.starting_location, seeds.rng(Stream.ROOM_PLANNING, floor=floor),
+        )
 
-    dungeon.room_styles = style_rooms(base_map, dungeon.room_plans, rng)
+    dungeon.room_styles = style_rooms(base_map, dungeon.room_plans, seeds.rng(Stream.DECORATION, floor=floor))
 
     # Get only the non-corridor rooms.
-    rooms = [r for r in base_map.rooms if not r.is_corridor()]
+    rooms = sorted((room for room in base_map.rooms if not room.is_corridor()), key=lambda room: room.id)
     # Populate each room with appropriate entities.
-    populate_rooms(dungeon, rooms, floor=floor, rng=rng)
+    populate_rooms(dungeon, rooms, floor=floor, rng=seeds.rng(Stream.POPULATION, floor=floor))
 
     return dungeon
