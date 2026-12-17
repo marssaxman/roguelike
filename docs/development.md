@@ -1,0 +1,89 @@
+# Development guide
+
+Keep game setup and play instructions in the [README](../README.md). Use this
+guide for the project plan, ticket workflow, and development commands.
+
+Start with the [game design](design.md). The first creative milestone is a
+[kitchen neighborhood](castle.md#the-first-playable-neighborhood) with several
+ways in, something worth stealing and someone who minds. The [graphics plan](graphics.md)
+covers saves, SDL layers and larger art. The [playtest notebook](playtesting.md)
+records the prototype's behavior and how to compare changes.
+
+## Backlog
+
+The local `tk` backlog lives in [`.tickets/`](../.tickets/). Stabilizing the
+engine comes first, followed by world generation, composable inhabitants,
+gameplay balance, and visual polish. Small playtests and readable
+placeholder graphics support the earlier stages. Major visual work waits until
+gameplay has settled. [Development priorities](design.md#development-priorities)
+
+| Epic | Goal |
+| --- | --- |
+| [rog-bkka](../.tickets/rog-bkka.md) | Reproduce a run, draw the map in layers and resume safely |
+| [rog-9yk9](../.tickets/rog-9yk9.md) | Generate plausible, furnished neighborhoods |
+| [rog-jtnq](../.tickets/rog-jtnq.md) | Give residents jobs and offer alternatives to combat |
+| [rog-b8u2](../.tickets/rog-b8u2.md) | Reach Bob, take the amulet and escape |
+| [rog-hxb1](../.tickets/rog-hxb1.md) | Finish and playtest the adventure on the bundled art |
+| [rog-sh8d](../.tickets/rog-sh8d.md) | Explore procedural materials and floor transitions after gameplay settles |
+
+Epics track completion through their child tasks. Use `tk show <id>` to see
+the children, `tk ready` to find available work and `tk blocked` to inspect
+dependencies. Priorities suggest an order within available work. Use
+`tk start <id>` and `tk close <id>` as work progresses.
+
+```sh
+tk ready -T foundation
+tk show rog-9yk9
+tk dep tree rog-0xo2
+tk ready -T kitchen
+```
+
+## Run the development checks
+
+Use Python 3.10 or later. The supported tcod and NumPy ranges are in
+[`requirements.txt`](../requirements.txt).
+
+Run `./develop.sh` from the repository root to install the game and development
+dependencies into `venv`. It creates the environment if needed and reuses it on
+later runs.
+
+```sh
+./develop.sh
+./check.sh
+./test.sh
+```
+
+`./check.sh` checks all Python modules under `src/` and `tests/`, plus the
+standalone `maze_demo.py`. It checks function bodies even where signatures are
+still untyped. The core modules named in [mypy.ini](../mypy.ini) also require
+typed signatures and explicit generic arguments, and flag unexpected `Any`
+returns. The checker uses the installed NumPy and tcod types. It allows missing
+type information from older supported Pillow releases.
+[Pillow 10.3 release notes](https://pillow.readthedocs.io/en/stable/releasenotes/10.3.0.html#type-hints)
+
+## Reproduce and inspect a castle
+
+New Game prints the tower seed and records it in the message history. Seeds
+are 32-bit decimal numbers from `0` through `4294967295`. To compare material
+variants, launch twice with the same seed and start a new game each time.
+
+```sh
+./run.sh --sdl-map --seed 42 --decoration-variant 0
+./run.sh --sdl-map --seed 42 --decoration-variant 1
+```
+
+The maze demo shows the same geometry with matching tower parameters.
+
+```sh
+venv/bin/python maze_demo.py -s 42 -x 50 -y 50 --box_size 8 --stories 10
+```
+
+To audit the geometry across seeds 1–100, run
+`PYTHONPATH=src venv/bin/python -m maze.audit`. Pass `--seed 42` to inspect
+one tower. [Audit measurements](playtesting.md#headless-generator-audit)
+
+The [save format and test fixtures](graphics.md#what-persists) document how to
+create and resume a reproducible test run.
+
+The [original brainstorm](archive/BRAINSTORM.md), [room measurements](archive/ROOM-SIZES.txt)
+and [early to-do list](archive/TODO.txt) retain the design history.

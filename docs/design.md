@@ -9,6 +9,16 @@ That's the kind of story a finished run should produce. The player learns
 the castle's habits. A good guess about who works here, what lies through a
 door, or where a servant is running should pay off.
 
+## Development priorities
+
+First make the generated world varied, interesting and explorable. Next
+populate it with varied inhabitants whose interactions with one another and
+the world can combine into emergent behavior. Then balance the game so it is
+fun and encourages exploration and different approaches. Finally, make it
+look really good. These are priorities, not a ban on iteration: a kitchen
+playtest, basic tuning or readable graphics can help earlier work succeed.
+Major visual polish waits until the gameplay has settled.
+
 ## Generate the castle from rules and probabilities
 
 Let each seed generate the tower's geometry, the organization of rooms into
@@ -101,6 +111,10 @@ investigate a noise, pursue a visible intruder, search the last known
 location and return to duty. Give a witness somewhere and someone to run
 to. Let a report fail when a door closes. Save these decisions and their
 remaining durations so a restart preserves the situation.
+Prefer reusable perceptions, needs, actions and world interactions that
+different residents can combine. Test interactions between inhabitants as
+well as their responses to the player, and let complex behavior emerge from
+these shared rules rather than requiring a separate script for every story.
 
 ### Time, perception and doors
 
@@ -183,7 +197,7 @@ A new player can learn the objective and controls, recognize rooms and
 danger, make an informed choice between routes, reach Bob, and attempt the
 escape. A run can be interrupted and resumed in another process. Two
 different approaches can reach the ending. The bundled graphics support the
-whole game. The [implementation backlog](../README.md#pick-up-development)
+whole game. The [implementation backlog](development.md#backlog)
 includes the playtests for each milestone.
 
 ## Ideas to revisit after the first complete game
@@ -199,5 +213,5 @@ when playtesting reveals a reason to pay their complexity cost.
   prove too coarse.
 - Explore shrines, offerings, rival gods and discovery through books if a
   longer progression system fits the run.
-- Consider a [commissioned art pack](graphics.md#an-artists-first-scene)
-  once the content vocabulary and animation needs are known.
+- Explore [procedural materials and floor transitions](graphics.md#future-visual-direction)
+  after gameplay and balance settle; a commissioned art pack remains optional.

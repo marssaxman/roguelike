@@ -78,7 +78,7 @@ for comparison.
 | Take the amulet, return and bump the exit | A distinct victory with the entire message visible |
 | Run maze_demo.py with and without --stories 10 | Both previews accept the same map parameters |
 
-The [README commands](../README.md#see-the-current-castle) use matching
+The [development guide commands](development.md#reproduce-and-inspect-a-castle) use matching
 generation inputs in the game and maze demo. Report the seed together with
 the generator revision. Generation revision 1 is the first baseline with
 independent streams. The seed examples in the historical table above

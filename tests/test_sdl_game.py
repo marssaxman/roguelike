@@ -1,9 +1,12 @@
 from collections.abc import Iterator
 from copy import deepcopy
+from dataclasses import replace
+from functools import cache
 from unittest import TestCase
 from unittest.mock import patch
 
 import numpy as np
+from numpy.typing import NDArray
 import tcod
 from tcod.event import KeyDown, KeySym, Modifier, MouseButton, MouseButtonDown, MouseMotion, Point, Scancode
 from tcod.sdl.render import new_renderer
@@ -11,7 +14,8 @@ from tcod.sdl.video import new_window
 
 import entity_factories
 import graphics
-from art_pack import Frame, Sheet
+from art_ids import Facing, SpriteId
+from art_pack import BUNDLED, Frame, Sheet, load_atlas
 from input_handlers import (
     AreaRangedAttackHandler, CharacterScreenEventHandler, EventHandler, GameOverEventHandler, HistoryViewer,
     InventoryHandler, LevelUpEventHandler, LookHandler, MainGameEventHandler, SingleRangedAttackHandler,
@@ -209,6 +213,46 @@ class SDLGameTests(TestCase):
                     for pixels, native in zip((cell, hud), reference):
                         np.testing.assert_array_equal(pixels, native.repeat(scale, axis=0).repeat(scale, axis=1))
 
+    def test_map_zoom_doubles_tiles_and_keeps_hud_and_targeting(self) -> None:
+        self.window.size = (1920, 1080)
+        engine = new_game(seed=42)
+        player = (engine.player.x, engine.player.y)
+        main = MainGameEventHandler(engine)
+        hud_rect = (0, 856, 1920, 224)
+        with patch("game_map.time.monotonic", return_value=100.0):
+            self.game.draw(main, self.console)
+            normal = self.layout(self.game)
+            self.assertEqual(normal.cell_px, 32)
+            cell = self.renderer.read_pixels(rect=normal.cell_rect(*player), format="RGB")
+            hud = self.renderer.read_pixels(rect=hud_rect, format="RGB")
+
+            self.game.toggle_zoom()
+            self.game.draw(main, self.console)
+            zoomed = self.layout(self.game)
+            self.assertEqual(zoomed.cell_px, 64)
+            pixels = self.renderer.read_pixels(rect=zoomed.cell_rect(*player), format="RGB")
+            np.testing.assert_array_equal(pixels, cell.repeat(2, axis=0).repeat(2, axis=1))
+            np.testing.assert_array_equal(self.renderer.read_pixels(rect=hud_rect, format="RGB"), hud)
+
+            look = LookHandler(engine)
+            self.game.draw(look, self.console)
+            target = (zoomed.view.left, zoomed.view.bottom - 1)
+            x, y, size, _ = zoomed.cell_rect(*target)
+            point = Point(*self.renderer.coordinates_to_window((x + size / 2, y + size / 2)))
+            self.game.handle_event(look, MouseMotion(position=point))
+            self.assertEqual(engine.mouse_location, target)
+
+            self.game.toggle_zoom()
+            self.game.draw(look, self.console)
+            restored = self.layout(self.game)
+            self.assertEqual(restored, normal)
+            self.assertEqual(engine.mouse_location, target)
+            x, y, size, _ = restored.cell_rect(*target)
+            point = Point(*self.renderer.coordinates_to_window((x + size / 2, y + size / 2)))
+            self.assertIsInstance(self.game.handle_event(look, MouseButtonDown(
+                position=point, button=MouseButton.LEFT,
+            )), MainGameEventHandler)
+
     def test_layout_and_picking_at_each_display_size(self) -> None:
         engine = new_game(seed=78)
         game_map = engine.game_map
@@ -373,6 +417,28 @@ class SDLGameTests(TestCase):
         np.testing.assert_array_equal(pixels[map_top + map_height, left], (0, 0, 0))
 
     def test_asymmetric_atlas_cell_replicates_every_pixel(self) -> None:
+        for source in (16, 32, 48):
+            sheet = Sheet("asymmetric", 2, 2, source)
+            atlas = np.full((2 * source, 2 * source, 4), 255, dtype=np.uint8)
+            y, x = np.indices((source, source))
+            cell = atlas[source:, source:, :3]
+            cell[:, :, 0] = (x * 5 + y) % 256
+            cell[:, :, 1] = (y * 5 + x) % 256
+            cell[:, :, 2] = (x * 13 + y * 7) % 256
+            for display in (16, 32, 48):
+                with self.subTest(source=source, display=display), patch("sdl_game.load_atlas", return_value=atlas):
+                    game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=display)
+                    game._draw_source(Frame(sheet, 3, flip_x=True), 7, 9, (255, 255, 255))
+                    pixels = self.renderer.read_pixels(rect=(7, 9, display, display), format="RGB")
+                    if display % source == 0:
+                        factor = display // source
+                        expected = cell.repeat(factor, axis=0).repeat(factor, axis=1)
+                    else:
+                        samples = [int((index + 0.5) * source / display) for index in range(display)]
+                        expected = cell[np.ix_(samples, samples)]
+                    np.testing.assert_array_equal(pixels, expected[:, ::-1])
+
+    def test_split_atlas_cell_at_an_odd_display_size(self) -> None:
         sheet = Sheet("asymmetric", 2, 1)
         atlas = np.full((16, 32, 4), 255, dtype=np.uint8)
         y, x = np.indices((16, 16))
@@ -380,14 +446,6 @@ class SDLGameTests(TestCase):
         atlas[:, 16:, 1] = y * 16 + x
         atlas[:, 16:, 2] = (x * 13 + y * 7) % 256
         with patch("sdl_game.load_atlas", return_value=atlas):
-            for factor in (1, 2, 3):
-                with self.subTest(factor=factor):
-                    size = 16 * factor
-                    game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=size)
-                    game._draw_source(Frame(sheet, 1, flip_x=True), 7, 9, (255, 255, 255))
-                    pixels = self.renderer.read_pixels(rect=(7, 9, size, size), format="RGB")
-                    expected = atlas[:, 16:, :3][:, ::-1].repeat(factor, axis=0).repeat(factor, axis=1)
-                    np.testing.assert_array_equal(pixels, expected)
             game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=25)
             game._draw_source(Frame(sheet, 1), 0, 0, (255, 255, 255))
             game._draw_source(Frame(sheet, 0), 25, 0, (255, 255, 255))
@@ -397,6 +455,99 @@ class SDLGameTests(TestCase):
             split = self.renderer.read_pixels(rect=(0, 25, 25, 25), format="RGB")
             np.testing.assert_array_equal(split[:, :12], full_cells[:, :12])
             np.testing.assert_array_equal(split[:, 12:], full_cells[:, 37:])
+
+    def test_seed_42_with_all_source_and_display_sizes(self) -> None:
+        engine = new_game(seed=42)
+        game_map = engine.game_map
+        # Expose the corner at (0, 0), the split threshold at (4, 5), and the
+        # first-floor stair. The second position scrolls both axes at 48 px.
+        game_map.visible[:] = True
+        terrain = paint_terrain(game_map.base_map, game_map.room_styles)
+        self.assertEqual(game_map.base_map.tiles[0, 0], Tile.WALL)
+        threshold = terrain[4, 5]
+        self.assertIsNotNone(threshold.door)
+        assert threshold.right is not None
+        self.assertNotEqual(threshold.base.material, threshold.right.material)
+        handler = MainGameEventHandler(engine)
+        appearance = engine.player.appearance
+        player = BUNDLED.sprite(SpriteId.PLAYER)
+        player_colors = ((251, 17, 231, 255), (19, 253, 227, 255))
+        expected_pixels: dict[tuple[int, int, int], NDArray[np.uint8]] = {}
+
+        @cache
+        def proxy_atlas(sheet: Sheet) -> NDArray[np.uint8]:
+            original = replace(sheet, cell_px=16)
+            pixels = load_atlas(original)
+            for frame, marker in zip(player.frames, player_colors):
+                if original == frame.sheet:
+                    # Mark the source's top-left pixel to verify the anchor,
+                    # mirroring and visible frame order independently.
+                    row, column = divmod(frame.cell, original.columns)
+                    pixels[row * 16, column * 16] = marker
+            factor = sheet.cell_px // 16
+            return pixels.repeat(factor, axis=0).repeat(factor, axis=1)
+
+        for source in (16, 32, 48):
+            factor = source // 16
+            sprites = {
+                key: replace(sprite, frames=tuple(
+                    replace(frame, sheet=replace(frame.sheet, cell_px=source)) for frame in sprite.frames
+                ), anchor_px=(sprite.anchor_px[0] * factor, sprite.anchor_px[1] * factor))
+                for key, sprite in BUNDLED.sprites.items()
+            }
+            sprites[SpriteId.PLAYER] = replace(sprites[SpriteId.PLAYER], anchor_px=(6 * factor, 14 * factor))
+            pack = replace(BUNDLED, name=f"{source} px proxy", cell_px=source, sprites=sprites, floors={
+                key: replace(material, sheet=replace(material.sheet, cell_px=source))
+                for key, material in BUNDLED.floors.items()
+            }, walls={
+                key: replace(material, sheet=replace(material.sheet, cell_px=source))
+                for key, material in BUNDLED.walls.items()
+            })
+            with (
+                patch("sdl_game.BUNDLED", pack),
+                patch("graphics.BUNDLED", pack),
+                patch("sdl_game.load_atlas", side_effect=proxy_atlas),
+            ):
+                for display in (16, 32, 48):
+                    with self.subTest(source=source, display=display):
+                        game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=display)
+                        for scene, position in enumerate(((2, 2), (27, 19))):
+                            engine.player.place(*position)
+                            appearance.facing = Facing.RIGHT
+                            appearance.frame = 0
+                            appearance.frame_elapsed_ms = 0
+                            game_map.last_animate_time = None
+                            for step, (now, frame) in enumerate(((0, 0), (0.125, 0), (0.25, 1), (0.5, 0))):
+                                with patch("game_map.time.monotonic", return_value=now):
+                                    game.draw(handler, self.console)
+                                layout = self.layout(game)
+                                self.assertEqual(layout.cell_px, display)
+                                pixels = self.renderer.read_pixels(rect=layout.rect, format="RGB")
+                                key = display, scene, step
+                                if source == 16:
+                                    expected_pixels[key] = pixels
+                                else:
+                                    np.testing.assert_array_equal(pixels, expected_pixels[key])
+                                x, y, _, _ = layout.cell_rect(*position)
+                                # The mirrored source marker ends at the right edge of the sprite.
+                                x += display // 8 + display - 1 - layout.left
+                                y += display // 8 - layout.top
+                                np.testing.assert_array_equal(pixels[y, x], player_colors[frame][:3])
+
+                            view = layout.view
+                            self.assertEqual(view.left > 0, bool(scene) and display >= 32)
+                            self.assertEqual(view.top > 0, bool(scene))
+                            cells = [position, (view.left, view.top), (view.right - 1, view.bottom - 1)]
+                            if not scene:
+                                assert game_map.exit_location is not None
+                                cells += [(0, 0), (4, 5), game_map.exit_location]
+                            for cell in cells:
+                                self.assertTrue(view.contains(*cell))
+                                x, y, _, _ = layout.cell_rect(*cell)
+                                point = self.renderer.coordinates_to_window((x + display / 2, y + display / 2))
+                                self.assertEqual(game.pick(point, game_map), cell)
+
+            proxy_atlas.cache_clear()
 
     def test_split_wall_replication_survives_scrolling(self) -> None:
         engine = new_game(seed=78)

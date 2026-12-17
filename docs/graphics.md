@@ -1,9 +1,28 @@
 # Drawing the same castle at 16, 32 or 48 pixels
 
-The proposed renderer uses SDL textures for the map and a tcod console for
-text, menus and the HUD. Keep the current art as the first supported pack.
-A future artist can redraw one room at a time. The upgrade should be a pack
-selection on an existing save.
+The renderer uses SDL textures for the map and a tcod console for text,
+menus and the HUD. Keep the current art usable while gameplay is developed.
+Replacement art is one option, not a prerequisite for the visual direction.
+
+## Future visual direction
+
+After the world, inhabitants and gameplay balance are established, explore
+generating materials instead of relying on premade tile graphics. Wood, stone,
+tile, brick, carpets, wallpaper and wall paintings could share a recognizable
+style while varying from castle to castle. Preserve readable room functions
+and boundaries, and keep cosmetic variation separate from world layout and
+simulation. [Procedural materials ticket](../.tickets/rog-b9ss.md)
+
+Target 32×32 pixels per tile for the future source art. At 1080p fullscreen,
+that gives a native 32×32 view and a crisp 2× enlargement to 64×64 with F10.
+
+On the first ascent to a floor, show the tower in cutaway and trace the
+player's actual route, including backtracking, from the beginning to the
+departure point. Close the walls and highlight the floor being entered. For
+descents and ascents to a previously entered floor, use a simpler transition
+that moves the highlight from the current floor to the destination. Work out
+presentation and route-history details when gameplay is settled.
+[Floor transition ticket](../.tickets/rog-ojn1.md)
 
 ## Three independent sizes
 
@@ -186,7 +205,7 @@ the dummy video driver. Future work includes the production implementation,
 interactive mouse and window checks, hardware performance and evaluation
 of genuinely more detailed art.
 
-## An artist's first scene
+## An optional artist's first scene
 
 Wait until the kitchen plays well and major content and animation needs
 are known. Generate an [asset inventory](../.tickets/rog-8y02.md) counting

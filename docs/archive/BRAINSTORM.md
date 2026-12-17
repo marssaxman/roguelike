@@ -3,7 +3,7 @@
 The [game design](../design.md) and [castle planner](../castle.md) carry
 these ideas forward. The building notes below predate the working top-down
 pyramid. Room lists, furniture, creature habits and speculative mechanics
-remain a source of ideas. See the [backlog](../../README.md#pick-up-development)
+remain a source of ideas. See the [backlog](../development.md#backlog)
 for planned work.
 
 

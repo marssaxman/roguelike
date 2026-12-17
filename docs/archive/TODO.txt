@@ -1,4 +1,4 @@
-Original development notes. Active work lives in ../../.tickets/ (see ../../README.md).
+Original development notes. Active work lives in ../../.tickets/ (see ../development.md).
 
 Graphics, saves and appearances     rog-kssu  rog-bwnv  rog-id1l
 Viewport, targeting and corpses    rog-yl8z  rog-0wdu  rog-sigz

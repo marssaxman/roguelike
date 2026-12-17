@@ -81,6 +81,7 @@ class SDLGame:
         self.renderer = renderer
         self._fixed_cell_px = cell_px
         self._cell_px = _DEFAULT_MAP_CELL_PX if cell_px is None else cell_px
+        self._zoomed = False
         self.columns, self.rows = columns, rows
         self.ui_native_size = columns * ui_tileset.tile_width, rows * ui_tileset.tile_height
         self.ui = SDLConsoleRender(SDLTilesetAtlas(renderer, ui_tileset))
@@ -92,6 +93,9 @@ class SDLGame:
         self._output_size = (0, 0)
         self._ui_rect = (0, 0, 0, 0)
         self._ui_blocks: NDArray[np.bool_] | None = None
+
+    def toggle_zoom(self) -> None:
+        self._zoomed = not self._zoomed
 
     def _atlas(self, sheet: Sheet, warm: bool) -> Texture:
         key = sheet, warm
@@ -277,6 +281,8 @@ class SDLGame:
         if size is None:
             reference_width, reference_height = _MAP_REFERENCE_SIZE
             size = _DEFAULT_MAP_CELL_PX * max(1, min(width // reference_width, height // reference_height))
+        if self._zoomed:
+            size *= 2
         if size != self._cell_px:
             self._cell_px = size
             self._atlases.clear()

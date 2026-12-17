@@ -91,6 +91,11 @@ def main(*, sdl_map: bool = False, seed: int | None = None, decoration_variant: 
                                     break
                             continue
                         if sdl_game is not None and isinstance(handler, input_handlers.EventHandler):
+                            if isinstance(event, tcod.event.KeyDown) and event.sym == tcod.event.KeySym.F10:
+                                if not event.repeat:
+                                    sdl_game.toggle_zoom()
+                                    break
+                                continue
                             if isinstance(event, tcod.event.WindowEvent) and event.type in {
                                 "WindowResized", "PixelSizeChanged", "DisplayScaleChanged",
                             }:
