@@ -140,12 +140,12 @@ def summarize_rectangles(floor: ExperimentFloor, layout: Layout, budget: int | N
     def label(item: Placement) -> str:
         w,h=size_of(item.offering)
         return f"{item.offering.kind.value} {w}x{h}"
-    offered=Counter(f"{d.draw.offering.kind.value} {size_of(d.draw.offering)[0]}x{size_of(d.draw.offering)[1]}"
+    offered=Counter(f"{d.draw.offering.kind.value} {size_of(d.offering)[0]}x{size_of(d.offering)[1]}"
                     for d in layout.decisions)
     successes=Counter(label(p) for p in placed)
-    skips=Counter(f"{d.draw.offering.kind.value} {size_of(d.draw.offering)[0]}x{size_of(d.draw.offering)[1]}"
+    skips=Counter(f"{d.draw.offering.kind.value} {size_of(d.offering)[0]}x{size_of(d.offering)[1]}"
                   for d in layout.decisions if d.selected is None)
-    return RectangleSummary(sum(r[3] for r in rooms),budget,sum(area_of(d.draw.offering) for d in layout.decisions),
+    return RectangleSummary(sum(r[3] for r in rooms),budget,sum(area_of(d.offering) for d in layout.decisions),
                             len(occupied),sum(len(occupied_tiles(p.site)) for p in placed if p.offering.kind is not Kind.CHAIR),
                             len(layout.decisions),len(placed),dict(offered),dict(successes),dict(skips),rooms,missing,
                             tuple(sorted(required-reached)),sum(len((room.tiles&walkable)-reached) for room in floor.analysis.rooms.values()),

@@ -1,5 +1,6 @@
 """Exercise Tower Lab's SDL UI with a software renderer."""
 
+from dataclasses import replace
 from time import monotonic, sleep
 from unittest import TestCase
 
@@ -10,6 +11,7 @@ from tcod.sdl.render import new_renderer
 from tcod.sdl.video import new_window
 
 from sdl_support import software_video
+from furnishing_geometry import size_of
 from tower_lab import Lab
 from tower_lab_model import Layer, Settings
 from tower_lab_view import Canvas, FieldScale, NEUTRAL, ZERO
@@ -214,3 +216,80 @@ class TowerLabUITest(TestCase):
         finally:
             app.shutdown()
             del app,renderer,window
+
+    def test_space_layers_and_alternative_size_worker(self) -> None:
+        window = new_window(1200,800,flags=lib.SDL_WINDOW_HIDDEN | lib.SDL_WINDOW_RESIZABLE)
+        renderer = new_renderer(window,driver="software",vsync=0)
+        app = Lab(window, Canvas(renderer), Settings(seed=6,scenario="l-shaped",
+                  clearance=True,circulation=True,openness=True,size_policy="geometry"))
+        try:
+            deadline=monotonic()+20
+            while app.finished is None:
+                self.assertLess(monotonic(),deadline)
+                app.tick()
+                sleep(.01)
+            self.assertIsNone(app.finished.error)
+            original=app.playback.actual_current
+            assert original is not None
+            app.draw(present=False)
+            assert app.view is not None
+            for layer in (Layer.CLEARANCE,Layer.CIRCULATION,Layer.OPENNESS,Layer.SPACE,
+                          Layer.PATCH_LOSS,Layer.PATCH_VALUE):
+                app.set_layer(layer)
+                app.draw(present=False)
+                self.assertIs(app.playback.actual_current,original)
+            point=original.site_at(0).position
+            app.selected=point
+            app.overlays.add("Clearance")
+            app.set_layer(Layer.PATCH_LOSS)
+            app.draw(present=False)
+            alt=next(choice.size for choice in original.decision.size_choices
+                     if choice.size != size_of(original.decision.offering))
+            app.inspect_size(alt)
+            deadline=monotonic()+20
+            while app.alternative_job is not None:
+                self.assertLess(monotonic(),deadline)
+                app.tick()
+                sleep(.01)
+            self.assertIsNotNone(app.playback.alternative)
+            app.draw(present=False)
+            self.assertEqual(app.playback.position,0)
+            window.size=(1010,680)
+            app.draw(present=False)
+            app.seek(1)
+            self.assertIsNone(app.playback.alternative)
+            app.seek(0)
+            app.inspect_size(alt)
+            app.seek(1)
+            self.assertIsNone(app.alternative_job)
+            app.seek(len(app.playback.history))
+            app.set_layer(Layer.PATCH_VALUE)
+            app.draw(present=False)
+            self.assertEqual(len(app.playback.placements),16)
+
+            # A full-floor size sweep remains cancellable while its published prefix is inspectable.
+            app.settings = replace(app.settings,seed=42,floor=1,scenario=None,room_id=None,mode="variable")
+            app.seed_text = "42"
+            app.use_density = True
+            app.density_text = "10"
+            app.regenerate()
+            deadline=monotonic()+30
+            while not app.playback.history and app.finished is None:
+                self.assertLess(monotonic(),deadline)
+                app.tick()
+                sleep(.01)
+            self.assertTrue(app.playback.history)
+            app.seek(0)
+            app.set_layer(Layer.CIRCULATION)
+            app.draw(present=False)
+            app.cancel()
+            deadline=monotonic()+15
+            while app.finished is None:
+                self.assertLess(monotonic(),deadline)
+                app.tick()
+                sleep(.01)
+            self.assertTrue(app.finished.cancelled)
+            self.assertTrue(app.playback.history)
+            app.draw(present=False)
+        finally:
+            app.shutdown()

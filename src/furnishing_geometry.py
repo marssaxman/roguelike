@@ -1,6 +1,6 @@
 """Rectangular candidates for the opt-in third furnishing experiment."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence, Set
 from dataclasses import dataclass, field
 from functools import cached_property
 from itertools import product
@@ -10,6 +10,7 @@ from furnishing_experiment import ExperimentFloor, Kind, Offering, Placement, Re
 from maze.basemap import Position
 
 TABLE_SIZES = ((1, 1), (1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (2, 6), (2, 8))
+SPACE_TABLE_SIZES = TABLE_SIZES[:4] + ((1, 6), (1, 8)) + TABLE_SIZES[4:]
 SHELF_SIZES = tuple((1, length) for length in (1, 2, 3, 4, 6, 8))
 DIRECTIONS = {side: (dx, dy) for side, dx, dy in SIDES}
 
@@ -20,13 +21,13 @@ class SizedOffering(Offering):
     size_quantile: float | None = None
 
     def __post_init__(self) -> None:
-        if self.size not in sizes_for(self.kind):
+        if self.size not in sizes_for(self.kind, extended=True):
             raise ValueError(f"Unsupported {self.kind.value} size {self.size}")
 
 
-def sizes_for(kind: Kind) -> tuple[tuple[int, int], ...]:
+def sizes_for(kind: Kind, extended: bool = False) -> tuple[tuple[int, int], ...]:
     if kind is Kind.WORKTABLE:
-        return TABLE_SIZES
+        return SPACE_TABLE_SIZES if extended else TABLE_SIZES
     if kind is Kind.BOOKCASE:
         return SHELF_SIZES
     return ((1, 1),)
@@ -167,6 +168,7 @@ class RoomAccess:
                             for item in local if is_flexible_table(item.site))
         self.root = min(self.required) if self.required else None
         self.reached = _walk(self.root, self.free)[0].keys() if self.root is not None else set()
+        self.candidate_reached: Set[Position] = self.reached
         self.wall_faces = _wall_faces(room)
         self.support: dict[Pose, frozenset[Position]] = {}
 
@@ -179,6 +181,7 @@ class RoomAccess:
         return self.support[pose]
 
     def inspect(self, kind: Kind, anchor: Position, pose: Pose) -> Site | RejectedPose:
+        self.candidate_reached = self.reached
         footprint = pose.footprint(anchor)
         outside = footprint - self.room.tiles
         if outside:
@@ -221,6 +224,7 @@ class RoomAccess:
         if not possible & remaining:
             return RejectedPose(Rejection.NO_FREE_FACE, min(possible, default=anchor))
         reached = _walk(self.root, remaining)[0].keys()
+        self.candidate_reached = reached
         missing = self.required - reached
         if missing:
             point = min(missing)
@@ -243,12 +247,16 @@ PoseRejections = dict[tuple[Position, Pose], Rejection]
 
 def legal_rectangular_sites(floor: ExperimentFloor, offering: Offering, placed: Sequence[Placement], *,
                             room_id: int | None = None,
-                            rejected: PoseRejections | None = None) -> tuple[Site, ...]:
+                            rejected: PoseRejections | None = None,
+                            visit: Callable[[RoomAccess, Site], None] | None = None,
+                            checkpoint: Callable[[], None] | None = None) -> tuple[Site, ...]:
     sites: list[Site] = []
     poses = poses_for(offering)
     for rid, room in sorted(floor.analysis.rooms.items()):
         if room_id is not None and rid != room_id:
             continue
+        if checkpoint:
+            checkpoint()
         state = RoomAccess(floor, room, placed)
         for anchor in sorted(room.tiles):
             for pose in poses:
@@ -262,6 +270,8 @@ def legal_rectangular_sites(floor: ExperimentFloor, offering: Offering, placed: 
                         rejected[anchor, pose] = result.reason
                 else:
                     sites.append(result)
+                    if visit:
+                        visit(state, result)
     return tuple(sites)
 
 

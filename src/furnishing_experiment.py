@@ -132,12 +132,44 @@ class SpatialInfluence:
 
 
 @dataclass(frozen=True)
+class SpaceFactors:
+    clearance: float = 1.0
+    circulation: float = 1.0
+    openness: float = 1.0
+    quality: float = 0.0
+    conflict: float = 0.0
+    shoulder_loss: float = 0.0
+    patches_lost: int = 0
+    patches_before: int = 0
+    architectural_patches: int = 0
+    quality_changes: tuple[tuple[int, float, float], ...] = ()
+    conflict_changes: tuple[tuple[int, float, float], ...] = ()
+
+    @property
+    def factor(self) -> float:
+        return self.clearance * self.circulation * self.openness
+
+
+@dataclass(frozen=True)
+class SizeChoice:
+    size: tuple[int, int]
+    prior: float
+    poses: int
+    anchors: int
+    maximum: float
+    suitability: float
+    expected: float
+    probability: float
+
+
+@dataclass(frozen=True)
 class WeightedSite:
     site: Site
     architectural_factors: tuple[tuple[str, float], ...]
     influences: tuple[Influence, ...] = ()
     spatial_influences: tuple[SpatialInfluence, ...] = ()
     spatial_enabled: bool = False
+    space: SpaceFactors | None = None
 
     @property
     def architectural_weight(self) -> float:
@@ -153,7 +185,8 @@ class WeightedSite:
 
     @property
     def weight(self) -> float:
-        return self.spatial_weight if self.spatial_enabled else self.coarse_weight
+        weight = self.spatial_weight if self.spatial_enabled else self.coarse_weight
+        return weight * self.space.factor if self.space is not None else weight
 
 
 @dataclass(frozen=True)
@@ -186,6 +219,12 @@ class Decision:
     skip_reason: str | None = None
     opportunities: tuple[SpatialOpportunity, ...] = ()
     spatial_mass: SpatialMass | None = None
+    resolved_offering: Offering | None = None
+    size_choices: tuple[SizeChoice, ...] = ()
+
+    @property
+    def offering(self) -> Offering:
+        return self.resolved_offering or self.draw.offering
 
 
 @dataclass(frozen=True)
@@ -527,10 +566,11 @@ def _record_spatial_opportunities(
     decision: Decision, candidates: Sequence[WeightedSite],
     matches: Sequence[tuple[SpatialInfluence, ...]], earlier: Sequence[Decision], draws: Sequence[Draw],
     targets_by_kind: Mapping[Kind, tuple[Kind, ...]] = SPATIAL_TARGETS,
+    initial: Sequence[Placement] = (),
 ) -> Decision:
     """Measure mass under both weightings of precisely this draw's legal sites."""
-    before = [candidate.coarse_weight for candidate in candidates]
-    after = [candidate.spatial_weight for candidate in candidates]
+    before = [candidate.coarse_weight * (candidate.space.factor if candidate.space else 1.0) for candidate in candidates]
+    after = [candidate.spatial_weight * (candidate.space.factor if candidate.space else 1.0) for candidate in candidates]
     total_before, total_after = sum(before), sum(after)
 
     def mass(indices: Sequence[int]) -> SpatialMass:
@@ -543,7 +583,8 @@ def _record_spatial_opportunities(
     opportunities = []
     for target_kind in targets_by_kind.get(decision.draw.offering.kind, ()):
         prior = [item for item in earlier if item.draw.offering.kind is target_kind]
-        placed_ids = tuple(item.draw.offering.id for item in prior if item.selected is not None)
+        initial_ids = tuple(item.offering.id for item in initial if item.offering.kind is target_kind)
+        placed_ids = initial_ids + tuple(item.draw.offering.id for item in prior if item.selected is not None)
         later = sum(draw.offering.kind is target_kind for draw in draws) - len(prior) - (decision.draw.offering.kind is target_kind)
         possible: set[int] = set()
         preferred_indices = []
@@ -561,7 +602,7 @@ def _record_spatial_opportunities(
         else:
             status = "preferred selected" if selected else "preferred missed"
         opportunities.append(SpatialOpportunity(
-            target_kind, len(prior), placed_ids, later, tuple(sorted(possible)), mass(preferred_indices),
+            target_kind, len(prior) + len(initial_ids), placed_ids, later, tuple(sorted(possible)), mass(preferred_indices),
             selected.source.offering.id if selected else None, selected.multiplier if selected else None, status,
         ))
     union_indices = [index for index, influences in enumerate(matches) if influences]

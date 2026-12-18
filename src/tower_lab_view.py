@@ -9,10 +9,11 @@ from PIL import Image, ImageDraw, ImageFont
 from tcod import ffi, lib
 from tcod.sdl.render import BlendMode, Renderer, Texture
 
-from furnishing_experiment import Kind, SYMBOLS
-from furnishing_geometry import Pose, RectSite, RejectedPose, aligned_ends, required_tiles
+from furnishing_experiment import Kind, Placement, Site, SYMBOLS, _walk
+from furnishing_space import clear_behind, clear_patches, shifted, slots
+from furnishing_geometry import occupied_tiles, Pose, RectSite, RejectedPose, aligned_ends, required_tiles, walkable_after
 from maze.basemap import Position, Tile
-from tower_lab_model import Layer, ObservedDecision, Playback, Viewport
+from tower_lab_model import FACTOR_LAYERS, Layer, ObservedDecision, Playback, Viewport
 
 Color: TypeAlias = tuple[int, int, int]
 Rect: TypeAlias = tuple[float, float, float, float]
@@ -136,7 +137,7 @@ class FieldScale:
     @classmethod
     def from_frame(cls, frame: ObservedDecision, layer: Layer, orientation: int | None = None) -> "FieldScale":
         values = np.asarray(list(frame.field_points(layer,orientation).values())) if frame.poses else frame.layer(layer)
-        if layer in (Layer.ARCHITECTURE, Layer.AFFINITY, Layer.SPATIAL):
+        if layer in FACTOR_LAYERS:
             positive = values[values > 0]
             maximum = max(1.0, float(np.max(np.abs(np.log(positive))))) if len(positive) else 1.0
         else:
@@ -145,7 +146,7 @@ class FieldScale:
 
     @property
     def multiplier(self) -> bool:
-        return self.layer in (Layer.ARCHITECTURE, Layer.AFFINITY, Layer.SPATIAL)
+        return self.layer in FACTOR_LAYERS
 
     def color(self, value: float) -> Color:
         if value == 0.0:
@@ -192,7 +193,10 @@ def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
     floor = geometry.floor
     current = playback.current
     colors: dict[Position, Color] = {}
-    if current is not None and layer is not Layer.MAP:
+    if layer is Layer.PATCH_VALUE:
+        scale = FieldScale(layer, 9.0)
+        colors = {point: scale.color(value) for point, value in playback.patch_values().items()}
+    elif current is not None and layer is not Layer.MAP:
         scale = FieldScale.from_frame(current, layer, orientation)
         colors = {point: scale.color(value) for point,value in current.field_points(layer,orientation).items()}
     cell = view.cell
@@ -213,7 +217,7 @@ def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
             if tile is Tile.WALL and point != geometry.exterior:
                 canvas.fill(rect, WALL)
             else:
-                color = colors.get(point, ILLEGAL if current and layer is not Layer.MAP else (32, 51, 68))
+                color = colors.get(point, ILLEGAL if (current and layer is not Layer.MAP) or layer is Layer.PATCH_VALUE else (32, 51, 68))
                 if point in openings or point == geometry.exterior:
                     color = (132, 105, 75) if openings.get(point) != "passage" else (62, 91, 108)
                 canvas.fill(rect, color)
@@ -287,11 +291,34 @@ def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
                 if "Seats" in overlays and item.offering.kind is Kind.WORKTABLE and occupied_cells.get(face) is Kind.CHAIR:
                     color = TEXT
                 canvas.outline((px+w*.16,py+h*.16,w*.68,h*.68), color)
+    if "Clearance" in overlays and geometry.settings.mode != "legacy":
+        placed = playback.placements
+        occupancy = {point: item for item in placed for point in occupied_tiles(item.site)}
+        reached = _walk(floor.analysis.arrival, walkable_after(floor, placed))[0].keys()
+        route = floor.landings | floor.approaches | frozenset(floor.lane)
+        for placement in placed:
+            for point, direction in slots(placement):
+                occupant = occupancy.get(point)
+                if point not in reached or (placement.offering.kind is Kind.WORKTABLE and point in floor.landings):
+                    continue
+                if occupant is not None and not (placement.offering.kind in (Kind.WORKTABLE,Kind.DESK)
+                                                  and occupant.offering.kind is Kind.CHAIR):
+                    continue
+                behind = shifted(point, direction)
+                if behind not in geometry.floor.analysis.rooms[placement.site.room_id].tiles:
+                    # A blocked outward edge still matters; mark the slot rather than draw outside the map.
+                    behind = point
+                    shade = (140,78,90)
+                else:
+                    shade = (176,138,81) if point in route else (80,145,131) if clear_behind(
+                        point,direction,occupancy,reached) else (140,78,90)
+                bx,by,bw,bh = view.tile_rect(behind)
+                canvas.fill((bx+bw*.43,by+bh*.43,max(2,bw*.14),max(2,bh*.14)),shade)
     if current and current.poses and "Preview" in overlays:
         anchor = selected if selected is not None else hovered
         if anchor is not None:
             pose = current.poses[current.pose_index_at(anchor,orientation)]
-            result = playback.inspect(anchor,orientation)
+            result, candidate_reached = playback.inspect_context(anchor,orientation)
             color = (229,112,123) if isinstance(result,RejectedPose) else ACCENT
             px,py,w,h = rectangle(anchor,pose)
             canvas.translucent((px+1,py+1,w-2,h-2),color)
@@ -316,18 +343,41 @@ def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
                     for item in objects:
                         if item.offering.id == result.furnishing:
                             canvas.outline(rectangle(item.anchor,item.pose or Pose()),color)
-            elif isinstance(result,RectSite) and result.pose.back:
+            elif isinstance(result, Site) and ("Clearance" in overlays or layer is Layer.PATCH_LOSS):
+                preview_item = Placement(current.decision.offering, result)
+                occupied = set(occupied_cells) | occupied_tiles(result)
+                route = floor.landings | floor.approaches | frozenset(floor.lane)
+                room = floor.analysis.rooms[result.room_id]
+                for point, direction in slots(preview_item) if "Clearance" in overlays else ():
+                    behind = shifted(point, direction)
+                    if point not in room.tiles:
+                        continue
+                    bx, by, bw, bh = view.tile_rect(behind)
+                    usable = (point in candidate_reached and
+                              (point not in occupied or current.decision.offering.kind in (Kind.WORKTABLE,Kind.DESK)
+                               and occupied_cells.get(point) is Kind.CHAIR) and
+                              (current.decision.offering.kind is not Kind.WORKTABLE or point not in floor.landings))
+                    clear = usable and behind in candidate_reached and behind not in occupied
+                    shade = GOLD if usable and point in route else ACCENT if clear else (229,112,123)
+                    canvas.outline((bx+bw*.3,by+bh*.3,bw*.4,bh*.4),shade)
+                if layer is Layer.PATCH_LOSS:
+                    for patch in clear_patches(room.tiles - occupied_cells.keys()):
+                        if patch & occupied_tiles(result):
+                            px,py,w,h = rectangle(min(patch),Pose(3,3))
+                            canvas.outline((px+2,py+2,w-4,h-4),GOLD)
+            if isinstance(result,RectSite) and result.pose.back:
                 for placement in playback.placements:
                     if isinstance(placement.site,RectSite) and aligned_ends(result,placement.site):
                         canvas.outline(rectangle(placement.site.position,placement.site.pose),ACCENT)
-    if current and current.decision.selected and "Selected" in overlays:
-        site = current.decision.selected.site
+    actual_frame = playback.actual_current
+    if actual_frame and actual_frame.decision.selected and "Selected" in overlays:
+        site = actual_frame.decision.selected.site
         pose = site.pose if isinstance(site,RectSite) else Pose()
         px,py,w,h = rectangle(site.position,pose)
         canvas.outline((px+1,py+1,max(1,w-2),max(1,h-2)),TEXT)
         canvas.outline((px+3,py+3,max(1,w-6),max(1,h-6)),GOLD)
         if cell >= 14:
-            canvas.label(SYMBOLS[current.decision.draw.offering.kind],px+w/2,py+h/2-cell*.35,
+            canvas.label(SYMBOLS[actual_frame.decision.offering.kind],px+w/2,py+h/2-cell*.35,
                          GOLD,max(10,int(cell*.58)),center=True)
         else:
             canvas.fill((px+cell*.25,py+cell*.25,cell*.5,cell*.5),GOLD)

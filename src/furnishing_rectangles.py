@@ -4,19 +4,21 @@ from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from math import isfinite
+from statistics import mean
 from numpy.random import default_rng
 
 from floor_analysis import FloorAnalysis, SIDES
 from furnishing_experiment import (
     AFFINITIES, INVENTORY, Condition, Decision, Draw, ExperimentFloor, Kind, Layout, Offering, Placement,
-    Site, SpatialInfluence, WeightedSite, architectural_factors, affinity_influences,
+    Site, SizeChoice, SpatialInfluence, WeightedSite, architectural_factors, affinity_influences,
     proximity, strongest_spatial, _record_spatial_opportunities, _select, prepare_draws,
     prepare_density_draws, interior_area,
 )
 from furnishing_geometry import (
-    PoseRejections, RectSite, SizedOffering, aligned_ends, area_of, interaction_tiles, legal_rectangular_sites,
+    Pose, PoseRejections, RectSite, RoomAccess, SizedOffering, aligned_ends, area_of, interaction_tiles, legal_rectangular_sites,
     occupied_tiles, size_of, sizes_for, walkable_after,
 )
+from furnishing_space import RoomSpace, SpaceRules
 from generation_seeds import GenerationSeeds, Stream
 from maze.basemap import Position
 
@@ -69,8 +71,9 @@ def explicit_inventory(seeds: GenerationSeeds, floor: int, offerings: Sequence[O
     return InventoryPlan(order_draws(draws, order, seeds, floor))
 
 
-def choose_size(seeds: GenerationSeeds, floor: int, offering: Offering) -> SizedOffering:
-    sizes = sizes_for(offering.kind)
+def choose_size(seeds: GenerationSeeds, floor: int, offering: Offering, *, extended: bool = False,
+                table_sizes: tuple[tuple[int, int], ...] = ()) -> SizedOffering:
+    sizes = table_sizes if offering.kind is Kind.WORKTABLE and table_sizes else sizes_for(offering.kind, extended)
     if len(sizes) == 1:
         return SizedOffering(offering.id,offering.kind)
     rng = default_rng([int(Stream.FURNISHING_SIZE_EXPERIMENT),seeds.seed,floor,offering.id])
@@ -79,10 +82,11 @@ def choose_size(seeds: GenerationSeeds, floor: int, offering: Offering) -> Sized
 
 
 def variable_inventory(seeds: GenerationSeeds, floor_number: int, floor: ExperimentFloor,
-                       density: float | None, order: str = "standard") -> InventoryPlan:
+                       density: float | None, order: str = "standard", *, extended: bool = False,
+                       table_sizes: tuple[tuple[int, int], ...] = ()) -> InventoryPlan:
     if density is None:
         draws = prepare_draws(seeds.rng(Stream.FURNISHING_EXPERIMENT,floor=floor_number))
-        sized = tuple(replace(draw,offering=choose_size(seeds,floor_number,draw.offering)) for draw in draws)
+        sized = tuple(replace(draw,offering=choose_size(seeds,floor_number,draw.offering,extended=extended,table_sizes=table_sizes)) for draw in draws)
         return InventoryPlan(order_draws(sized,order,seeds,floor_number))
     if not isfinite(density) or not 0 <= density <= 1:
         raise ValueError("Density must be a finite fraction from 0 to 1.")
@@ -95,7 +99,8 @@ def variable_inventory(seeds: GenerationSeeds, floor_number: int, floor: Experim
     while used < budget:
         if not bag:
             bag.extend(INVENTORY[int(i)] for i in rng.permutation(len(INVENTORY)))
-        offering = choose_size(seeds,floor_number,Offering(len(offerings)+1,bag.popleft()))
+        offering = choose_size(seeds,floor_number,Offering(len(offerings)+1,bag.popleft()),
+                               extended=extended,table_sizes=table_sizes)
         if used + area_of(offering) > budget:
             stop = offering
             break
@@ -210,12 +215,58 @@ def rectangular_score(floor: ExperimentFloor, kind: Kind, site: Site, placed: Se
 RectObserver = Callable[[Decision, Sequence[WeightedSite], PoseRejections], None]
 
 
+def evaluate_poses(floor: ExperimentFloor, offering: Offering, placed: Sequence[Placement], *,
+                   condition: Condition = Condition.SPATIAL, room_id: int | None = None,
+                   table_edges: bool = True, alignment: bool = False, rules: SpaceRules = SpaceRules(),
+                   rejected: PoseRejections | None = None,
+                   checkpoint: Callable[[], None] | None = None,
+                   contexts: dict[int, RoomSpace] | None = None
+                   ) -> tuple[list[WeightedSite], list[tuple[SpatialInfluence, ...]]]:
+    spaces = contexts if contexts is not None else {}
+    factors = {}
+    def visit(state: RoomAccess, site: Site) -> None:
+        if state.room.id not in spaces:
+            spaces[state.room.id] = RoomSpace(state, placed, rules)
+        factors[site] = spaces[state.room.id].score(Placement(offering, site), state.candidate_reached)
+
+    sites = legal_rectangular_sites(floor, offering, placed, room_id=room_id, rejected=rejected,
+                                    visit=visit if rules.enabled else None, checkpoint=checkpoint)
+    walkable = walkable_after(floor, placed)
+    matches = [rectangular_matches(offering.kind, site, placed, walkable,
+                                  table_edges=table_edges, alignment=alignment) for site in sites]
+    candidates = [rectangular_score(floor, offering.kind, site, placed, condition, sources)
+                  for site, sources in zip(sites, matches)]
+    if rules.enabled:
+        candidates = [replace(candidate, space=factors[candidate.site]) for candidate in candidates]
+    return candidates, matches
+
+
+def size_summary(size: tuple[int, int], prior: float, candidates: Sequence[WeightedSite]) -> SizeChoice:
+    anchors: dict[Position, float] = {}
+    total = sum(candidate.weight for candidate in candidates)
+    expected = 0.0
+    maximum = 0.0
+    for candidate in candidates:
+        quality = candidate.space.factor if candidate.space else 1.0
+        point = candidate.site.position
+        anchors[point] = max(anchors.get(point, 0.0), quality)
+        maximum = max(maximum, quality)
+        expected += candidate.weight * quality
+    best = sorted(anchors.values(), reverse=True)[:3]
+    return SizeChoice(size, prior, len(candidates), len(anchors), maximum,
+                      mean(best) if best else 0.0, expected / total if total else 0.0, 0.0)
+
+
 def generate_rectangular_layout(floor: ExperimentFloor, draws: Sequence[Draw], *,
                                 condition: Condition = Condition.SPATIAL,
                                 room_id: int | None = None, table_edges: bool = True,
                                 alignment: bool = False,
-                                observer: RectObserver | None = None) -> Layout:
-    placed: list[Placement] = []
+                                observer: RectObserver | None = None,
+                                rules: SpaceRules = SpaceRules(), size_policy: str = "original",
+                                table_sizes: tuple[tuple[int, int], ...] = (),
+                                initial: Sequence[Placement] = (),
+                                checkpoint: Callable[[], None] | None = None) -> Layout:
+    placed = list(initial)
     decisions: list[Decision] = []
     targets = {Kind.CHAIR: (Kind.DESK, Kind.WORKTABLE), Kind.WORKTABLE: (Kind.RANGE,)}
     if not table_edges:
@@ -223,24 +274,65 @@ def generate_rectangular_layout(floor: ExperimentFloor, draws: Sequence[Draw], *
     if alignment:
         targets[Kind.BOOKCASE] = (Kind.BOOKCASE,)
     for draw in draws:
+        if checkpoint:
+            checkpoint()
         kind = draw.offering.kind
+        offering = draw.offering
+        catalog = table_sizes if kind is Kind.WORKTABLE and table_sizes else sizes_for(kind, extended=True)
+        quantile = offering.size_quantile if isinstance(offering, SizedOffering) else None
+        choices: tuple[SizeChoice, ...] = ()
+        contexts: dict[int, RoomSpace] = {}
+        def evaluate(item: Offering, rejected: PoseRejections | None) -> tuple[list[WeightedSite], list[tuple[SpatialInfluence, ...]]]:
+            return evaluate_poses(floor, item, placed, condition=condition, room_id=room_id,
+                                  table_edges=table_edges, alignment=alignment, rules=rules,
+                                  rejected=rejected, checkpoint=checkpoint, contexts=contexts)
+
         rejected: PoseRejections | None = {} if observer else None
-        sites = legal_rectangular_sites(floor, draw.offering, placed, room_id=room_id, rejected=rejected)
-        walkable = walkable_after(floor, placed)
-        matches = [rectangular_matches(kind, site, placed, walkable, table_edges=table_edges,
-                                       alignment=alignment) for site in sites]
-        candidates = [rectangular_score(floor, kind, site, placed, condition, sources)
-                      for site,sources in zip(sites,matches)]
+        if size_policy in ("geometry", "feasible") and quantile is not None and len(catalog) > 1:
+            summaries = []
+            evaluated = []
+            for size in catalog:
+                item = SizedOffering(offering.id, kind, size, quantile)
+                reasons: PoseRejections | None = {} if observer else None
+                candidates, matches = evaluate(item, reasons)
+                summaries.append(size_summary(size, 1 / len(catalog), candidates))
+                evaluated.append((item, candidates, matches, reasons))
+            weights = [s.prior * (0.25 + 0.75 * s.suitability if size_policy == "geometry" else 1.0)
+                       if s.poses else 0.0 for s in summaries]
+            total = sum(weights)
+            choices = tuple(replace(s, probability=w / total if total else 0.0)
+                            for s, w in zip(summaries, weights))
+            if total:
+                target = quantile * total
+                accumulated = 0.0
+                chosen = max(i for i, w in enumerate(weights) if w > 0)
+                for i, weight in enumerate(weights):
+                    accumulated += weight
+                    if target < accumulated:
+                        chosen = i
+                        break
+                offering, candidates, matches, rejected = evaluated[chosen]
+            else:
+                offering, candidates, matches, rejected = next(
+                    row for row in evaluated if row[0].size == size_of(draw.offering))
+        else:
+            candidates, matches = evaluate(offering, rejected)
+            if size_policy == "independent" and quantile is not None:
+                # The independent draw is unconditional, including impossible sizes.
+                choices = (replace(size_summary(size_of(offering), 1 / len(catalog), candidates),
+                                   probability=1 / len(catalog)),)
         if candidates:
             decision = _select(candidates, draw)
         else:
-            w,h = size_of(draw.offering)
+            w, h = size_of(offering)
             decision = Decision(draw, None, None, 0, 0.0, f"No legal {w}×{h} {kind.value} pose.")
+        if offering != draw.offering or choices:
+            decision = replace(decision, resolved_offering=offering, size_choices=choices)
         if kind in targets:
-            decision = _record_spatial_opportunities(decision, candidates, matches, decisions, draws, targets)
+            decision = _record_spatial_opportunities(decision, candidates, matches, decisions, draws, targets, initial)
         if observer:
             observer(decision, candidates, rejected or {})
         decisions.append(decision)
         if decision.selected:
-            placed.append(Placement(draw.offering, decision.selected.site))
+            placed.append(Placement(offering, decision.selected.site))
     return Layout(tuple(placed), tuple(decisions))
