@@ -22,20 +22,20 @@ class RoomStyle:
 
 
 @dataclass(frozen=True)
-class RoomRecipe:
+class RoomFurnishings:
     style: RoomStyle
     furniture: tuple[Fixture, ...]
 
 
-RECIPES = {
-    "kitchen": RoomRecipe(
+FURNISHINGS = {
+    "kitchen": RoomFurnishings(
         style=RoomStyle(floor=FloorMaterial.WARM_STONE_1, wall=WallMaterial.WARM_BRICK_1),
         furniture=(
             Fixture(name="Kitchen oven", appearance=Appearance(SpriteId.KITCHEN_OVEN)),
             Fixture(name="Kitchen counter", appearance=Appearance(SpriteId.KITCHEN_COUNTER)),
         ),
     ),
-    "pantry": RoomRecipe(
+    "pantry": RoomFurnishings(
         style=RoomStyle(floor=FloorMaterial.WARM_STONE_1, wall=WallMaterial.WARM_BRICK_1),
         furniture=(entity_factories.pantry_cupboard,),
     ),
@@ -109,7 +109,7 @@ def wall_runs(
     base_map: BaseMap, tiles: frozenset[Position], approaches: set[Position], role: str
 ) -> list[tuple[Position, ...]]:
     """Find layouts with clear working faces and connected free tiles."""
-    fixture_count = len(RECIPES[role].furniture)
+    fixture_count = len(FURNISHINGS[role].furniture)
     available = tiles - approaches
     width, height = base_map.shape
     layouts = set()

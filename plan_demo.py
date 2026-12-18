@@ -8,6 +8,7 @@ from generation_seeds import GenerationSeeds, Stream, choose_seed, parse_seed
 from maze.basemap import BaseMap, Position
 from maze.create import TOWER_BOX_SIZE, TOWER_SHAPE, TOWER_STORIES, tower
 from room_planner import FloorAnalysis, RoomAnalysis, analyze_floor
+from room_recipes import RECIPES, eligible_recipes
 
 
 def _label_tiles(room: RoomAnalysis, reserved: set[Position]) -> tuple[Position, ...]:
@@ -102,6 +103,12 @@ def _print_room(room: RoomAnalysis) -> None:
         print(f"  {run.side} {len(run.tiles):>2} tiles, {run.tiles[0]} to {run.tiles[-1]}")
     if not room.wall_runs:
         print("  none")
+    print("Recipe candidates (basic space requirements)")
+    for recipe_id in eligible_recipes(room):
+        recipe = RECIPES[recipe_id]
+        first, last = recipe.formality
+        rank = first.name.lower() if first == last else f"{first.name.lower()} to {last.name.lower()}"
+        print(f"  {recipe_id}: {recipe.function.value}, {rank}, {recipe.access.value}. {recipe.cue}.")
 
 
 def main() -> None:

@@ -9,7 +9,7 @@ import entity_factories
 from game_map import GameMap
 from generation_seeds import GenerationSeeds, Stream
 from maze import basemap
-from room_plans import RECIPES, RoomPlan, RoomStyle, plan_kitchen_neighborhood
+from room_plans import FURNISHINGS, RoomPlan, RoomStyle, plan_kitchen_neighborhood
 
 if TYPE_CHECKING:
     from engine import Engine
@@ -173,8 +173,8 @@ def populate_rooms(
         if plan is None:
             place_entities(room, dungeon, floor, rng, spawn_monsters=room not in quiet_rooms)
             continue
-        recipe = RECIPES[plan.role]
-        for fixture, position in zip(recipe.furniture, plan.furniture):
+        furnishings = FURNISHINGS[plan.role]
+        for fixture, position in zip(furnishings.furniture, plan.furniture):
             fixture.spawn(dungeon, *position)
 
 
@@ -211,7 +211,7 @@ def style_rooms(
         wall = wall_materials[rng.integers(len(wall_materials))]
         plan = room_plans.get(room.id)
         room_styles[room.id] = (
-            RoomStyle(floor, wall) if plan is None else RECIPES[plan.role].style
+            RoomStyle(floor, wall) if plan is None else FURNISHINGS[plan.role].style
         )
     return room_styles
 

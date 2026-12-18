@@ -76,6 +76,14 @@ hall can be equally splendid. A through route belongs in the audience hall.
 Apply a separate access rule for private destinations, public circulation,
 servants' work and restricted areas. A modest room can still be public.
 
+The initial [room recipes](../src/room_recipes.py) describe the kitchen,
+pantry, mess, banquet hall and a plain hall using these three dimensions.
+Their minimum room and furnishing sizes are early feasibility estimates.
+The planner will combine the eligible recipes with context and weighted
+affinities. Furnishing and resident choices are semantic descriptions for
+later realization. The room inspection demo lists candidates that pass the
+basic size check before any roles are assigned.
+
 ## Planning a floor
 
 1. **Measure each room.** Keep its ID, tiles, bounds, usable wall runs,
