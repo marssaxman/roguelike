@@ -3,7 +3,9 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image
+from tcod.tileset import Tileset
 
 import graphics
 from art_ids import Facing, FloorMaterial, SpriteId, WallMaterial
@@ -11,7 +13,7 @@ from art_pack import BUNDLED, COOZ, ODDBALL, Frame, Sheet, load_atlas, load_font
 from components.appearance import Appearance
 
 
-def _frame_pixels(frame: Frame) -> np.ndarray:
+def _frame_pixels(frame: Frame) -> NDArray[np.uint8]:
     size = frame.sheet.cell_px
     row, col = divmod(frame.cell, frame.sheet.columns)
     atlas = load_atlas(frame.sheet)
@@ -51,7 +53,7 @@ class GraphicsTests(TestCase):
 
         del oddball[ord("╔")]
 
-        def load_with_missing_corner(source):
+        def load_with_missing_corner(source: Sheet) -> Tileset:
             return oddball if source == ODDBALL else load_font(source)
 
         with patch.object(graphics, "load_font", side_effect=load_with_missing_corner):

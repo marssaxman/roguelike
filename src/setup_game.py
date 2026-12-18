@@ -7,6 +7,7 @@ from functools import lru_cache
 from typing import Optional
 
 import numpy as np
+from numpy.typing import NDArray
 import tcod
 from PIL import Image, ImageOps
 from tcod import libtcodpy
@@ -30,7 +31,7 @@ BOB_WELCOME = "Hey, what the fablocks are you doing in my dungeon? Get out of it
 
 
 @lru_cache(maxsize=1)
-def _fit_menu_background(columns: int, rows: int) -> np.ndarray:
+def _fit_menu_background(columns: int, rows: int) -> NDArray[np.uint8]:
     """Fit the full passage into the menu's 2-by-2 semigraphics cells."""
     fitted = ImageOps.pad(
         Image.fromarray(background_image), (2 * columns, 2 * rows),

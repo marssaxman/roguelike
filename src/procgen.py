@@ -184,7 +184,7 @@ def populate_lair(
     dungeon: GameMap,
     rooms: List[basemap.Room],
     rng: np.random.Generator
-):
+) -> None:
     # Take Bob's savings in the room furthest from the stairs.
     # We know there are only three rooms in the lair, so the room which does
     # not have the stairs, and has only one connection, must be the one.

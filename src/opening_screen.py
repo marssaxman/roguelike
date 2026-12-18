@@ -5,6 +5,7 @@ from textwrap import wrap
 from typing import TYPE_CHECKING
 
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image, ImageChops, ImageEnhance, ImageOps
 from tcod.event import KeyDown, KeySym
 from tcod.sdl.render import Renderer, Texture
@@ -47,7 +48,7 @@ def _lettering(welcome: str, tileset: Tileset) -> Image.Image:
 
 
 class OpeningScreen(BaseEventHandler):
-    def __init__(self, engine: Engine, welcome: str, menu: BaseEventHandler, background: np.ndarray) -> None:
+    def __init__(self, engine: Engine, welcome: str, menu: BaseEventHandler, background: NDArray[np.uint8]) -> None:
         self._engine = engine
         self._welcome = welcome
         self._menu = menu

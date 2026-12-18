@@ -13,7 +13,7 @@ class Mechanism(BaseComponent):
     """A mechanism can be operated by an actor to perform an effect."""
     parent: Fixture
 
-    def __init__(self):
+    def __init__(self) -> None:
         pass
 
     def operate(self, entity: Actor) -> None:

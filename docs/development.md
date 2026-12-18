@@ -53,11 +53,11 @@ later runs.
 ./test.sh
 ```
 
-`./check.sh` checks all Python modules under `src/` and `tests/`, plus the
-standalone `maze_demo.py` and `plan_demo.py`. It checks function bodies even
-where signatures are still untyped. The core modules named in [mypy.ini](../mypy.ini) also require
-typed signatures and explicit generic arguments, and flag unexpected `Any`
-returns. The checker uses the installed NumPy and tcod types. It allows missing
+`./check.sh` checks all Python modules under `src/` and `tests/`, plus
+Python scripts at the repository root. The [mypy configuration](../mypy.ini)
+requires typed signatures and explicit generic arguments, and flags unexpected
+`Any` returns throughout the project. The checker uses the installed NumPy
+and tcod types. It allows missing
 type information from older supported Pillow releases.
 [Pillow 10.3 release notes](https://pillow.readthedocs.io/en/stable/releasenotes/10.3.0.html#type-hints)
 

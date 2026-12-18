@@ -14,7 +14,8 @@ Pass the generated TowerMap to render_tower.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from typing import overload
 
 import numpy as np
 from numpy.typing import NDArray
@@ -93,7 +94,19 @@ def _entrance_view(levels: Sequence[BaseMap], exterior_door: Position) -> tuple[
     return rotations[best], min(pitches[best], 1.5)
 
 
-def _project(x, y, z, slope):
+@overload
+def _project(x: int, y: int, z: float, slope: float) -> tuple[int, float]: ...
+
+
+@overload
+def _project(
+    x: NDArray[np.intp], y: NDArray[np.intp], z: float, slope: float,
+) -> tuple[NDArray[np.intp], NDArray[np.float64]]: ...
+
+
+def _project(
+    x: int | NDArray[np.intp], y: int | NDArray[np.intp], z: float, slope: float,
+) -> tuple[int | NDArray[np.intp], float | NDArray[np.float64]]:
     """Project a corner. Works on whole arrays for framing and scalars for drawing.
 
     Step in +x and you go right and down. Step in +y and you go left and
@@ -103,7 +116,10 @@ def _project(x, y, z, slope):
     return x - y, (x + y) * slope - z
 
 
-def _frame(floors, cut, slope, width, height):
+def _frame(
+    floors: Sequence[tuple[NDArray[np.uint8], NDArray[np.uint8]]],
+    cut: int | None, slope: float, width: int, height: int,
+) -> tuple[float, float, float]:
     """Find one scale and origin for the entire visible stack."""
     bounds = []
     for story, (grid, _) in enumerate(floors):
@@ -132,7 +148,11 @@ def _frame(floors, cut, slope, width, height):
     return scale, origin_x, origin_y
 
 
-def _draw_face(draw, point, u, v, slope, side, rise, along_wall, entrance, opened):
+def _draw_face(
+    draw: ImageDraw.ImageDraw, point: Callable[[float, float], tuple[int, int]],
+    u: float, v: float, slope: float, side: int, rise: float,
+    along_wall: int, entrance: bool, opened: bool,
+) -> None:
     """Paint one tile-wide facade from the roofline down.
 
     (u, v) is the back corner of the block's top. The front corner is
@@ -143,7 +163,7 @@ def _draw_face(draw, point, u, v, slope, side, rise, along_wall, entrance, opene
     front_y = v + 2 * slope
     side_y = v + slope
 
-    def band(start, stop, color):
+    def band(start: float, stop: float, color: str) -> None:
         # Offsets are measured DOWN from the roof, in the same units as HEIGHT.
         draw.polygon([
             point(u, front_y + start),
@@ -228,7 +248,7 @@ def render_tower(
         image = Image.new("RGB", canvas, background)
     draw = ImageDraw.Draw(image)
 
-    def point(u, v):
+    def point(u: float, v: float) -> tuple[int, int]:
         # Round only here, so two polygons sharing a vertex agree on its pixel.
         return round(origin_x + scale * u), round(origin_y + scale * v)
 
