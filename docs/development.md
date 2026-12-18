@@ -169,6 +169,21 @@ can take a few minutes. Begin with the upper-floor examples or inspect the
 [revealed report](furnishing-experiment-2-results.md) contains the measured
 outcomes and replay settings.
 
+### Tower Lab
+
+The interactive furnishing debugger uses the existing experimental
+generator and displays its exact decision fields. Launch it from the
+repository root.
+
+```sh
+venv/bin/python tower_lab.py
+venv/bin/python tower_lab.py --seed 6 --floor 9 --condition spatial
+```
+
+See [Tower Lab](tower-lab.md) for generation controls, playback, tile
+inspection, field legends, screenshots and observation measurements.
+The terminal demo remains available for reproducible comparisons.
+
 ### Geometry audit
 
 To audit the geometry across seeds 1–100, run

@@ -1,9 +1,9 @@
 """Sequential experimental furnishing on a measured floor."""
 
 from collections import Counter, deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from enum import Enum
+from enum import Enum, IntEnum
 from itertools import combinations
 from math import isfinite, pow, prod
 from time import perf_counter
@@ -27,6 +27,20 @@ class Condition(str, Enum):
     ARCHITECTURE = "architecture"
     AFFINITY = "affinity"
     SPATIAL = "spatial"
+
+
+class Rejection(IntEnum):
+    OUTSIDE_ROOM = 1
+    OCCUPIED = 2
+    LANDING = 3
+    PROTECTED = 4
+    WORKING_FACE = 5
+    UNREACHABLE_ROOM = 6
+    UNREACHABLE_SEAT = 7
+    NEEDS_WALL = 8
+    NO_FREE_FACE = 9
+    BLOCKS_ACCESS = 10
+    UNREACHABLE_FACE = 11
 
 
 DEFAULT_CONDITIONS = (Condition.ARCHITECTURE, Condition.AFFINITY)
@@ -273,7 +287,8 @@ def _wall_faces(room: RoomAnalysis) -> dict[Position, set[Position]]:
     return faces
 
 
-def legal_sites(floor: ExperimentFloor, kind: Kind, placed: Sequence[Placement]) -> tuple[Site, ...]:
+def legal_sites(floor: ExperimentFloor, kind: Kind, placed: Sequence[Placement], *,
+                rejected: dict[Position, Rejection] | None = None) -> tuple[Site, ...]:
     """Enumerate unique sites, preserving local approaches and all working faces."""
     occupied = {item.site.position for item in placed}
     blockers = {item.site.position for item in placed if item.offering.kind is not Kind.CHAIR}
@@ -284,29 +299,49 @@ def legal_sites(floor: ExperimentFloor, kind: Kind, placed: Sequence[Placement])
         required = (floor.landings | floor.approaches) & room.tiles
         required |= frozenset(item.site.working_face for item in placed if item.site.room_id == room_id)
         if not required or not required.issubset(free):
+            if rejected is not None:
+                rejected.update((p, Rejection.UNREACHABLE_ROOM) for p in room.tiles)
             continue
         start = min(required)
         current, _ = _walk(start, free)
         if not required.issubset(current):
+            if rejected is not None:
+                rejected.update((p, Rejection.UNREACHABLE_ROOM) for p in room.tiles)
             continue
         candidates = room.tiles - occupied - floor.landings
+        if rejected is not None:
+            rejected.update((p, Rejection.OCCUPIED) for p in room.tiles & occupied)
+            rejected.update((p, Rejection.LANDING) for p in room.tiles & floor.landings)
         if kind is Kind.CHAIR:
             sites.extend(Site(room_id, position, position) for position in sorted(candidates & current.keys()))
+            if rejected is not None:
+                rejected.update((p, Rejection.UNREACHABLE_SEAT) for p in candidates - current.keys())
             continue
+        if rejected is not None:
+            rejected.update((p, Rejection.PROTECTED) for p in candidates & protected)
+            rejected.update((p, Rejection.WORKING_FACE) for p in candidates & (required - protected))
         wall_faces = _wall_faces(room) if kind in WALL_KINDS else None
         for position in sorted(candidates - protected - required):
             if wall_faces is not None:
                 faces = wall_faces.get(position, set())
+                if not faces and rejected is not None:
+                    rejected[position] = Rejection.NEEDS_WALL
+                    continue
             else:
                 x, y = position
                 faces = {(x + dx, y + dy) for _, dx, dy in SIDES}
             remaining = free - {position}
             if not faces.intersection(remaining):
+                if rejected is not None:
+                    rejected[position] = Rejection.NO_FREE_FACE
                 continue
             reachable, _ = _walk(start, remaining)
             available = faces.intersection(reachable)
             if required.issubset(reachable) and available:
                 sites.append(Site(room_id, position, min(available)))
+            elif rejected is not None:
+                rejected[position] = (Rejection.BLOCKS_ACCESS if not required.issubset(reachable)
+                                      else Rejection.UNREACHABLE_FACE)
     return tuple(sites)
 
 
@@ -463,6 +498,14 @@ def strongest_spatial(matches: Sequence[SpatialInfluence]) -> tuple[SpatialInflu
     return tuple(best[kind] for kind in sorted(best))
 
 
+def score_site(floor: ExperimentFloor, kind: Kind, site: Site, placed: Sequence[Placement],
+               preferences: Mapping[Kind, Mapping[Kind, float]], matches: Sequence[SpatialInfluence],
+               spatial: bool) -> WeightedSite:
+    return WeightedSite(site, architectural_factors(floor, kind, site),
+                        affinity_influences(floor.analysis, kind, site, placed, preferences),
+                        strongest_spatial(matches), spatial)
+
+
 def _select(candidates: Sequence[WeightedSite], draw: Draw) -> Decision:
     """Use the preassigned quantile and retain draw-time evidence."""
     total = sum(candidate.weight for candidate in candidates)
@@ -527,6 +570,7 @@ def generate_layout(
     floor: ExperimentFloor, draws: Sequence[Draw], *,
     affinities: Mapping[Kind, Mapping[Kind, float]] | None = None,
     spatial: bool = False, inspect_spatial: bool = False,
+    observer: Callable[[Decision, Sequence[WeightedSite], Mapping[Position, Rejection]], None] | None = None,
 ) -> Layout:
     """Place each offering once, with optional furniture affinities."""
     preferences = affinities if affinities is not None else {}
@@ -539,7 +583,8 @@ def generate_layout(
     for draw in draws:
         kind = draw.offering.kind
         observe = (spatial or inspect_spatial) and kind in SPATIAL_TARGETS
-        sites = legal_sites(floor, kind, placed)
+        rejected: dict[Position, Rejection] | None = {} if observer is not None else None
+        sites = legal_sites(floor, kind, placed, rejected=rejected)
         if not sites:
             if kind is Kind.CHAIR:
                 reason = "No unoccupied reachable seat outside the landings."
@@ -550,6 +595,8 @@ def generate_layout(
             decision = Decision(draw, None, None, 0, 0.0, reason)
             if observe:
                 decision = _record_spatial_opportunities(decision, (), (), decisions, draws)
+            if observer is not None:
+                observer(decision, (), rejected or {})
             decisions.append(decision)
             continue
         walkable = floor.walkable
@@ -557,14 +604,14 @@ def generate_layout(
             walkable = walkable - {item.site.position for item in placed if item.offering.kind is not Kind.CHAIR}
         all_matches = [spatial_matches(kind, site, placed, walkable) if observe else () for site in sites]
         candidates = [
-            WeightedSite(site, architectural_factors(floor, kind, site),
-                         affinity_influences(floor.analysis, kind, site, placed, preferences),
-                         strongest_spatial(matches), spatial)
+            score_site(floor, kind, site, placed, preferences, matches, spatial)
             for site, matches in zip(sites, all_matches)
         ]
         decision = _select(candidates, draw)
         if observe:
             decision = _record_spatial_opportunities(decision, candidates, all_matches, decisions, draws)
+        if observer is not None:
+            observer(decision, candidates, rejected or {})
         decisions.append(decision)
         assert decision.selected is not None
         placed.append(Placement(draw.offering, decision.selected.site))
