@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 
 import argparse
-from collections.abc import Sequence
 from pathlib import Path
 import sys
 
@@ -12,7 +11,8 @@ from numpy.typing import NDArray
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from generation_seeds import GenerationSeeds, Stream, choose_seed, parse_seed
 from maze import create, render
-from maze.basemap import BaseMap
+from maze.basemap import BaseMap, Position
+from maze.towermap import TowerMap
 
 
 SPACE = 0x0020
@@ -43,7 +43,7 @@ WHITE_SQUARE_CONTAINING_BLACK_SMALL_SQUARE = 0x25A3
 GEAR = 0x2699
 BLACK_LARGE_SQUARE = 0x2B1B
 
-def to_chars(maze: BaseMap, level: int) -> NDArray[np.uint32]:
+def to_chars(maze: BaseMap, exterior_door: Position | None = None) -> NDArray[np.uint32]:
     grid = np.full(shape=maze.shape, dtype=np.uint32, fill_value=SPACE)
     palette = render.Palette(
         void=SPACE,
@@ -72,15 +72,17 @@ def to_chars(maze: BaseMap, level: int) -> NDArray[np.uint32]:
     render.tiles(maze.tiles, grid, palette)
     if maze.entry:
         x,y = maze.entry
-        grid[x,y] = ord(">") if level > 0 else BOX_DRAWINGS_LIGHT_DIAGONAL_CROSS
+        grid[x,y] = ord(">")
     if maze.exit:
         x,y = maze.exit
         grid[x,y] = ord("<")
+    if exterior_door is not None:
+        grid[exterior_door] = BOX_DRAWINGS_LIGHT_DIAGONAL_CROSS
     return grid
 
 
-def print_maze(maze: BaseMap, level: int) -> None:
-    text = to_chars(maze, level)
+def print_maze(maze: BaseMap, exterior_door: Position | None = None) -> None:
+    text = to_chars(maze, exterior_door)
     for y in range(maze.shape[1]):
         line = ""
         for x in range(maze.shape[0]):
@@ -88,9 +90,9 @@ def print_maze(maze: BaseMap, level: int) -> None:
         print(line)
 
 
-def print_tower(tower: Sequence[BaseMap]) -> None:
-    for level, maze in enumerate(tower):
-        print_maze(maze, level)
+def print_tower(tower: TowerMap) -> None:
+    for level, maze in enumerate(tower.levels):
+        print_maze(maze, tower.exterior_door if level == 0 else None)
         line = ""
         for x in range(maze.shape[0]):
             line += "-"
@@ -153,5 +155,5 @@ if __name__ == '__main__':
             box_size=box_size,
             rng=rng
         )
-        print_maze(maze, 1)
+        print_maze(maze)
 

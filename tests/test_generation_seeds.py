@@ -9,9 +9,10 @@ from unittest.mock import patch
 
 import numpy as np
 
+from art_ids import SpriteId
 from engine import Engine
 from generation_seeds import GENERATOR_REVISION, GenerationSeeds, parse_seed
-from maze.basemap import BaseMap
+from maze.basemap import BaseMap, Tile
 from procgen import style_rooms
 from room_plans import RoomPlan, RoomStyle
 from setup_game import new_game
@@ -30,7 +31,6 @@ def _physical_state(engine: Engine) -> str:
             list(floor.base_map.tiles.flat),
             floor.entry_location,
             floor.exit_location,
-            floor.starting_location,
             sorted((room.id, sorted(room.tiles()), sorted(room.connection_ids())) for room in floor.base_map.rooms),
             sorted((wall.a, wall.b, sorted(wall.tiles()), wall.doorway) for wall in floor.base_map.walls),
             sorted(floor.room_plans.items()),
@@ -39,7 +39,7 @@ def _physical_state(engine: Engine) -> str:
         )
         for floor in engine.game_world.tower
     ]
-    return _digest((floors, engine.rng.bit_generator.state))
+    return _digest((floors, engine.game_world.base_tower.exterior_door, engine.rng.bit_generator.state))
 
 
 def _decoration(engine: Engine) -> list[str]:
@@ -47,6 +47,24 @@ def _decoration(engine: Engine) -> list[str]:
 
 
 class GenerationSeedTests(TestCase):
+    def test_tower_door_and_floor_entries_are_distinct(self) -> None:
+        engine = new_game(seed=42)
+        world = engine.game_world
+        base_tower = world.base_tower
+        ground = base_tower.levels[0]
+        self.assertEqual(base_tower.exterior_door, (43, 0))
+        self.assertEqual(ground.entry, (43, 1))
+        self.assertEqual((engine.player.x, engine.player.y), ground.entry)
+        self.assertIs(ground.tiles[base_tower.exterior_door], Tile.WALL)
+        doors = [entity for entity in engine.game_map.entities if entity.appearance.sprite is SpriteId.ENTRANCE]
+        self.assertEqual([(door.x, door.y) for door in doors], [base_tower.exterior_door])
+        for level, game_map in zip(base_tower.levels, world.tower):
+            assert level.entry is not None
+            self.assertIs(level.tiles[level.entry], Tile.FLOOR)
+            self.assertIs(game_map.base_map, level)
+        for lower, upper in zip(base_tower.levels, base_tower.levels[1:]):
+            self.assertEqual(lower.exit, upper.entry)
+
     def _run_python(self, *args: str, hash_seed: str = "1") -> str:
         result = subprocess.run(
             [sys.executable, *args],
@@ -87,7 +105,7 @@ import sys
 from maze_demo import print_tower
 from setup_game import new_game
 world = new_game(seed=int(sys.argv[1])).game_world
-print_tower([floor.base_map for floor in world.tower])
+print_tower(world.base_tower)
 """
         for seed in ("0", "42"):
             with self.subTest(seed=seed):

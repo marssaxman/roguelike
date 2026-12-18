@@ -8,6 +8,7 @@ from numpy.typing import NDArray
 from . import offgrid
 from . import basemap
 from . import connect
+from .towermap import TowerMap
 
 Rectangle = tuple[int, int, int, int]
 RoomGrid = NDArray[np.uint]
@@ -161,7 +162,7 @@ def tower(
     stories: int | np.uint, # minimum 1
     box_size: int | np.uint = np.uint(8), # minimum 3
     rng: np.random.Generator = np.random.default_rng(),
-) -> List[basemap.BaseMap]:
+) -> TowerMap:
     assert stories > 0
     width, height = shape
     assert width >= 8 and height >= 8
@@ -227,5 +228,5 @@ def tower(
     # We generate floors from the top down, appending each one as we create
     # it, but we want to start the game on the bottom floor and move upward.
     levels.reverse()
-    connect.entrance(levels[0], rng)
-    return levels
+    exterior_door = connect.entrance(levels[0], rng)
+    return TowerMap(levels, exterior_door)

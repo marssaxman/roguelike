@@ -175,8 +175,8 @@ class TurnResolutionTests(TestCase):
     def test_stairs_refresh_the_destination_before_enemies_act(self) -> None:
         origin = self.make_map()
         destination = self.make_map()
-        origin.exit_location = (5, 4)
-        destination.entry_location = (2, 2)
+        origin.base_map.exit = (5, 4)
+        destination.base_map.entry = (2, 2)
         entity_factories.upward_stairs.spawn(origin, 5, 4)
         entity_factories.orc.spawn(destination, 3, 2)
         world = GameWorld.__new__(GameWorld)

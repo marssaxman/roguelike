@@ -12,6 +12,7 @@ import opening_screen
 import setup_game
 from input_handlers import MainGameEventHandler
 from maze.basemap import BaseMap, Tile
+from maze.towermap import TowerMap
 from tower_view import render_tower
 
 
@@ -65,7 +66,7 @@ class OpeningScreenTests(TestCase):
             opening.draw(renderer, tileset)
             self.assertEqual(generate.call_count, 1)
             self.assertEqual(render.call_count, 1)
-            self.assertIs(render.call_args.args[0], tower)
+            self.assertIs(render.call_args.args[0], engine.game_world.base_tower)
             self.assertIsNone(render.call_args.kwargs["background"])
             self.assertEqual(renderer.upload_texture.call_count, 2)
 
@@ -77,7 +78,7 @@ class OpeningScreenTests(TestCase):
             self.assertIs(gameplay.engine, engine)
             self.assertIs(engine.game_map, tower[0])
             self.assertEqual(engine.game_world.current_floor, 1)
-            self.assertEqual((engine.player.x, engine.player.y), tower[0].starting_location)
+            self.assertEqual((engine.player.x, engine.player.y), tower[0].base_map.entry)
             self.assertEqual(engine.rng.bit_generator.state, rng_state)
 
     def test_entrance_wall_sets_the_rotation_even_off_center(self) -> None:
@@ -88,13 +89,14 @@ class OpeningScreenTests(TestCase):
 
         for entry_y, rotation in ((1, 2), (4, 0)):
             with self.subTest(entry_y=entry_y):
-                ground.entry = (3, entry_y)
-                portrait = render_tower([ground], (192, 144))
-                expected = render_tower([ground], (192, 144), rotation=rotation)
+                ground.entry = (3, 2 if entry_y == 1 else 3)
+                tower = TowerMap([ground], (3, entry_y))
+                portrait = render_tower(tower, (192, 144))
+                expected = render_tower(tower, (192, 144), rotation=rotation)
                 np.testing.assert_array_equal(portrait, expected)
                 self.assertTrue(np.all(portrait == (22, 27, 35), axis=-1).any())
 
-        overlay = render_tower([ground], (192, 144), background=None)
+        overlay = render_tower(TowerMap([ground], (3, 4)), (192, 144), background=None)
         self.assertEqual(overlay.shape, (144, 192, 4))
         self.assertEqual(overlay[0, 0, 3], 0)
         self.assertTrue((overlay[..., 3] == 255).any())

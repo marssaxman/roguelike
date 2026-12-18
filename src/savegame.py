@@ -16,6 +16,7 @@ from engine import Engine
 from entity import Actor
 from game_map import GameMap
 from game_world import GameWorld
+from maze.towermap import TowerMap
 
 
 SAVE_FILENAME = "savegame.sav"
@@ -30,7 +31,7 @@ class SaveError(ValueError):
 
 
 def load_game(filename: str | Path) -> Engine:
-    """Read a versioned save or an older snapshot made with the art catalog."""
+    """Read a versioned save or a compatible unversioned snapshot."""
     data = Path(filename).read_bytes()
     if data.startswith(_MAGIC) and len(data) >= _HEADER.size:
         _, version = _HEADER.unpack_from(data)
@@ -77,6 +78,8 @@ def _restore(snapshot: object) -> Engine:
         if (
             not isinstance(world, GameWorld) or world.engine is not engine
             or not 1 <= world.current_floor <= len(world.tower) or world.tower[world.current_floor - 1] is not active
+            or not isinstance(getattr(world, "base_tower", None), TowerMap)
+            or len(world.base_tower.levels) != len(world.tower)
         ):
             raise SaveError("The save has an invalid tower or current floor.")
         floors = world.tower
@@ -95,6 +98,8 @@ def _restore(snapshot: object) -> Engine:
             for style in floor.room_styles.values()
         ):
             raise SaveError("The save requires a different art catalog.")
+    if world is not None and any(base is not floor.base_map for base, floor in zip(world.base_tower.levels, floors)):
+        raise SaveError("The saved tower and its floors disagree.")
     engine.update_fov(record_exploration=False)
     return engine
 

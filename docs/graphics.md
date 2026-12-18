@@ -82,9 +82,9 @@ burglar's half-finished trip.
 
 The local save uses a version header followed by a compressed Python object
 snapshot. Version 1 stores the generated castle and its changes with the
-existing room, sprite and material IDs. The reader also accepts unversioned
-snapshots from the art catalog era. Changes to serialized classes may need
-a migration for older snapshots.
+existing room, sprite and material IDs, including the `TowerMap` geometry.
+The reader also accepts unversioned snapshots with compatible data structures.
+Changes to serialized classes may need a migration for older snapshots.
 
 The writer reads and validates a temporary file in the same directory before
 atomically replacing the previous save. Continue reports unsupported versions

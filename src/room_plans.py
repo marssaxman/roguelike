@@ -10,6 +10,7 @@ from components.appearance import Appearance
 from entity import Fixture
 import entity_factories
 from maze.basemap import BaseMap, Position, Tile
+from room_planner import analyze_floor
 
 CARDINAL = ((0, -1), (1, 0), (0, 1), (-1, 0))
 
@@ -48,44 +49,25 @@ class RoomPlan:
 
 
 def plan_kitchen_neighborhood(
-    base_map: BaseMap, start: Position, rng: Generator
+    base_map: BaseMap, rng: Generator, *, exterior_door: Position
 ) -> dict[int, RoomPlan]:
     """Find a kitchen and a directly connected pantry near the entrance."""
     rooms = {room.id: room for room in base_map.rooms}
-    start_id = next(room.id for room in rooms.values() if start in room.tiles())
-    stair_id = next((room.id for room in rooms.values() if base_map.exit in room.tiles()), None)
-    distances = {start_id: 0}
-    previous: dict[int, int | None] = {start_id: None}
-    pending = deque([start_id])
-    while pending:
-        room_id = pending.popleft()
-        for neighbor in sorted(rooms[room_id].connection_ids() - distances.keys()):
-            distances[neighbor] = distances[room_id] + 1
-            previous[neighbor] = room_id
-            pending.append(neighbor)
-
+    analysis = analyze_floor(base_map, exterior_door=exterior_door)
+    stair_id = analysis.destination_room if base_map.exit is not None else None
+    distances = {
+        room_id: room.from_arrival for room_id, room in analysis.rooms.items() if room.from_arrival is not None
+    }
     # Keep the pantry an optional detour from a shortest route to the stairs.
-    stair_route = set()
-    room_id_on_route = stair_id
-    while room_id_on_route is not None:
-        stair_route.add(room_id_on_route)
-        room_id_on_route = previous.get(room_id_on_route)
-
-    approaches: dict[int, set[Position]] = {room_id: set() for room_id in rooms}
-    for wall in base_map.walls:
-        doorway = wall.doorway
-        if doorway is None:
-            continue
-        x, y = doorway
-        adjacent = {(x + dx, y + dy) for dx, dy in CARDINAL}
-        for room_id in (wall.a, wall.b):
-            if room_id in rooms:
-                approaches[room_id].update(adjacent & rooms[room_id].tiles())
+    stair_route = set(analysis.shortest_route) if stair_id is not None else set()
+    approaches = {
+        room_id: {edge.approach for edge in room.openings} for room_id, room in analysis.rooms.items()
+    }
 
     candidates = sorted(
         (
             room_id for room_id in distances
-            if room_id not in (start_id, stair_id) and not rooms[room_id].is_corridor()
+            if room_id not in (analysis.arrival_room, stair_id) and not rooms[room_id].is_corridor()
         ),
         key=lambda room_id: (distances[room_id], room_id),
     )

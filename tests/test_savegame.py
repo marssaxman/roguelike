@@ -59,6 +59,7 @@ def _run_state(engine: Engine) -> dict[str, object]:
     return {
         "generation": [engine.game_world.seed, engine.game_world.generator_revision, engine.game_world.decoration_variant],
         "floor": engine.game_world.current_floor,
+        "exterior_door": engine.game_world.base_tower.exterior_door,
         "maps": [_floor_state(floor) for floor in engine.game_world.tower],
         "visible": sha256(engine.game_map.visible.tobytes()).hexdigest(),
         "player": [engine.player.x, engine.player.y, engine.player.fighter.hp, engine.player.appearance.facing.value],

@@ -101,7 +101,7 @@ offending floor, room, or coordinate when available. Each seed has a
 ten-second timeout. An invariant failure gives the command a nonzero exit
 status, and the table summarizes the towers that passed.
 
-The audit checks room and tile connectivity, the exterior entrance,
+The audit checks room and tile connectivity, the exterior door and its adjacent ground-floor entry,
 aligned stair landings, and entry at one end of the three-room lair.
 Every walkable tile above the ground floor needs a non-void tile
 beneath it. The report counts wall tiles that extend over void.

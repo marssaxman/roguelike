@@ -32,7 +32,7 @@ class GameWorld:
         self.seed = seeds.seed
         self.generator_revision = GENERATOR_REVISION
         self.decoration_variant = seeds.decoration_variant
-        base_tower = maze.create.tower(
+        self.base_tower = maze.create.tower(
             shape=map_shape,
             box_size=maze.create.TOWER_BOX_SIZE,
             stories=tower_floors,
@@ -43,12 +43,13 @@ class GameWorld:
             engine=self.engine,
             floor=floor,
             seeds=seeds,
-        ) for floor, base_map in enumerate(base_tower, 1)]
+            exterior_door=self.base_tower.exterior_door if floor == 1 else None,
+        ) for floor, base_map in enumerate(self.base_tower.levels, 1)]
 
     def go_to_starting_level(self) -> None:
         game_map = self.tower[0]
-        assert game_map.starting_location is not None
-        x, y = game_map.starting_location
+        assert game_map.entry_location is not None
+        x, y = game_map.entry_location
         self.engine.player.place(x, y, game_map)
         self.engine.game_map = game_map
         self.current_floor = 1

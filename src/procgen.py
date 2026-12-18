@@ -132,7 +132,7 @@ def place_entities(
     )
     for entity in monsters + items:
         x, y = room.random_location(rng)
-        if (x, y) == dungeon.starting_location:
+        if (x, y) == dungeon.entry_location:
             continue
         if not any(entity.x == x and entity.y == y for entity in dungeon.entities):
             entity.spawn(dungeon, x, y)
@@ -143,6 +143,7 @@ def populate_rooms(
     rooms: List[basemap.Room],
     floor: int,
     rng: np.random.Generator,
+    *, exterior_door: basemap.Position | None,
 ) -> None:
     """Populate all of these rooms with appropriate entities for the level."""
     # Place stairs first so other entities have to make way for them
@@ -152,15 +153,13 @@ def populate_rooms(
     else:
         # this must be Bob's lair, at the top of the tower
         populate_lair(dungeon, rooms, rng)
-    if dungeon.entry_location:
-        x, y = dungeon.entry_location
-        if floor > 1:
-            entity_factories.downward_stairs.spawn(dungeon, x, y)
-        else:
-            entity_factories.door_outside.spawn(dungeon, x, y)
+    if exterior_door is not None:
+        entity_factories.door_outside.spawn(dungeon, *exterior_door)
+    elif dungeon.entry_location is not None:
+        entity_factories.downward_stairs.spawn(dungeon, *dungeon.entry_location)
     quiet_rooms: set[basemap.Room] = set()
     if floor == 1:
-        entrance_rooms = {room for room in rooms if dungeon.starting_location in room.tiles()}
+        entrance_rooms = {room for room in rooms if dungeon.entry_location in room.tiles()}
         planned_rooms = {room for room in rooms if room.id in dungeon.room_plans}
         quiet_rooms = entrance_rooms | planned_rooms
         other_rooms = [room for room in rooms if room not in quiet_rooms]
@@ -187,7 +186,7 @@ def populate_lair(
     # Take Bob's savings in the room furthest from the stairs.
     # We know there are only three rooms in the lair, so the room which does
     # not have the stairs, and has only one connection, must be the one.
-    arrival = dungeon.starting_location or dungeon.entry_location
+    arrival = dungeon.entry_location
     for room in rooms:
         if arrival in room.tiles():
             continue
@@ -223,22 +222,14 @@ def generate_dungeon(
     floor: int,
     *,
     seeds: GenerationSeeds,
+    exterior_door: basemap.Position | None = None,
 ) -> GameMap:
     """Generate a new dungeon map."""
     dungeon = GameMap(engine, base_map)
 
-    if floor == 1 and dungeon.entry_location is not None:
-        # The outside door is in a horizontal wall, one tile from the landing.
-        x, y = dungeon.entry_location
-        if dungeon.in_bounds(x, y + 1) and base_map.tiles[x, y + 1] == basemap.Tile.FLOOR:
-            dungeon.starting_location = (x, y + 1)
-        else:
-            assert y > 0 and base_map.tiles[x, y - 1] == basemap.Tile.FLOOR
-            dungeon.starting_location = (x, y - 1)
-
-    if floor == 1 and dungeon.starting_location is not None:
+    if exterior_door is not None:
         dungeon.room_plans = plan_kitchen_neighborhood(
-            base_map, dungeon.starting_location, seeds.rng(Stream.ROOM_PLANNING, floor=floor),
+            base_map, seeds.rng(Stream.ROOM_PLANNING, floor=floor), exterior_door=exterior_door,
         )
 
     dungeon.room_styles = style_rooms(base_map, dungeon.room_plans, seeds.rng(Stream.DECORATION, floor=floor))
@@ -246,6 +237,8 @@ def generate_dungeon(
     # Get only the non-corridor rooms.
     rooms = sorted((room for room in base_map.rooms if not room.is_corridor()), key=lambda room: room.id)
     # Populate each room with appropriate entities.
-    populate_rooms(dungeon, rooms, floor=floor, rng=seeds.rng(Stream.POPULATION, floor=floor))
+    populate_rooms(
+        dungeon, rooms, floor=floor, rng=seeds.rng(Stream.POPULATION, floor=floor), exterior_door=exterior_door,
+    )
 
     return dungeon

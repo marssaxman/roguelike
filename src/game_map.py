@@ -57,9 +57,6 @@ class GameMap:
         self._derive_terrain_masks()
         self.visible: NDArray[np.bool_] = np.full(shape, fill_value=False, order="F")
         self.explored: NDArray[np.bool_] = np.full(shape, fill_value=False, order="F")
-        self.exit_location = base_map.exit
-        self.entry_location = base_map.entry
-        self.starting_location: Optional[Tuple[int, int]] = None
         self.last_animate_time: float | None = None
         self.combat_effects: dict[tuple[int, int, int, int], tuple[float, bool]] = {}
 
@@ -88,6 +85,14 @@ class GameMap:
     @property
     def gamemap(self) -> GameMap:
         return self
+
+    @property
+    def entry_location(self) -> tuple[int, int] | None:
+        return self.base_map.entry
+
+    @property
+    def exit_location(self) -> tuple[int, int] | None:
+        return self.base_map.exit
 
     @property
     def actors(self) -> Iterator[Actor]:

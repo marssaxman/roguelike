@@ -3,11 +3,16 @@
 A guest can get from the banquet to the lord's study without passing through
 the scullery. A burglar might prefer the scullery.
 
-Generate the castle's layout, neighborhoods, furnishings and population
-together from seeded choices. Room function, formality, access and nearby
-activity influence those choices. A room recipe specifies constraints and
-probabilities for making a kind of room. Each application generates its
-own arrangement and population from the available space and context.
+The generator already produces a connected tower, and the first-floor
+prototype can pick a kitchen and an adjacent pantry and fit fixtures against
+their walls. The next goal is a furnished tower worth exploring on its own.
+Use generated openings for planning and traversal checks. Add live door
+behavior before building the encounter budget and resident behaviors.
+
+Room function, formality, access and nearby activity guide the seeded
+choices. A room recipe specifies what must fit and what can vary. The
+realized room plan gives furnishing, loot and later population a common
+description of the space.
 
 ## Preserve the building
 
@@ -19,11 +24,34 @@ floor, extra loops, vertically aligned stair sites and a preference for
 remote arrivals. Keep that achievement independently reproducible and
 inspectable. The original bottom-up design notes are part of its history.
 
+`TowerMap` holds the floors from the ground up and the exterior door's
+position. Every floor's `BaseMap.entry` is an interior arrival tile, including
+the player's initial position inside the front door. On stairs the lower
+floor's exit and upper floor's entry share coordinates.
+
 The new planner takes the completed geometry as input **after** the stairs
 and entrance have been chosen. Today's [dungeon builder](../src/procgen.py)
 chooses styles and populations largely independently. Give both a shared
 room plan. Save the realized plan and any later changes. A revised generator
 should affect a new run without rearranging a run in progress.
+
+## Inspect the plan before furnishing
+
+Put the role planner in its own top-level `room_planner` module under `src`.
+Use a `BaseMap` with its entry and exit, and pass the exterior door when
+analyzing the ground floor. Add the floor's place in the tower and the seeded
+room planning stream when assigning roles. Return a `FloorPlan` keyed
+by the original room IDs. It records roles, formality, access, landmarks and
+routes over the original geometry. Keep diagnostics available to the demo
+and keep art, furniture and game entities in the later realization step.
+
+Build a [terminal demo](../.tickets/rog-atpg.md) that uses the same tower
+parameters, planner and seed as the game. Start with room IDs on a floor
+map and a report of doorways, distances and key connections. Add role labels
+and route overlays as those stages land. For a selected room, show which
+facts and rules influenced the choice and whether it required a fallback.
+Use this view to tune the floor plan before building its furnishings.
+[Run the room analysis demo](development.md#reproduce-and-inspect-a-castle).
 
 ## Two axes and an access pattern
 
@@ -66,7 +94,11 @@ servants' work and restricted areas. A modest room can still be public.
    and important stairs with plausible circulation. For a private destination,
    include the threshold leading into its suite. Keep extra routes available
    for service traffic and exploration. Identify alternate paths that rejoin
-   this route a few rooms later.
+   this route a few rooms later. Plan with both the ascent to the treasure
+   and the return to the front door in mind. Give unavoidable connectors
+   enough clearance in either direction, and give optional branches a reason
+   to explore. A ceremonial approach and a back way can coexist on the same
+   floor without sharing the same level of formality.
 4. **Grow neighborhoods.** Visit constrained rooms first, then expand
    outward from assigned anchors. Discard recipes that violate a reserved
    role, required footprint or protected access. Weight the survivors using
@@ -76,12 +108,11 @@ servants' work and restricted areas. A modest room can still be public.
    Try a local swap or a new assignment on the offending path. Limit retries.
    A simple compatible hall or vestibule makes a useful fallback. Report any
    unmet preference with the seed, floor and room.
-6. **Realize the plan.** Sample materials and furnishing arrangements from
-   the room's eligible choices. Test movement, then draw residents and
-   objects from pools weighted by room function and local activity. Place
-   them on suitable free tiles and recheck the entire route up and back.
-   Keep encounter and decorative draws separate so a new tapestry leaves
-   occupants and stairs where they were.
+6. **Realize the plan.** Sample furnishing arrangements and materials from
+   the room's eligible choices. Add useful fixtures and a few finds to test
+   whether the spaces encourage exploration. Check movement after furnishing.
+   Keep room planning, decoration and future population draws separate so a
+   new tapestry leaves the layout, stairs and occupants where they were.
 
 ### Local choices
 
@@ -122,8 +153,9 @@ rules and weights when the results converge too often.
 - Check required destinations with each optional secret closed. If a lock
   is introduced, prove a way to obtain its key before crossing it.
 - Check the final terrain at tile scale too. Include actual diagonal rules,
-  objects operated by bumping, openable doors, and the free tile from which
-  a player can use a stair, container or outside door.
+  the space needed to approach ordinary doorways, and the free tile from
+  which a player can use a stair, container or outside door. Recheck those
+  journeys under the live door rules when they land.
 
 ## A real floor with proposed room names
 
@@ -195,10 +227,10 @@ Use actual free tiles and doors to decide what fits.
 
 Start by generating kitchen neighborhoods with nearby food storage and
 dining. Favor a public approach and a back way wherever the graph permits.
-Use a seed with a stocked cupboard to compare taking supplies under
-observation and taking them unseen. Revisit the emptied cupboard after
-changing floors. Across seeds, look for different room relationships,
-furnishing layouts and occupants while the kitchen remains recognizable.
+Use a seed with a stocked cupboard to see whether it draws you off the main
+route. Revisit the emptied cupboard after changing floors. Across seeds, look
+for different room relationships and furnishing layouts while the kitchen
+remains recognizable.
 
 Build out these twelve recognizable spaces in stages.
 
@@ -218,5 +250,13 @@ Build out these twelve recognizable spaces in stages.
 | Storeroom | Crates around a lane | Find cover or a hidden door |
 
 [Walk twenty layouts](../.tickets/rog-y6q8.md) before expanding the catalogue.
-Then [try the same kitchen three ways](../.tickets/rog-i4ka.md) once residents
-can react. Keep a seed whenever an arrangement produces a story worth telling.
+Apply the same recipes with [overlapping floor themes](../.tickets/rog-givv.md),
+from the gatehouse through the garrison and private wings to Bob's lair.
+[Audit 100 furnished towers](../.tickets/rog-elgk.md) for reachability from the
+entrance to the treasure and back. Review outliers for repeated arrangements,
+unclear room roles, and detours that lead nowhere interesting. Keep memorable
+seeds as well as failures.
+
+Once the furnished tower has passed that review and [interior doors](../.tickets/rog-mbih.md)
+work, use the room plans and thresholds to [budget encounters](../.tickets/rog-9ja7.md)
+and [try the same kitchen three ways](../.tickets/rog-i4ka.md).

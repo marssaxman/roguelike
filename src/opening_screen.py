@@ -76,7 +76,7 @@ class OpeningScreen(BaseEventHandler):
         if min(size) <= 0:
             return
         if self._images is None:
-            tower = self._engine.game_world.tower
+            tower = self._engine.game_world.base_tower
             portrait = Image.fromarray(render_tower(tower, PORTRAIT_SIZE, background=None))
             self._images = portrait, _lettering(self._welcome, tileset)
         if self._texture is None or size != (self._texture.width, self._texture.height):

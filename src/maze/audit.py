@@ -15,6 +15,7 @@ import numpy as np
 from generation_seeds import GENERATOR_REVISION, GenerationSeeds, Stream, parse_seed
 from .basemap import BaseMap, Position, Tile
 from .create import TOWER_BOX_SIZE, TOWER_SHAPE, TOWER_STORIES, tower
+from .towermap import TowerMap
 
 
 SEED_TIMEOUT = 10
@@ -53,15 +54,17 @@ def _tile_at(floor: BaseMap, position: Position) -> Tile:
     return floor.tiles[x, y] if 0 <= x < width and 0 <= y < height else Tile.VOID
 
 
-def _entrance_landing(floor: BaseMap) -> Position:
-    entrance = floor.entry
-    if entrance is None or _tile_at(floor, entrance) != Tile.WALL:
-        raise AuditError(f"floor 1 entrance {entrance} must be in an exterior wall")
-    x, y = entrance
-    for dy in (1, -1):
-        if _tile_at(floor, (x, y + dy)) == Tile.FLOOR and _tile_at(floor, (x, y - dy)) == Tile.VOID:
-            return x, y + dy
-    raise AuditError(f"floor 1 entrance {entrance} needs an interior landing opposite the void")
+def _check_entrance(floor: BaseMap, door: Position) -> Position:
+    entry = floor.entry
+    if _tile_at(floor, door) != Tile.WALL:
+        raise AuditError(f"floor 1 door {door} must be in an exterior wall")
+    x, y = door
+    if entry not in ((x, y + 1), (x, y - 1)) or entry is None or _tile_at(floor, entry) != Tile.FLOOR:
+        raise AuditError(f"floor 1 entry {entry} must be just inside the door {door}")
+    outside = x, 2 * y - entry[1]
+    if _tile_at(floor, outside) != Tile.VOID:
+        raise AuditError(f"floor 1 door {door} must face the void opposite its entry {entry}")
+    return entry
 
 
 def _measure_floor(
@@ -129,15 +132,16 @@ def _measure_floor(
     )
 
 
-def audit_tower(floors: Sequence[BaseMap]) -> list[FloorMeasurements]:
+def audit_tower(base_tower: TowerMap) -> list[FloorMeasurements]:
     """Check the normal game tower and measure each floor from its arrival."""
+    floors = base_tower.levels
     if len(floors) != TOWER_STORIES:
         raise AuditError(f"expected {TOWER_STORIES} floors, got {len(floors)}")
     for number, floor in enumerate(floors, start=1):
         if floor.shape != TOWER_SHAPE:
             raise AuditError(f"floor {number} shape {floor.shape} differs from {TOWER_SHAPE}")
 
-    arrivals = [_entrance_landing(floors[0])]
+    arrivals = [_check_entrance(floors[0], base_tower.exterior_door)]
     overhangs = [0]
     for upper_number, (lower, upper) in enumerate(zip(floors, floors[1:]), start=2):
         stair = upper.entry

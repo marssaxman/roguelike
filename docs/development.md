@@ -54,8 +54,8 @@ later runs.
 ```
 
 `./check.sh` checks all Python modules under `src/` and `tests/`, plus the
-standalone `maze_demo.py`. It checks function bodies even where signatures are
-still untyped. The core modules named in [mypy.ini](../mypy.ini) also require
+standalone `maze_demo.py` and `plan_demo.py`. It checks function bodies even
+where signatures are still untyped. The core modules named in [mypy.ini](../mypy.ini) also require
 typed signatures and explicit generic arguments, and flag unexpected `Any`
 returns. The checker uses the installed NumPy and tcod types. It allows missing
 type information from older supported Pillow releases.
@@ -76,6 +76,14 @@ The maze demo shows the same geometry with matching tower parameters.
 
 ```sh
 venv/bin/python maze_demo.py -s 42 -x 50 -y 50 --box_size 8 --stories 10
+```
+
+Use `plan_demo.py` to inspect room IDs, connections and distances before
+furnishing. Omit `--room` for a summary of every room on that floor.
+
+```sh
+venv/bin/python plan_demo.py --seed 42 --floor 9
+venv/bin/python plan_demo.py --seed 42 --floor 1 --room 14
 ```
 
 To audit the geometry across seeds 1–100, run

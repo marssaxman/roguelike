@@ -4,7 +4,7 @@ import numpy as np
 from numpy.random import Generator
 from numpy.typing import NDArray
 
-from .basemap import BaseMap, Builder, Room, Tile
+from .basemap import BaseMap, Builder, Position, Room, Tile
 
 def _collect_connections(builder: Builder, room_id: int, katamari: set[int]) -> None:
     if room_id in katamari:
@@ -229,9 +229,9 @@ def floors(above: BaseMap, below: BaseMap, rng: Generator) -> None:
     above.entry = (x, y)
     below.exit = (x, y)
 
-def entrance(level: BaseMap, rng: Generator) -> None:
+def entrance(level: BaseMap, rng: Generator) -> Position:
     """
-    Place an outside entrance point in this ground-floor level.
+    Return the outside door position and set the interior arrival tile.
     We want this to be a prominent, face-on door, so it must be placed in the
     perimeter wall on the top or the bottom of the tower. For gameplay reasons,
     select a random tile from the the rooms which are furthest from the exit.
@@ -256,4 +256,6 @@ def entrance(level: BaseMap, rng: Generator) -> None:
     # Pick any of the furthest wall tiles, at random.
     options = list(np.transpose(np.where(perimeter == np.max(perimeter))))
     x, y = map(int, rng.choice(options))
-    level.entry = x, y
+    level.entry = (x, y + 1) if upper[x, y] else (x, y - 1)
+    assert level.tiles[level.entry] == Tile.FLOOR
+    return x, y

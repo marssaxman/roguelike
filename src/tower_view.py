@@ -9,22 +9,19 @@ Requires NumPy and Pillow >= 9.1.0. Try these from the project root:
     python src/tower_view.py --seed 42 --size 100 --output exterior.png
     python src/tower_view.py --seed 42 --size 100 --cut 6 --output sixth.png
 
-Pass the existing bottom-up sequence of floor plans to render_tower.
+Pass the generated TowerMap to render_tower.
 """
 from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
 
 import numpy as np
 from numpy.typing import NDArray
 from PIL import Image, ImageDraw
 
-from maze.basemap import BaseMap, Tile
-
-if TYPE_CHECKING:
-    from game_map import GameMap
+from maze.basemap import BaseMap, Position, Tile
+from maze.towermap import TowerMap
 
 # Dimensions in drawing units, before fitting the whole tower to the screen.
 # A tile's diamond is 2 units wide and 2 * SLOPE high. A larger slope lets
@@ -41,11 +38,13 @@ WINDOW_OFFSET = 2
 
 # Private drawing codes. Zero in either array means there's nothing to draw.
 WALL, FLOOR, DOOR = 1, 2, 3
-ENTRY, EXIT = 1, 2
+ENTRY, EXIT, EXTERIOR_DOOR = 1, 2, 3
 CUT_COLORS = {WALL: "#ffe4ab", FLOOR: "#46606a", DOOR: "#db9553"}
 
 
-def _prepare_floor(level: BaseMap, rotation: int) -> tuple[NDArray[np.uint8], NDArray[np.uint8]]:
+def _prepare_floor(
+    level: BaseMap, rotation: int, exterior_door: Position | None = None,
+) -> tuple[NDArray[np.uint8], NDArray[np.uint8]]:
     """Rotate the map and its landmarks together, keeping the game's [x, y] order."""
     cells = np.zeros(level.tiles.shape, dtype=np.uint8)
     cells[level.tiles != Tile.VOID] = FLOOR
@@ -57,19 +56,18 @@ def _prepare_floor(level: BaseMap, rotation: int) -> tuple[NDArray[np.uint8], ND
         marks[tuple(level.entry)] = ENTRY
     if level.exit is not None:
         marks[tuple(level.exit)] = EXIT
+    if exterior_door is not None:
+        marks[exterior_door] = EXTERIOR_DOOR
 
     # A ring of empty cells lets the painter look one step past any edge.
     # Even a wall flush with the map boundary has an outside face.
     return np.pad(np.rot90(cells, rotation), 1), np.pad(np.rot90(marks, rotation), 1)
 
 
-def _entrance_view(levels: Sequence[BaseMap]) -> tuple[int, float]:
+def _entrance_view(levels: Sequence[BaseMap], exterior_door: Position) -> tuple[int, float]:
     """Choose an entrance-facing view with a clear sightline into the doorway."""
     ground = levels[0]
-    if ground.entry is None:
-        return 0, SLOPE
-
-    x, y = ground.entry
+    x, y = exterior_door
     width, height = ground.shape
     # The outside door is in a north or south wall. Both rotations in each
     # pair expose that wall, from opposite sides of the approach.
@@ -187,7 +185,7 @@ def _draw_face(draw, point, u, v, slope, side, rise, along_wall, entrance, opene
 
 
 def render_tower(
-    levels: Sequence[BaseMap | GameMap],
+    tower: TowerMap,
     size: tuple[int, int] = (960, 512),
     *,
     cut: int | None = None,
@@ -203,7 +201,7 @@ def render_tower(
     Pass background=None to return RGBA pixels with a transparent backdrop.
     """
     width, height = size
-    maps = [level if isinstance(level, BaseMap) else level.base_map for level in levels]
+    maps = tower.levels
     if not maps or min(width, height, samples) < 1:
         raise ValueError("Need maps and positive image dimensions and samples")
     if cut is not None and not 1 <= cut <= len(maps):
@@ -215,10 +213,13 @@ def render_tower(
 
     slope = SLOPE
     if rotation is None:
-        rotation, slope = _entrance_view(maps)
+        rotation, slope = _entrance_view(maps, tower.exterior_door)
 
     # A one-based cut doubles as the number of floors to keep.
-    floors = [_prepare_floor(level, rotation % 4) for level in maps[:cut]]
+    floors = [
+        _prepare_floor(level, rotation % 4, tower.exterior_door if story == 0 else None)
+        for story, level in enumerate(maps[:cut])
+    ]
     canvas = (width * samples, height * samples)
     scale, origin_x, origin_y = _frame(floors, cut, slope, *canvas)
     if background is None:
@@ -266,12 +267,12 @@ def render_tower(
                 exposed_wall = opened and tile == WALL and neighbor != WALL
                 if neighbor and not exposed_wall:
                     continue
-                entrance = story == 0 and mark == ENTRY
+                entrance = mark == EXTERIOR_DOOR
                 _draw_face(draw, point, u, v, slope, side, rise, along_wall, entrance, opened)
 
             if opened:
                 color = CUT_COLORS[tile]
-                if mark:
+                if mark in (ENTRY, EXIT):
                     markers.append((*point(u, v + slope), mark))
             elif above is not None and (above[x, y + 1] or above[x - 1, y]):
                 # A narrow patch of darker roof where the next story rises
@@ -312,6 +313,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.size not in (50, 100):
         parser.error("Use 50 or 100 for this demo.")
-    floors = tower((args.size, args.size), stories=10, rng=GenerationSeeds(args.seed).rng(Stream.GEOMETRY))
-    pixels = render_tower(floors, (1200, 860), cut=args.cut, rotation=args.rotation)
+    base_tower = tower((args.size, args.size), stories=10, rng=GenerationSeeds(args.seed).rng(Stream.GEOMETRY))
+    pixels = render_tower(base_tower, (1200, 860), cut=args.cut, rotation=args.rotation)
     Image.fromarray(pixels).save(args.output)

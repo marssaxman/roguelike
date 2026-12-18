@@ -148,7 +148,7 @@ class BaseMap:
         self.tiles = tiles
         self.rooms = rooms
         self.walls = walls
-        self.entry: Position | None = None
+        self.entry: Position | None = None  # Interior arrival tile, including on the ground floor.
         self.exit: Position | None = None
 
     @property
