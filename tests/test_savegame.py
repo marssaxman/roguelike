@@ -44,6 +44,7 @@ def _floor_state(game_map: GameMap) -> dict[str, object]:
             (room.id, sorted(room.connection_ids())) for room in game_map.base_map.rooms
         ),
         "plans": sorted((room, plan.role, plan.furniture) for room, plan in game_map.room_plans.items()),
+        "floor_plan": repr(game_map.floor_plan),
         "styles": sorted((room, style.floor.value, style.wall.value) for room, style in game_map.room_styles.items()),
         "entities": sorted((entity.name, entity.x, entity.y, entity.appearance.sprite.value)
                            for entity in game_map.entities),
@@ -163,9 +164,11 @@ print(json.dumps(report))
 
     def test_legacy_snapshot_loads_and_the_next_save_has_a_version(self) -> None:
         original = self._small_run()
+        del original.game_map.floor_plan
         legacy = lzma.compress(pickle.dumps(original))
         self.path.write_bytes(legacy)
         loaded = load_game(self.path)
+        self.assertIsNone(loaded.game_map.floor_plan)
         self.assertEqual((loaded.player.x, loaded.player.y), (2, 2))
         self.assertEqual(self.path.read_bytes(), legacy)
         loaded.save_as(self.path)

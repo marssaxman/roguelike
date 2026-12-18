@@ -7,7 +7,8 @@ from maze_demo import to_chars  # Shares the maze demo's terminal tiles and src 
 from generation_seeds import GenerationSeeds, Stream, choose_seed, parse_seed
 from maze.basemap import BaseMap, Position
 from maze.create import TOWER_BOX_SIZE, TOWER_SHAPE, TOWER_STORIES, tower
-from room_planner import FloorAnalysis, RoomAnalysis, analyze_floor
+from floor_analysis import FloorAnalysis, RoomAnalysis, analyze_floor
+from floor_planner import FloorPlan, plan_floor
 from room_recipes import RECIPES, eligible_recipes
 
 
@@ -24,7 +25,8 @@ def _label_tiles(room: RoomAnalysis, reserved: set[Position]) -> tuple[Position,
 
 
 def _print_map(
-    base_map: BaseMap, analysis: FloorAnalysis, selected: int | None, exterior_door: Position | None,
+    base_map: BaseMap, analysis: FloorAnalysis, plan: FloorPlan,
+    selected: int | None, exterior_door: Position | None,
 ) -> None:
     chars = to_chars(base_map, exterior_door)
     marks = {analysis.arrival: "A"}
@@ -32,13 +34,21 @@ def _print_map(
         marks[exterior_door] = "E"
     if analysis.destination is not None:
         marks[analysis.destination] = "=" if analysis.destination == analysis.arrival else "U"
+    route_rooms = {room_id for route in plan.routes for room_id in route.rooms}
+    route_edges = {
+        frozenset((first, second))
+        for route in plan.routes for first, second in zip(route.rooms, route.rooms[1:])
+    }
     for room in analysis.rooms.values():
-        fill = "*" if room.id == selected else "·" if room.on_shortest_route else "."
+        fill = "*" if room.id == selected else "·" if room.id in route_rooms else "."
         for tile in room.tiles:
             chars[tile] = ord(fill)
         for edge in room.openings:
             if edge.neighbor is not None:
-                chars[edge.position] = ord("+" if edge.kind == "door" else ":")
+                if frozenset((room.id, edge.neighbor)) in route_edges:
+                    chars[edge.position] = ord("●" if edge.kind == "door" else "•")
+                else:
+                    chars[edge.position] = ord("+" if edge.kind == "door" else ":")
         for digit, position in zip(str(room.id), _label_tiles(room, set(marks))):
             chars[position] = ord(digit)
     for point, mark in marks.items():
@@ -51,7 +61,7 @@ def _print_map(
         line = "".join(chr(int(chars[x, y])) for x in range(left, right + 1))
         print(f"{y:2} {line.rstrip()}")
     print(f"Map starts at x={left}. Numbers are room IDs. A arrival, U up, E outside, = both landings.")
-    print("+ door, : passage, · room on a shortest route, * selected room.")
+    print("+ door, : passage, ● route door, • route passage, · reserved room, * selected room.")
 
 
 def _distance(value: int | None) -> str:
@@ -75,7 +85,7 @@ def _traffic(room: RoomAnalysis) -> str:
     return ", ".join(labels) or "—"
 
 
-def _print_summary(analysis: FloorAnalysis) -> None:
+def _print_summary(analysis: FloorAnalysis, plan: FloorPlan) -> None:
     print("ID  Size   From arrival  From goal  Openings (+ door, : passage)  Traffic")
     for room in analysis.rooms.values():
         width, height = room.size
@@ -85,15 +95,29 @@ def _print_summary(analysis: FloorAnalysis) -> None:
         ) or "—"
         print(f"{room.id:>2}  {f'{width}×{height}':<5}  {_distance(room.from_arrival):>12}  "
               f"{_distance(room.from_destination):>9}  {edges:<28}  {_traffic(room)}")
+    print()
+    print("Room uses (unlisted rooms await neighborhood assignment)")
+    for room_id, use in sorted(plan.uses.items()):
+        labels = ", ".join(plan.landmarks.get(room_id, ())) or use.recipe_id or use.function.value
+        print(f"{room_id:>2}  {labels} — {use.function.value}, {use.formality.name.lower()}, {use.access.value}")
 
 
-def _print_room(room: RoomAnalysis) -> None:
+def _print_room(room: RoomAnalysis, plan: FloorPlan) -> None:
     width, height = room.size
     print(f"Room {room.id} · {width}×{height} · {len(room.tiles)} floor tiles")
     print(f"Bounds {room.bounds[0]} to {room.bounds[1]}. Exterior wall tiles {room.exterior_wall_tiles}.")
     print(f"Room steps from arrival {_distance(room.from_arrival)}, from goal {_distance(room.from_destination)}.")
     print(f"Traffic: {_traffic(room)}. On a shortest route: {'yes' if room.on_shortest_route else 'no'}.")
     print(f"Shared walls without openings: {', '.join(map(str, room.shared_walls_only)) or 'none'}.")
+    use = plan.uses.get(room.id)
+    if use is None:
+        print("Use: awaiting neighborhood assignment.")
+    else:
+        print(f"Landmarks: {', '.join(plan.landmarks.get(room.id, ())) or 'none'}.")
+        print(f"Use: {use.function.value}, {use.formality.name.lower()}, {use.access.value}.")
+        print(f"Recipe: {use.recipe_id or 'story role'}.")
+        print(f"Reason: {use.reason}.")
+        print(f"Reserved routes: {', '.join(route.name for route in plan.routes if room.id in route.rooms) or 'none'}.")
     print(f"Openings ({len(room.openings)})")
     for edge in room.openings:
         target = f"room {edge.neighbor}" if edge.neighbor is not None else "outside"
@@ -123,21 +147,26 @@ def main() -> None:
     base_map = base_tower.levels[args.floor - 1]
     exterior_door = base_tower.exterior_door if args.floor == 1 else None
     analysis = analyze_floor(base_map, exterior_door=exterior_door)
+    plan = plan_floor(analysis, args.floor, seeds.rng(Stream.ROOM_PLANNING, floor=args.floor))
     if args.room is not None and args.room not in analysis.rooms:
         parser.error(f"floor {args.floor} has no room {args.room}")
 
-    print(f"{seeds.label()} · floor {args.floor} of {TOWER_STORIES} · room analysis")
+    print(f"{seeds.label()} · floor {args.floor} of {TOWER_STORIES} · floor plan")
     print(f"Arrival room {analysis.arrival_room} at {analysis.arrival}.")
     goal = f"up stair at {analysis.destination}" if analysis.destination is not None else "far room of the lair"
     print(f"Goal room {analysis.destination_room} ({goal}).")
     print(f"Shortest room route: {' → '.join(map(str, analysis.shortest_route)) or 'unreachable'}.")
+    for route in plan.routes:
+        print(f"{route.name} ({route.access.value}): {' → '.join(map(str, route.rooms))}.")
+    for note in plan.notes:
+        print(f"Planning note: {note}")
     print()
-    _print_map(base_map, analysis, args.room, exterior_door)
+    _print_map(base_map, analysis, plan, args.room, exterior_door)
     print()
     if args.room is None:
-        _print_summary(analysis)
+        _print_summary(analysis, plan)
     else:
-        _print_room(analysis.rooms[args.room])
+        _print_room(analysis.rooms[args.room], plan)
 
 
 if __name__ == "__main__":

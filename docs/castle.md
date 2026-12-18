@@ -37,13 +37,13 @@ should affect a new run without rearranging a run in progress.
 
 ## Inspect the plan before furnishing
 
-Put the role planner in its own top-level `room_planner` module under `src`.
-Use a `BaseMap` with its entry and exit, and pass the exterior door when
-analyzing the ground floor. Add the floor's place in the tower and the seeded
-room planning stream when assigning roles. Return a `FloorPlan` keyed
-by the original room IDs. It records roles, formality, access, landmarks and
-routes over the original geometry. Keep diagnostics available to the demo
-and keep art, furniture and game entities in the later realization step.
+The [floor analysis](../src/floor_analysis.py) measures a `BaseMap` with
+its entry and exit. Pass the exterior door when analyzing the ground floor.
+The [floor planner](../src/floor_planner.py) combines these facts with the
+floor number and seeded room planning stream. Its `FloorPlan` records
+function, formality, access, landmarks and routes using the original room
+IDs. Rooms without a use are available for neighborhood assignment.
+The game saves this plan and realizes the prototype furnishings from it.
 
 Build a [terminal demo](../.tickets/rog-atpg.md) that uses the same tower
 parameters, planner and seed as the game. Start with room IDs on a floor
@@ -79,10 +79,11 @@ servants' work and restricted areas. A modest room can still be public.
 The initial [room recipes](../src/room_recipes.py) describe the kitchen,
 pantry, mess, banquet hall and a plain hall using these three dimensions.
 Their minimum room and furnishing sizes are early feasibility estimates.
-The planner will combine the eligible recipes with context and weighted
-affinities. Furnishing and resident choices are semantic descriptions for
-later realization. The room inspection demo lists candidates that pass the
-basic size check before any roles are assigned.
+The planner uses these estimates with context to sample landmarks. Later,
+weighted affinities will help fill the surrounding rooms. Furnishing and
+resident choices are semantic descriptions for realization. The room
+inspection demo shows the assigned use and candidates that pass the basic
+size check.
 
 ## Planning a floor
 
@@ -121,6 +122,15 @@ basic size check before any roles are assigned.
    whether the spaces encourage exploration. Check movement after furnishing.
    Keep room planning, decoration and future population draws separate so a
    new tapestry leaves the layout, stairs and occupants where they were.
+
+The first landmark pass chooses a reception room within three connections
+of a cramped entrance when suitable space exists. It samples gathering
+centers by area, openings, spacing and floor context, with fewer centers on
+small floors. Public routes prefer short approaches and open passages.
+Their rooms carry a compatible public use; the existing ground-floor
+kitchen and pantry fit into the remaining space. The summit keeps its
+restricted story approach. The demo highlights these reserved connections
+and reports unavailable reception space or kitchen arrangements.
 
 ### Local choices
 

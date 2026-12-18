@@ -2,7 +2,7 @@ from dataclasses import replace
 from unittest import TestCase
 
 from maze.basemap import Builder
-from room_planner import RoomAnalysis, analyze_floor
+from floor_analysis import RoomAnalysis, analyze_floor
 from room_recipes import Access, Formality, Function, RECIPES, eligible_recipes, validate_recipes
 
 

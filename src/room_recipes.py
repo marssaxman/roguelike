@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from enum import Enum, IntEnum
 from math import isfinite
 
-from room_planner import RoomAnalysis
+from floor_analysis import RoomAnalysis
 
 
 class Function(str, Enum):

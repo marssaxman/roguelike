@@ -3,10 +3,10 @@ from unittest import TestCase
 from generation_seeds import GenerationSeeds, Stream
 from maze.basemap import Builder
 from maze.create import TOWER_BOX_SIZE, TOWER_SHAPE, TOWER_STORIES, tower
-from room_planner import analyze_floor
+from floor_analysis import analyze_floor
 
 
-class RoomPlannerTests(TestCase):
+class FloorAnalysisTests(TestCase):
     def test_equal_routes_and_an_unavoidable_connector(self) -> None:
         builder = Builder((7, 5))
         builder.place_floor(1, 1, 1)

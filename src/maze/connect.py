@@ -180,9 +180,9 @@ def _room_remoteness(maze: BaseMap) -> dict[Room, int]:
     """
     How many walls must one cross to reach each room?
     If the maze has an exit, we use that as a starting point.
-    Otherwise, we choose the largest room.
+    On the summit, choose the central room of the three-room chain.
     Why this formula? Because we expect to link the tower from the top down:
-    the top floor is Bob's lair, and the largest room is Bob's room, so we
+    the top floor is Bob's lair, and the central room is Bob's room, so we
     don't want the stairs there. Each following floor will begin with its exit
     already defined; we try to put the entry somewhere remote so the player
     will organically have to explore the level before moving on to the next.
@@ -193,6 +193,11 @@ def _room_remoteness(maze: BaseMap) -> dict[Room, int]:
             if maze.exit in room.tiles():
                 start = room
                 break
+    else:
+        # Lair creation can choose either of two equally large rooms as Bob's
+        # chamber. The actual connections identify the chamber unambiguously.
+        if sorted(len(room.connection_ids()) for room in maze.rooms) == [1, 1, 2]:
+            start = next(room for room in maze.rooms if len(room.connection_ids()) == 2)
     if not start:
         for room in maze.rooms:
             if start and len(room.tiles()) < len(start.tiles()):

@@ -33,6 +33,7 @@ def _physical_state(engine: Engine) -> str:
             floor.exit_location,
             sorted((room.id, sorted(room.tiles()), sorted(room.connection_ids())) for room in floor.base_map.rooms),
             sorted((wall.a, wall.b, sorted(wall.tiles()), wall.doorway) for wall in floor.base_map.walls),
+            floor.floor_plan,
             sorted(floor.room_plans.items()),
             sorted((type(entity).__name__, entity.name, entity.x, entity.y, entity.appearance.sprite.value)
                    for entity in floor.entities),

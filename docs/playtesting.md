@@ -79,10 +79,9 @@ for comparison.
 | Run maze_demo.py with and without --stories 10 | Both previews accept the same map parameters |
 
 The [development guide commands](development.md#reproduce-and-inspect-a-castle) use matching
-generation inputs in the game and maze demo. Report the seed together with
-the generator revision. Generation revision 1 is the first baseline with
-independent streams. The seed examples in the historical table above
-refer to the prototype layout.
+generation inputs in the game and maze demo. Report the seed and Git revision
+when comparing runs. The seed examples in the historical table above refer
+to the prototype layout.
 
 Geometry has one stream for the tower. Room planning, population and
 decoration each have one stream per floor. Simulation has a separate

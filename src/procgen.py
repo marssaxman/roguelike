@@ -8,8 +8,10 @@ from art_ids import FloorMaterial, WallMaterial
 import entity_factories
 from game_map import GameMap
 from generation_seeds import GenerationSeeds, Stream
+from floor_analysis import analyze_floor
+from floor_planner import plan_floor
 from maze import basemap
-from room_plans import FURNISHINGS, RoomPlan, RoomStyle, plan_kitchen_neighborhood
+from room_plans import FURNISHINGS, RoomPlan, RoomStyle, furnish_kitchen_neighborhood
 
 if TYPE_CHECKING:
     from engine import Engine
@@ -227,10 +229,10 @@ def generate_dungeon(
     """Generate a new dungeon map."""
     dungeon = GameMap(engine, base_map)
 
-    if exterior_door is not None:
-        dungeon.room_plans = plan_kitchen_neighborhood(
-            base_map, seeds.rng(Stream.ROOM_PLANNING, floor=floor), exterior_door=exterior_door,
-        )
+    analysis = analyze_floor(base_map, exterior_door=exterior_door)
+    rng = seeds.rng(Stream.ROOM_PLANNING, floor=floor)
+    dungeon.floor_plan = plan_floor(analysis, floor, rng)
+    dungeon.room_plans = furnish_kitchen_neighborhood(analysis, dungeon.floor_plan, rng)
 
     dungeon.room_styles = style_rooms(base_map, dungeon.room_plans, seeds.rng(Stream.DECORATION, floor=floor))
 

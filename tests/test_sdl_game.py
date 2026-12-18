@@ -84,8 +84,9 @@ class SDLGameTests(TestCase):
         pixels = self.renderer.read_pixels(format="RGB")
         self.assertEqual(sha256(pixels.tobytes()).hexdigest(), digest)
 
-    def test_reference_views_match_the_previous_renderer(self) -> None:
-        # These 960×512 software frames matched both renderers before the cutover.
+    def test_reference_views(self) -> None:
+        # The seed 42 views still match the renderer cutover. Landmark planning
+        # moved the seed 78 kitchen off the public route, changing those two views.
         digests = {
             "42 floor 1": "9413255302bab50a9eb878df768eaecf30fc2daa29799ed8d5cfcc097fe28a9c",
             "42 inventory 1": "93bbb1339e53c93e8cbaea29ab642e77e78cad521a8f5c17d3463500ef41bad5",
@@ -93,8 +94,8 @@ class SDLGameTests(TestCase):
             "42 inventory 8": "8dae3a88875d333aa5e5b383ca78553790da8ab9f86eb01cef53d6f5205b1185",
             "42 floor 9": "1dc50dc01d2a02ee42522c3a55cd711dc77b33abacef051ddb5c08bfe00b97fa",
             "42 floor 10": "1c5dbf7d117fc3e7ffdff0a28eea1a69207f5959290c77d859a8b677de936ae6",
-            "78 entrance": "beaaa16333ab2cf3c1714e761f400ac36add88f80a9757de991437903eb92850",
-            "78 kitchen": "29bd656d5fcb7c039851719923f01080f225ad9813107181561cdd5f104e9729",
+            "78 entrance": "616eec8c58bc9a4030a1ee791b7752b962119d0c39486496b7d5ef0105960d3a",
+            "78 kitchen": "4e52a2bea1f5932c612c7929a00d8f388b6336c46a5ccdde7969f99a30374668",
         }
         for label, handler in reference_views():
             with self.subTest(scene=label):
@@ -122,7 +123,7 @@ class SDLGameTests(TestCase):
             for position, cell in terrain.items()
         ))
         handler = MainGameEventHandler(engine)
-        self.assert_reference_frame(handler, "46b9b50750edf91fd66c9bfe9d5653b23aef858d04e9c8643c5dccf8f2f6a8fe")
+        self.assert_reference_frame(handler, "48746df52716f047ae389a9ab685371f8c894650428d1263efb6f11dd207c73f")
         layout = self.layout(self.game)
         rect = layout.cell_rect(*player_cell)
         without_items = self.renderer.read_pixels(rect=rect, format="RGB")

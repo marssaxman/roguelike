@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from art_pack import ArtPack
     from engine import Engine
     from entity import Entity
+    from floor_planner import FloorPlan
     from room_plans import RoomPlan, RoomStyle
 
 
@@ -52,6 +53,7 @@ class GameMap:
         shape = base_map.shape
         self.width, self.height = shape
         self.entities = set(entities)
+        self.floor_plan: FloorPlan | None = None
         self.room_plans: dict[int, RoomPlan] = {}
         self.room_styles: dict[int, RoomStyle] = {}
         self._derive_terrain_masks()
@@ -76,6 +78,7 @@ class GameMap:
         # Older snapshots may include presentation fields from the console map.
         state.pop("terrain_graphics", None)
         state.pop("render_origin", None)
+        state.setdefault("floor_plan", None)
         vars(self).update(state)
         self.combat_effects = {}
         self.last_animate_time = None

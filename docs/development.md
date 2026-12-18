@@ -78,8 +78,9 @@ The maze demo shows the same geometry with matching tower parameters.
 venv/bin/python maze_demo.py -s 42 -x 50 -y 50 --box_size 8 --stories 10
 ```
 
-Use `plan_demo.py` to inspect room IDs, connections and distances before
-furnishing. Omit `--room` for a summary of every room on that floor.
+Use `plan_demo.py` to inspect room IDs, connections, landmarks, assigned uses
+and reserved routes before furnishing. Omit `--room` for a summary of every
+room on that floor.
 
 ```sh
 venv/bin/python plan_demo.py --seed 42 --floor 9
