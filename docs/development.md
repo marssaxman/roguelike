@@ -125,6 +125,50 @@ at placement, and pairs with no affinity in either direction. Room
 relationships distinguish same-room sites, connected rooms and sites
 separated by walls.
 
+### Density and spatial furnishing experiments
+
+Supply `--density` as a fraction of interior room tiles to offer a larger
+population in approximately the original six-kind proportions. Each item
+occupies one tile, including passable chairs. Standard density order offers
+a range, then a desk when available, and shuffles the remaining individual
+offerings. Use `--order reverse` to reverse that sequence or `--order shuffled`
+to shuffle the entire inventory. Omitting density reproduces the original
+eleven-object inventory and order.
+
+```sh
+venv/bin/python plan_demo.py --seed 6 --floor 9 --experiment --density 0.10
+venv/bin/python plan_demo.py --seed 6 --floor 9 --experiment --conditions affinity,spatial
+venv/bin/python plan_demo.py --seed 6 --floor 9 --experiment --density 0.20 --conditions architecture,affinity,spatial
+venv/bin/python plan_demo.py --seed 42 --floor 9 --experiment --density 0.15 --conditions architecture,affinity,spatial --order shuffled
+```
+
+The three selectable conditions share geometry, inventory, order and random
+quantiles. `architecture` uses architectural preferences, `affinity` adds
+the original affinities, and `spatial` also weights useful desk seating,
+worktable seating and range proximity. Select any two or all three. The
+ordinary map remains blind, with labels A, B and C as appropriate.
+
+- `--stack` displays maps vertically for large floors or narrow terminals.
+- `--show-constraints` marks working faces, reserved lanes and opening approaches.
+- `--identify A:12,23` gives the offering ID and working face at map A's coordinates.
+- `--stats` shows achieved occupancy, skips, room occupancy including empty
+  rooms, reachability, generation time, useful seating and cooking relationships,
+  and probability summaries when spatial opportunities are recorded.
+- `--matrix` shows directional nearest working-face walking distances,
+  same-room and directly connected-room counts, and authored affinity directions.
+  Same-kind observations exclude the source object itself.
+- `--reveal` exposes the conditions and draw outcomes. `--inspect A:3` also
+  shows the weights and preferred-site probability mass before and after
+  spatial weighting for offering 3. In a condition without the new spatial
+  weights, the after probability describes a hypothetical distribution over
+  that condition's own legal sites.
+
+Upper floors generate quickly. At 20% on a large ground floor, a comparison
+can take a few minutes. Begin with the upper-floor examples or inspect the
+[recorded blind maps](furnishing-experiment-2-blind.md). The separate
+[revealed report](furnishing-experiment-2-results.md) contains the measured
+outcomes and replay settings.
+
 ### Geometry audit
 
 To audit the geometry across seeds 1–100, run

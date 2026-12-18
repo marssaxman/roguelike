@@ -1,11 +1,12 @@
-"""The fixed-inventory furnishing experiment on a measured floor."""
+"""Sequential experimental furnishing on a measured floor."""
 
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from itertools import combinations
 from math import isfinite, pow, prod
+from time import perf_counter
 
 from numpy.random import Generator
 
@@ -20,6 +21,15 @@ class Kind(str, Enum):
     BOOKCASE = "bookcase"
     DESK = "desk"
     CHAIR = "chair"
+
+
+class Condition(str, Enum):
+    ARCHITECTURE = "architecture"
+    AFFINITY = "affinity"
+    SPATIAL = "spatial"
+
+
+DEFAULT_CONDITIONS = (Condition.ARCHITECTURE, Condition.AFFINITY)
 
 
 SYMBOLS = {
@@ -47,6 +57,11 @@ AFFINITIES: Mapping[Kind, Mapping[Kind, float]] = {
     Kind.BOOKCASE: {Kind.DESK: 4.0, Kind.BOOKCASE: 1.5, Kind.RANGE: 0.2},
     Kind.DESK: {Kind.BOOKCASE: 4.0, Kind.RANGE: 0.2},
     Kind.CHAIR: {Kind.DESK: 6.0, Kind.WORKTABLE: 6.0},
+}
+
+SPATIAL_TARGETS = {
+    Kind.CHAIR: (Kind.DESK, Kind.WORKTABLE),
+    Kind.WORKTABLE: (Kind.RANGE,),
 }
 
 
@@ -96,18 +111,55 @@ class Influence:
 
 
 @dataclass(frozen=True)
+class SpatialInfluence:
+    source: Placement
+    multiplier: float
+    reason: str
+
+
+@dataclass(frozen=True)
 class WeightedSite:
     site: Site
     architectural_factors: tuple[tuple[str, float], ...]
     influences: tuple[Influence, ...] = ()
+    spatial_influences: tuple[SpatialInfluence, ...] = ()
+    spatial_enabled: bool = False
 
     @property
     def architectural_weight(self) -> float:
         return prod((factor for _, factor in self.architectural_factors), start=1.0)
 
     @property
-    def weight(self) -> float:
+    def coarse_weight(self) -> float:
         return self.architectural_weight * prod((influence.factor for influence in self.influences), start=1.0)
+
+    @property
+    def spatial_weight(self) -> float:
+        return self.coarse_weight * prod((influence.multiplier for influence in self.spatial_influences), start=1.0)
+
+    @property
+    def weight(self) -> float:
+        return self.spatial_weight if self.spatial_enabled else self.coarse_weight
+
+
+@dataclass(frozen=True)
+class SpatialMass:
+    preferred_sites: int
+    before: float | None
+    after: float | None
+
+
+@dataclass(frozen=True)
+class SpatialOpportunity:
+    target_kind: Kind
+    prior_offered: int
+    previously_placed: tuple[int, ...]
+    offered_later: int
+    possible_targets: tuple[int, ...]
+    mass: SpatialMass
+    selected_target: int | None
+    selected_multiplier: float | None
+    status: str
 
 
 @dataclass(frozen=True)
@@ -118,6 +170,8 @@ class Decision:
     candidate_count: int
     total_weight: float
     skip_reason: str | None = None
+    opportunities: tuple[SpatialOpportunity, ...] = ()
+    spatial_mass: SpatialMass | None = None
 
 
 @dataclass(frozen=True)
@@ -135,6 +189,22 @@ class Comparison:
     @property
     def layouts(self) -> tuple[Layout, Layout]:
         return (self.with_affinities, self.control) if self.affinity_first else (self.control, self.with_affinities)
+
+
+@dataclass(frozen=True)
+class ConditionResult:
+    condition: Condition
+    layout: Layout
+    seconds: float = field(compare=False)
+
+
+@dataclass(frozen=True)
+class MatchedComparison:
+    results: tuple[ConditionResult, ...]  # In blind display order.
+
+    @property
+    def layouts(self) -> tuple[Layout, ...]:
+        return tuple(result.layout for result in self.results)
 
 
 @dataclass(frozen=True)
@@ -252,6 +322,38 @@ def prepare_draws(rng: Generator, *, reverse: bool = False) -> tuple[Draw, ...]:
     return ordered[::-1] if reverse else ordered
 
 
+def interior_area(floor: ExperimentFloor) -> int:
+    return sum(len(room.tiles) for room in floor.analysis.rooms.values())
+
+
+def density_inventory(floor: ExperimentFloor, density: float) -> tuple[Kind, ...]:
+    """Apportion the rounded target by the original inventory proportions."""
+    if not isfinite(density) or not 0 <= density <= 1:
+        raise ValueError("Density must be a finite fraction from 0 to 1.")
+    target = round(interior_area(floor) * density)
+    counts = Counter(INVENTORY)
+    allocations = {kind: divmod(target * count, len(INVENTORY)) for kind, count in counts.items()}
+    remainder = target - sum(count for count, _ in allocations.values())
+    ranked = sorted(allocations, key=lambda kind: -allocations[kind][1])
+    extra = set(ranked[:remainder])
+    return tuple(kind for kind, (count, _) in allocations.items() for _ in range(count + (kind in extra)))
+
+
+def prepare_density_draws(
+    floor: ExperimentFloor, density: float, rng: Generator, *, reverse: bool = False, shuffled: bool = False,
+) -> tuple[Draw, ...]:
+    inventory = density_inventory(floor, density)
+    offerings = tuple(Offering(index, kind) for index, kind in enumerate(inventory, 1))
+    draws = tuple(Draw(offering, float(q)) for offering, q in zip(offerings, rng.random(len(offerings))))
+    first: tuple[int, ...] = ()
+    if not shuffled and Kind.RANGE in inventory and Kind.DESK in inventory:
+        first = (inventory.index(Kind.RANGE), inventory.index(Kind.DESK))
+    rest = [index for index in range(len(draws)) if index not in first]
+    order = (*first, *(rest[int(index)] for index in rng.permutation(len(rest))))
+    ordered = tuple(draws[index] for index in order)
+    return ordered[::-1] if reverse else ordered
+
+
 def architectural_factors(floor: ExperimentFloor, kind: Kind, site: Site) -> tuple[tuple[str, float], ...]:
     """Positive preferences using measured geometry, independent of furniture kinds."""
     room = floor.analysis.rooms[site.room_id]
@@ -308,6 +410,59 @@ def affinity_influences(
     return tuple(influences)
 
 
+def _nearby_steps(start: Position, walkable: frozenset[Position], blocked: Position) -> dict[Position, int]:
+    """Exact walking distances within the spatial rule's five-step radius."""
+    if start not in walkable or start == blocked:
+        return {}
+    distances = {start: 0}
+    pending = deque([start])
+    while pending:
+        x, y = point = pending.popleft()
+        if distances[point] == 5:
+            continue
+        for _, dx, dy in SIDES:
+            neighbor = x + dx, y + dy
+            if neighbor != blocked and neighbor in walkable and neighbor not in distances:
+                distances[neighbor] = distances[point] + 1
+                pending.append(neighbor)
+    return distances
+
+
+def spatial_matches(
+    kind: Kind, site: Site, placed: Sequence[Placement], walkable: frozenset[Position],
+) -> tuple[SpatialInfluence, ...]:
+    """The three experimental physical preferences, for this already-legal site."""
+    matches = []
+    if kind is Kind.CHAIR:
+        x, y = site.position
+        for item in placed:
+            if item.offering.kind is Kind.DESK and site.position == item.site.working_face:
+                matches.append(SpatialInfluence(item, 40.0, "seat at desk working face"))
+            elif item.offering.kind is Kind.WORKTABLE and site.room_id == item.site.room_id:
+                table_x, table_y = item.site.position
+                if abs(table_x - x) + abs(table_y - y) == 1:
+                    matches.append(SpatialInfluence(item, 12.0, "usable adjacent seat"))
+    elif kind is Kind.WORKTABLE:
+        ranges = [item for item in placed if item.offering.kind is Kind.RANGE]
+        if ranges:
+            distances = _nearby_steps(site.working_face, walkable, site.position)
+            for item in ranges:
+                steps = distances.get(item.site.working_face)
+                if steps is not None:
+                    matches.append(SpatialInfluence(item, 8.0 if steps <= 2 else 3.0,
+                                                    f"{steps} walking steps between working faces"))
+    return tuple(matches)
+
+
+def strongest_spatial(matches: Sequence[SpatialInfluence]) -> tuple[SpatialInfluence, ...]:
+    best: dict[Kind, SpatialInfluence] = {}
+    for match in matches:
+        kind = match.source.offering.kind
+        if kind not in best or match.multiplier > best[kind].multiplier:
+            best[kind] = match
+    return tuple(best[kind] for kind in sorted(best))
+
+
 def _select(candidates: Sequence[WeightedSite], draw: Draw) -> Decision:
     """Use the preassigned quantile and retain draw-time evidence."""
     total = sum(candidate.weight for candidate in candidates)
@@ -324,9 +479,54 @@ def _select(candidates: Sequence[WeightedSite], draw: Draw) -> Decision:
     return Decision(draw, selected, alternative, len(candidates), total)
 
 
+def _record_spatial_opportunities(
+    decision: Decision, candidates: Sequence[WeightedSite],
+    matches: Sequence[tuple[SpatialInfluence, ...]], earlier: Sequence[Decision], draws: Sequence[Draw],
+) -> Decision:
+    """Measure mass under both weightings of precisely this draw's legal sites."""
+    before = [candidate.coarse_weight for candidate in candidates]
+    after = [candidate.spatial_weight for candidate in candidates]
+    total_before, total_after = sum(before), sum(after)
+
+    def mass(indices: Sequence[int]) -> SpatialMass:
+        return SpatialMass(
+            len(indices),
+            sum(before[index] for index in indices) / total_before if total_before else None,
+            sum(after[index] for index in indices) / total_after if total_after else None,
+        )
+
+    opportunities = []
+    for target_kind in SPATIAL_TARGETS.get(decision.draw.offering.kind, ()):
+        prior = [item for item in earlier if item.draw.offering.kind is target_kind]
+        placed_ids = tuple(item.draw.offering.id for item in prior if item.selected is not None)
+        later = sum(draw.offering.kind is target_kind for draw in draws) - len(prior)
+        possible: set[int] = set()
+        preferred_indices = []
+        for index, influences in enumerate(matches):
+            targets = [item.source.offering.id for item in influences if item.source.offering.kind is target_kind]
+            if targets:
+                preferred_indices.append(index)
+                possible.update(targets)
+        selected = next((item for item in decision.selected.spatial_influences
+                         if item.source.offering.kind is target_kind), None) if decision.selected else None
+        if not placed_ids:
+            status = "earlier target skipped" if prior else "target offered later" if later else "target absent"
+        elif not preferred_indices:
+            status = "no legal preferred site"
+        else:
+            status = "preferred selected" if selected else "preferred missed"
+        opportunities.append(SpatialOpportunity(
+            target_kind, len(prior), placed_ids, later, tuple(sorted(possible)), mass(preferred_indices),
+            selected.source.offering.id if selected else None, selected.multiplier if selected else None, status,
+        ))
+    union_indices = [index for index, influences in enumerate(matches) if influences]
+    return replace(decision, opportunities=tuple(opportunities), spatial_mass=mass(union_indices))
+
+
 def generate_layout(
     floor: ExperimentFloor, draws: Sequence[Draw], *,
     affinities: Mapping[Kind, Mapping[Kind, float]] | None = None,
+    spatial: bool = False, inspect_spatial: bool = False,
 ) -> Layout:
     """Place each offering once, with optional furniture affinities."""
     preferences = affinities if affinities is not None else {}
@@ -335,9 +535,10 @@ def generate_layout(
             if not isfinite(multiplier) or multiplier <= 0:
                 raise ValueError(f"Affinity {kind.value} to {neighbor.value} must be positive and finite.")
     placed: list[Placement] = []
-    decisions = []
+    decisions: list[Decision] = []
     for draw in draws:
         kind = draw.offering.kind
+        observe = (spatial or inspect_spatial) and kind in SPATIAL_TARGETS
         sites = legal_sites(floor, kind, placed)
         if not sites:
             if kind is Kind.CHAIR:
@@ -346,16 +547,24 @@ def generate_layout(
                 reason = "No free wall site with a reachable working face and protected circulation."
             else:
                 reason = "No free site with a reachable working face and protected circulation."
-            decisions.append(Decision(draw, None, None, 0, 0.0, reason))
+            decision = Decision(draw, None, None, 0, 0.0, reason)
+            if observe:
+                decision = _record_spatial_opportunities(decision, (), (), decisions, draws)
+            decisions.append(decision)
             continue
+        walkable = floor.walkable
+        if observe:
+            walkable = walkable - {item.site.position for item in placed if item.offering.kind is not Kind.CHAIR}
+        all_matches = [spatial_matches(kind, site, placed, walkable) if observe else () for site in sites]
         candidates = [
-            WeightedSite(
-                site, architectural_factors(floor, kind, site),
-                affinity_influences(floor.analysis, kind, site, placed, preferences),
-            )
-            for site in sites
+            WeightedSite(site, architectural_factors(floor, kind, site),
+                         affinity_influences(floor.analysis, kind, site, placed, preferences),
+                         strongest_spatial(matches), spatial)
+            for site, matches in zip(sites, all_matches)
         ]
         decision = _select(candidates, draw)
+        if observe:
+            decision = _record_spatial_opportunities(decision, candidates, all_matches, decisions, draws)
         decisions.append(decision)
         assert decision.selected is not None
         placed.append(Placement(draw.offering, decision.selected.site))
@@ -367,12 +576,42 @@ def compare_layouts(
     affinities: Mapping[Kind, Mapping[Kind, float]] = AFFINITIES,
 ) -> Comparison:
     """Use identical inputs and neutralize only the directed multipliers for the control."""
-    draws = prepare_draws(rng, reverse=reverse)
-    affinity_first = bool(rng.integers(2))
+    pair = compare_conditions(floor, rng, reverse=reverse, affinities=affinities)
+    by_condition = {result.condition: result.layout for result in pair.results}
+    return Comparison(by_condition[Condition.ARCHITECTURE], by_condition[Condition.AFFINITY],
+                      pair.results[0].condition is Condition.AFFINITY)
+
+
+def compare_conditions(
+    floor: ExperimentFloor, rng: Generator, *, conditions: Sequence[Condition] = DEFAULT_CONDITIONS,
+    reverse: bool = False, affinities: Mapping[Kind, Mapping[Kind, float]] = AFFINITIES,
+    density: float | None = None, shuffled: bool = False,
+) -> MatchedComparison:
+    """Share the offered sequence and quantiles, then independently place each condition."""
+    ordered = tuple(condition for condition in Condition if condition in conditions)
+    if len(ordered) not in (2, 3) or len(conditions) != len(ordered):
+        raise ValueError("Choose two or three distinct comparison conditions.")
+    if density is None:
+        if shuffled:
+            raise ValueError("Fully shuffled offering order is available for density inventories.")
+        draws = prepare_draws(rng, reverse=reverse)
+    else:
+        draws = prepare_density_draws(floor, density, rng, reverse=reverse, shuffled=shuffled)
+    display_order: tuple[int, ...]
+    if len(ordered) == 2:
+        # Preserve the original A/B reveal order and RNG draw.
+        display_order = (1, 0) if bool(rng.integers(2)) else (0, 1)
+    else:
+        display_order = tuple(int(index) for index in rng.permutation(len(ordered)))
     neutral = {kind: {other: 1.0 for other in preferences} for kind, preferences in affinities.items()}
-    control = generate_layout(floor, draws, affinities=neutral)
-    related = generate_layout(floor, draws, affinities=affinities)
-    return Comparison(control, related, affinity_first)
+    results = []
+    for condition in ordered:
+        start = perf_counter()
+        layout = generate_layout(floor, draws, affinities=neutral if condition is Condition.ARCHITECTURE else affinities,
+                                 spatial=condition is Condition.SPATIAL,
+                                 inspect_spatial=Condition.SPATIAL in ordered)
+        results.append(ConditionResult(condition, layout, perf_counter() - start))
+    return MatchedComparison(tuple(results[index] for index in display_order))
 
 
 def _room_relation(analysis: FloorAnalysis, first: Site, second: Site) -> str:

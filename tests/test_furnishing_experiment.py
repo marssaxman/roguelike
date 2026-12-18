@@ -1,14 +1,18 @@
 from collections import Counter
+from hashlib import sha256
 from unittest import TestCase
 
 from floor_analysis import analyze_floor
 from furnishing_experiment import (
-    AFFINITIES, Decision, Draw, Influence, Kind, Layout, Offering, Placement, Site, WeightedSite, affinity_influences,
-    architectural_factors, compare_layouts, generate_layout, legal_sites, measure_separations, prepare_draws, prepare_floor,
-    proximity,
+    AFFINITIES, Condition, Decision, Draw, Influence, Kind, Layout, Offering, Placement, Site, SpatialInfluence, WeightedSite, affinity_influences,
+    architectural_factors, compare_conditions, compare_layouts, density_inventory, generate_layout, legal_sites,
+    measure_separations, prepare_density_draws, prepare_draws, prepare_floor,
+    proximity, spatial_matches, strongest_spatial, _record_spatial_opportunities, _select,
 )
 from generation_seeds import GenerationSeeds, Stream
+from furnishing_observations import functional_arrangements, nearest_matrix, summarize
 from maze.basemap import Builder
+from maze.create import TOWER_BOX_SIZE, TOWER_SHAPE, TOWER_STORIES, tower
 
 
 def rectangular_floor(width: int = 7, height: int = 7) -> Builder:
@@ -108,6 +112,64 @@ class FurnishingGeometryTests(TestCase):
 
 
 class FurnishingSamplingTests(TestCase):
+    def test_three_conditions_share_draws_and_keep_independent_controls(self) -> None:
+        base = rectangular_floor(10, 10).build()
+        base.entry, base.exit = (1, 1), (10, 1)
+        floor = prepare_floor(analyze_floor(base))
+        seeds = GenerationSeeds(42)
+        pair = compare_conditions(floor, seeds.rng(Stream.FURNISHING_EXPERIMENT), density=.2, reverse=True)
+        triple = compare_conditions(floor, seeds.rng(Stream.FURNISHING_EXPERIMENT),
+                                    conditions=tuple(Condition), density=.2, reverse=True)
+        by_kind = {result.condition: result.layout for result in triple.results}
+        for result in pair.results:
+            self.assertEqual(result.layout.placements, by_kind[result.condition].placements)
+        draws = tuple(d.draw for d in pair.layouts[0].decisions)
+        for layout in triple.layouts:
+            self.assertEqual(draws, tuple(d.draw for d in layout.decisions))
+            self.assertEqual(summarize(floor, layout).missing_required, ())
+        self.assertEqual(triple, compare_conditions(floor, seeds.rng(Stream.FURNISHING_EXPERIMENT),
+                                                  conditions=tuple(Condition), density=.2, reverse=True))
+
+    def test_density_counts_and_identity_matched_orders(self) -> None:
+        base = rectangular_floor(10, 10).build()
+        base.entry, base.exit = (1, 1), (10, 1)
+        floor = prepare_floor(analyze_floor(base))
+        self.assertEqual(len(density_inventory(floor, 0.05)), 5)
+        self.assertEqual(Counter(density_inventory(floor, 0.11)), Counter({
+            Kind.RANGE: 1, Kind.DESK: 1, Kind.WORKTABLE: 1, Kind.CUPBOARD: 2, Kind.BOOKCASE: 3, Kind.CHAIR: 3
+        }))
+        seeds = GenerationSeeds(42)
+        normal = prepare_density_draws(floor, 0.20, seeds.rng(Stream.FURNISHING_EXPERIMENT))
+        reverse = prepare_density_draws(floor, 0.20, seeds.rng(Stream.FURNISHING_EXPERIMENT), reverse=True)
+        shuffled = prepare_density_draws(floor, 0.20, seeds.rng(Stream.FURNISHING_EXPERIMENT), shuffled=True)
+        self.assertEqual(normal[0].offering.kind, Kind.RANGE)
+        self.assertEqual(normal[1].offering.kind, Kind.DESK)
+        self.assertEqual(reverse, normal[::-1])
+        self.assertEqual(set(normal), set(shuffled))
+        self.assertNotEqual(normal, shuffled)
+        pair = compare_conditions(floor, seeds.rng(Stream.FURNISHING_EXPERIMENT), density=.2)
+        self.assertEqual(tuple(d.draw for d in pair.layouts[0].decisions), normal)
+        self.assertEqual(tuple(d.draw for d in pair.layouts[1].decisions), normal)
+        self.assertTrue(all(not summarize(floor, layout).missing_required for layout in pair.layouts))
+
+    def test_original_quantile_and_placement_fingerprints(self) -> None:
+        for seed, number, reverse, digest in (
+            (42, 1, False, "a7b2f96ba95f52ba84805e7c02c2aa2728f62244503c2312f0e600d288d62dfc"),
+            (42, 9, False, "f057dff15af9498588d6d904e92d2c01b70985f7962d3c8e4904439baab1f96a"),
+            (6, 9, False, "6989030ef34d4691e9635e8ef5432eb8f71f62691096fcb892ad39bc0084d62e"),
+            (42, 9, True, "c464a362d2813d22c07f3a61590606fa786ef17aac5ccdb3907ad10f904c4711"),
+        ):
+            seeds = GenerationSeeds(seed)
+            base = tower(TOWER_SHAPE, TOWER_STORIES, TOWER_BOX_SIZE, seeds.rng(Stream.GEOMETRY))
+            floor = prepare_floor(analyze_floor(base.levels[number - 1],
+                                    exterior_door=base.exterior_door if number == 1 else None))
+            pair = compare_layouts(floor, seeds.rng(Stream.FURNISHING_EXPERIMENT, floor=number), reverse=reverse)
+            signature = (pair.affinity_first, tuple(tuple(
+                (d.draw.offering.id, d.draw.offering.kind.value, d.draw.quantile,
+                 d.selected.site if d.selected else None, d.skip_reason)
+                for d in layout.decisions) for layout in pair.layouts))
+            self.assertEqual(sha256(repr(signature).encode()).hexdigest(), digest)
+
     def test_large_and_small_rooms_contribute_individual_sites(self) -> None:
         builder = Builder((13, 9))
         for room_id, left, right, top, bottom in ((1, 1, 4, 3, 6), (2, 5, 12, 1, 8)):
@@ -178,6 +240,67 @@ class FurnishingSamplingTests(TestCase):
 
 
 class FurnishingAffinityTests(TestCase):
+    def test_spatial_mass_is_aggregate_and_allows_high_probability_misses(self) -> None:
+        desk = Placement(Offering(1, Kind.DESK), Site(1, (3, 2), (3, 3)))
+        draw = Draw(Offering(2, Kind.CHAIR), .99)
+        source = Decision(Draw(desk.offering, .1), WeightedSite(desk.site, (("base", 1.0),)), None, 1, 1)
+        influence = SpatialInfluence(desk, 40, "seat at desk working face")
+        preferred = WeightedSite(Site(1, (3, 3), (3, 3)), (("base", 1.0),), spatial_influences=(influence,), spatial_enabled=True)
+        neutral = WeightedSite(Site(1, (4, 4), (4, 4)), (("base", 1.0),), spatial_enabled=True)
+        decision = _record_spatial_opportunities(_select((preferred, neutral), draw),
+                                                (preferred, neutral), ((influence,), ()), (source,), (source.draw, draw))
+        opportunity = decision.opportunities[0]
+        self.assertEqual(opportunity.status, "preferred missed")
+        self.assertEqual(opportunity.mass.before, .5)
+        self.assertAlmostEqual(opportunity.mass.after or 0, 40 / 41)
+        self.assertEqual(opportunity.possible_targets, (1,))
+        blocked = _record_spatial_opportunities(_select((neutral,), draw), (neutral,), ((),), (source,), (source.draw, draw))
+        self.assertEqual(blocked.opportunities[0].status, "no legal preferred site")
+        self.assertEqual(blocked.opportunities[0].mass.before, 0)
+
+    def test_spatial_diagnostics_distinguish_order_and_skip_without_changing_control(self) -> None:
+        base = rectangular_floor(5, 1).build()
+        base.entry, base.exit = (1, 1), (5, 1)
+        floor = prepare_floor(analyze_floor(base))
+        chair = Draw(Offering(1, Kind.CHAIR), .1)
+        desk = Draw(Offering(2, Kind.DESK), .5)
+        later = Draw(Offering(3, Kind.CHAIR), .8)
+        draws = (chair, desk, later)
+        original = generate_layout(floor, draws, affinities=AFFINITIES)
+        inspected = generate_layout(floor, draws, affinities=AFFINITIES, inspect_spatial=True)
+        self.assertEqual(original.placements, inspected.placements)
+        self.assertEqual(inspected.decisions[0].opportunities[0].status, "target offered later")
+        self.assertEqual(inspected.decisions[2].opportunities[0].status, "earlier target skipped")
+
+    def test_spatial_preferences_are_directed_and_do_not_stack_instances(self) -> None:
+        desk = Placement(Offering(1, Kind.DESK), Site(1, (3, 2), (3, 3)))
+        desk2 = Placement(Offering(2, Kind.DESK), Site(1, (3, 4), (3, 3)))
+        table = Placement(Offering(3, Kind.WORKTABLE), Site(1, (4, 3), (5, 3)))
+        seat = Site(1, (3, 3), (3, 3))
+        matches = spatial_matches(Kind.CHAIR, seat, (desk, desk2, table), frozenset())
+        strongest = strongest_spatial(matches)
+        self.assertEqual({match.source.offering.kind: match.multiplier for match in strongest},
+                         {Kind.DESK: 40, Kind.WORKTABLE: 12})
+        self.assertIn(desk, [match.source for match in strongest])
+        self.assertNotIn(desk2, [match.source for match in strongest])
+        chair = Placement(Offering(4, Kind.CHAIR), seat)
+        self.assertEqual(spatial_matches(Kind.DESK, desk.site, (chair,), frozenset()), ())
+        score = WeightedSite(seat, (("base", 1.0),), spatial_influences=strongest, spatial_enabled=True)
+        self.assertEqual(score.weight, 480)
+
+    def test_range_distance_is_cardinal_and_excludes_candidate_blocker(self) -> None:
+        source = Placement(Offering(1, Kind.RANGE), Site(1, (0, 1), (1, 1)))
+        table = Site(2, (5, 2), (5, 1))
+        walkable = frozenset((x, 1) for x in range(1, 6)) | {(5, 2)}
+        matches = spatial_matches(Kind.WORKTABLE, table, (source,), walkable)
+        self.assertEqual(matches[0].multiplier, 3)
+        self.assertIn("4 walking steps", matches[0].reason)
+        # A candidate whose own footprint blocks the only connection loses the preference.
+        blocked = Site(2, (4, 1), (5, 1))
+        self.assertEqual(spatial_matches(Kind.WORKTABLE, blocked, (source,), walkable), ())
+        close = Site(2, (3, 2), (3, 1))
+        self.assertEqual(spatial_matches(Kind.WORKTABLE, close, (source,), walkable)[0].multiplier, 8)
+
     def test_distances_include_unweighted_and_omitted_pairs(self) -> None:
         base = rectangular_floor().build()
         base.entry, base.exit = (1, 1), (7, 1)
@@ -207,6 +330,24 @@ class FurnishingAffinityTests(TestCase):
         self.assertEqual(by_id[2, 3].steps, 0)
         self.assertIsNone(by_id[1, 4].steps)
         self.assertEqual(by_id[1, 4].relation, "omitted")
+        matrix = nearest_matrix(floor, Layout((first, second, third), decisions))
+        self.assertEqual(matrix[Kind.RANGE, Kind.RANGE].distances, ())
+        self.assertEqual(matrix[Kind.RANGE, Kind.CHAIR].distances, (3,))
+        self.assertEqual(matrix[Kind.DESK, Kind.CHAIR].distances, (0,))
+        self.assertEqual(matrix[Kind.CHAIR, Kind.CUPBOARD].distances, ())
+        summary = summarize(floor, Layout((first, second, third), decisions))
+        self.assertEqual(summary.blockers, 2)
+        self.assertEqual(summary.occupancy, 3 / 49)
+        self.assertEqual(summary.skips[Kind.CUPBOARD, "test omission"], 1)
+        self.assertEqual(summary.missing_required, ())
+        functional = functional_arrangements(floor, Layout((first, second, third), decisions))
+        self.assertEqual(functional["Desks with a chair at the working face"], (1, 1))
+        self.assertEqual(functional["Chairs serving neither"], (0, 1))
+        extra_chair = Placement(Offering(5, Kind.CHAIR), Site(1, (6, 3), (6, 3)))
+        directional = nearest_matrix(floor, Layout((first, second, third, extra_chair), decisions))
+        self.assertEqual(directional[Kind.DESK, Kind.CHAIR].distances, (0,))
+        self.assertEqual(directional[Kind.CHAIR, Kind.DESK].distances, (0, 2))
+        self.assertEqual(directional[Kind.CHAIR, Kind.CHAIR].distances, (2, 2))
 
     def test_proximity_distinguishes_passages_doors_and_shared_walls(self) -> None:
         builder = Builder((9, 9))

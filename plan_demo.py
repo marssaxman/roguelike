@@ -2,7 +2,9 @@
 """Inspect the room graph of a generated castle floor."""
 
 import argparse
-from math import log
+from collections import Counter
+from math import isfinite, log
+from statistics import mean
 from textwrap import wrap
 
 import numpy as np
@@ -15,9 +17,11 @@ from maze.create import TOWER_BOX_SIZE, TOWER_SHAPE, TOWER_STORIES, tower
 from floor_analysis import FloorAnalysis, RoomAnalysis, analyze_floor
 from floor_planner import FloorPlan, plan_floor
 from furnishing_experiment import (
-    INVENTORY, SYMBOLS, Comparison, Decision, ExperimentFloor, Layout, Separation, WeightedSite, compare_layouts,
+    AFFINITIES, SYMBOLS, DEFAULT_CONDITIONS, SPATIAL_TARGETS, Condition, Decision, ExperimentFloor, Kind, Layout, MatchedComparison,
+    Separation, WeightedSite, compare_conditions, interior_area,
     measure_separations, prepare_floor,
 )
+from furnishing_observations import measure_arrangements, nearest_matrix, summarize
 from room_recipes import RECIPES, eligible_recipes
 
 
@@ -187,59 +191,70 @@ def _experiment_chars(
     return chars
 
 
-def _print_constraint_coordinates(floor: ExperimentFloor, pair: Comparison) -> None:
+def _print_constraint_coordinates(floor: ExperimentFloor, pair: MatchedComparison) -> None:
     print()
-    print("Reserved lane (both maps)")
+    print("Reserved lane (both maps)" if len(pair.layouts) == 2 else "Reserved lane (all maps)")
     for line in wrap(", ".join(map(str, floor.lane)), width=96):
         print(f"  {line}")
     print("Opening approaches")
     for line in wrap(", ".join(map(str, sorted(floor.approaches))), width=96):
         print(f"  {line}")
-    for name, layout in zip(("A", "B"), pair.layouts):
+    for name, layout in zip("ABC", pair.layouts):
         print(f"Working faces in map {name}")
         for item in layout.placements:
             print(f"  {item.offering.id:2} {item.offering.kind.value:<9} {item.site.position} uses {item.site.working_face}")
 
 
 def _print_blind_pair(
-    base_map: BaseMap, floor: ExperimentFloor, pair: Comparison, exterior_door: Position | None,
-    show_constraints: bool,
+    base_map: BaseMap, floor: ExperimentFloor, pair: MatchedComparison, exterior_door: Position | None,
+    show_constraints: bool, stacked: bool = False,
 ) -> None:
     maps = [_experiment_chars(base_map, floor, layout, exterior_door, show_constraints) for layout in pair.layouts]
     xs, ys = (maps[0] != ord(" ")).nonzero()
     left, right = int(xs.min()), int(xs.max())
     top, bottom = int(ys.min()), int(ys.max())
     width = right - left + 1
-    print(f"    {'Map A':^{width}}   {'Map B':^{width}}")
-    for y in range(top, bottom + 1):
-        lines = ["".join(chr(int(chars[x, y])) for x in range(left, right + 1)) for chars in maps]
-        print(f"{y:2}  {lines[0]}   {lines[1].rstrip()}")
-    print(f"Both maps start at x={left}. A arrival, U up, E outside, = both landings, + door, : passage.")
+    if stacked:
+        for name, chars in zip("ABC", maps):
+            print(f"Map {name}")
+            for y in range(top, bottom + 1):
+                print(f"{y:2}  " + "".join(chr(int(chars[x, y])) for x in range(left, right + 1)).rstrip())
+    else:
+        print("    " + "   ".join(f"{f'Map {name}':^{width}}" for name in "ABC"[:len(maps)]))
+        for y in range(top, bottom + 1):
+            lines = ["".join(chr(int(chars[x, y])) for x in range(left, right + 1)) for chars in maps]
+            print(f"{y:2}  " + "   ".join((*lines[:-1], lines[-1].rstrip())))
+    print(f"{'Both' if len(maps)==2 else 'All'} maps start at x={left}. A arrival, U up, E outside, = both landings, + door, : passage.")
     print("Furniture: " + ", ".join(f"{symbol} {kind.value}" for kind, symbol in SYMBOLS.items()) + ".")
     print("  ".join(f"Map {name}: {len(layout.placements)}/{len(layout.decisions)} placed"
-                    for name, layout in zip(("A", "B"), pair.layouts)))
+                    for name, layout in zip("ABC", pair.layouts)))
     if show_constraints:
         print("~ reserved lane, o approach, w working face, * overlapping constraints. Furniture symbols take precedence.")
         _print_constraint_coordinates(floor, pair)
 
 
-def _print_condition_labels(pair: Comparison) -> None:
-    labels = ("affinities enabled", "architectural preferences alone")
-    if not pair.affinity_first:
-        labels = labels[::-1]
+def _print_condition_labels(pair: MatchedComparison) -> None:
+    labels = {Condition.ARCHITECTURE: "architectural preferences alone", Condition.AFFINITY: "affinities enabled",
+              Condition.SPATIAL: "affinities and spatial preferences enabled"}
     print()
-    for name, label in zip(("A", "B"), labels):
-        print(f"Map {name} — {label}")
+    for name, result in zip("ABC", pair.results):
+        print(f"Map {name} — {labels[result.condition]}")
 
 
-def _print_offerings(pair: Comparison) -> None:
-    for name, layout in zip(("A", "B"), pair.layouts):
+def _print_offerings(pair: MatchedComparison) -> None:
+    for name, layout in zip("ABC", pair.layouts):
         print(f"Offerings in map {name}, in placement order")
         for decision in layout.decisions:
             offering = decision.draw.offering
             outcome = (f"room {decision.selected.site.room_id} at {decision.selected.site.position}"
                        if decision.selected else f"skipped — {decision.skip_reason}")
             print(f"  {offering.id:2} {offering.kind.value:<9} {outcome}")
+            for opportunity in decision.opportunities:
+                mass = opportunity.mass
+                before = f"{mass.before:.1%}" if mass.before is not None else "—"
+                after = f"{mass.after:.1%}" if mass.after is not None else "—"
+                print(f"     toward {opportunity.target_kind.value}: {opportunity.status}, "
+                      f"{mass.preferred_sites} preferred sites, mass {before} → {after}")
 
 
 def _print_site_score(floor: ExperimentFloor, label: str, score: WeightedSite, decision: Decision) -> None:
@@ -258,16 +273,35 @@ def _print_site_score(floor: ExperimentFloor, label: str, score: WeightedSite, d
                   f"at {source.site.position}: {influence.multiplier:g}^{influence.proximity:g} = {influence.factor:.4g}")
     else:
         print("  Affinity multiplier ×1")
+    if score.spatial_influences:
+        print(f"  Spatial factors ({'applied' if score.spatial_enabled else 'inactive'})")
+        for spatial in score.spatial_influences:
+            print(f"    {spatial.source.offering.kind.value} #{spatial.source.offering.id}: "
+                  f"{spatial.reason} ×{spatial.multiplier:g}")
     print(f"  Final weight {score.weight:.4g} ({score.weight / decision.total_weight:.2%} of candidates)")
 
 
-def _print_decision(floor: ExperimentFloor, pair: Comparison, inspection: tuple[int, int]) -> None:
+def _print_decision(floor: ExperimentFloor, pair: MatchedComparison, inspection: tuple[int, int]) -> None:
     map_index, offering_id = inspection
     layout = pair.layouts[map_index]
     decision = next(item for item in layout.decisions if item.draw.offering.id == offering_id)
     order = layout.decisions.index(decision)
-    print(f"Map {'AB'[map_index]} — offering #{offering_id} ({decision.draw.offering.kind.value}), draw {order + 1}")
+    print(f"Map {'ABC'[map_index]} — offering #{offering_id} ({decision.draw.offering.kind.value}), draw {order + 1}")
     print(f"Quantile {decision.draw.quantile:.6f}, legal sites {decision.candidate_count}, total weight {decision.total_weight:.4g}")
+    def probability(value: float | None) -> str:
+        return "—" if value is None else f"{value:.2%}"
+
+    for opportunity in decision.opportunities:
+        mass = opportunity.mass
+        print(f"Spatial opportunity toward {opportunity.target_kind.value}: {opportunity.status}. "
+              f"Previously placed {opportunity.previously_placed}, later {opportunity.offered_later}, "
+              f"preferred legal sites {mass.preferred_sites}, possible targets {opportunity.possible_targets}.")
+        print(f"  Aggregate probability before {probability(mass.before)}, after {probability(mass.after)}, "
+              f"selected target {opportunity.selected_target or 'none'}")
+    if decision.spatial_mass is not None:
+        mass = decision.spatial_mass
+        print(f"Any spatial match: {mass.preferred_sites} legal sites, probability before "
+              f"{probability(mass.before)}, after {probability(mass.after)}.")
     if decision.selected is None:
         print(f"Skipped — {decision.skip_reason}")
         return
@@ -283,32 +317,161 @@ def _print_decision(floor: ExperimentFloor, pair: Comparison, inspection: tuple[
         _print_site_score(floor, "Competing site", decision.alternative, decision)
 
 
-def _print_separations(floor: ExperimentFloor, pair: Comparison) -> None:
+def _print_separations(floor: ExperimentFloor, pair: MatchedComparison) -> None:
     def describe(item: Separation) -> str:
         distance = f"{item.steps} steps" if item.steps is not None else "—"
         factor = f", applied ×{item.applied_factor:.3g}" if item.applied_factor is not None else ""
         return f"{distance}, {item.relation}{factor}"
 
-    first, second = (measure_separations(floor, layout) for layout in pair.layouts)
+    separations = [measure_separations(floor, layout) for layout in pair.layouts]
     print()
     print("Distances between working faces, in cardinal steps")
     print("Explicit means an affinity is declared in either direction. Applied factors are from the actual draw.")
-    for a, b in zip(first, second):
+    for group in zip(*separations):
+        a = group[0]
         first_name = f"{a.first.kind.value} #{a.first.id}"
         second_name = f"{a.second.kind.value} #{a.second.id}"
         relation = "explicit" if a.declared_affinity else "unweighted"
         print(f"  {first_name} / {second_name} ({relation})")
-        print(f"    A {describe(a)} · B {describe(b)}")
+        print("    " + " · ".join(f"{name} {describe(item)}" for name, item in zip("ABC", group)))
+
+
+def _print_stats(floor: ExperimentFloor, pair: MatchedComparison) -> None:
+    for name, result in zip("ABC", pair.results):
+        summary = summarize(floor, result.layout)
+        print(f"Map {name} — {sum(summary.placed.values())}/{sum(summary.offered.values())} offerings, "
+              f"{summary.occupancy:.2%} achieved occupancy of {summary.area} tiles, "
+              f"{summary.blockers / summary.area:.2%} blocking, placement {result.seconds:.3f}s")
+        print("  Placed/offered: " + ", ".join(
+            f"{kind.value} {summary.placed[kind]}/{summary.offered[kind]}" for kind in Kind
+        ))
+        for (kind, reason), count in sorted(summary.skips.items()):
+            print(f"  Skipped {count} {kind.value} — {reason}")
+        distribution = Counter(count for _, count, _ in summary.rooms)
+        print("  Rooms by offering count: " + ", ".join(f"{count}: {n}" for count, n in sorted(distribution.items())))
+        print("  Room ID occupied/area: " + ", ".join(f"{i} {n}/{area}" for i, n, area in summary.rooms))
+        print(f"  Unreachable required cells: {summary.missing_required or 'none'}. "
+              f"Isolated free interior cells: {summary.isolated_free}")
+        arrangements = measure_arrangements(floor, result.layout)
+        for label, (count, total) in arrangements.counts.items():
+            percent = f"{count / total:.1%}" if total else "—"
+            print(f"  {label}: {count}/{total} ({percent})")
+        print(f"  Desk chair IDs: {arrangements.desk_chairs}")
+        print(f"  Worktable chair IDs: {arrangements.table_chairs}")
+        print(f"  Range to nearest worktable steps: {arrangements.range_steps}")
+        for kind, targets in SPATIAL_TARGETS.items():
+            for target in targets:
+                opportunities = [op for decision in result.layout.decisions if decision.draw.offering.kind is kind
+                                 for op in decision.opportunities if op.target_kind is target]
+                if not opportunities:
+                    continue
+                counts = Counter(op.status for op in opportunities)
+                available = [op for op in opportunities if op.mass.before is not None and op.mass.before > 0]
+                status_summary = ", ".join(f"{status} {count}" for status, count in sorted(counts.items()))
+                print(f"  {kind.value} toward {target.value}: {status_summary}")
+                if available:
+                    before = mean(op.mass.before or 0.0 for op in available)
+                    after = mean(op.mass.after or 0.0 for op in available)
+                    misses = sum(op.selected_target is None and
+                                 ((op.mass.after if result.condition is Condition.SPATIAL else op.mass.before) or 0) >= .5
+                                 for op in available)
+                    print(f"    Available draws mean probability before {before:.1%}, after {after:.1%}, "
+                          f"missed with actual probability ≥50%: {misses}")
+
+
+def _print_density(floor: ExperimentFloor, pair: MatchedComparison, density: float) -> None:
+    area = interior_area(floor)
+    count = len(pair.layouts[0].decisions)
+    print(f"Target density {density:.1%}, {count} offerings ({count / area:.2%}) on {area} interior cells")
+    for name, layout in zip("ABC", pair.layouts):
+        summary = summarize(floor, layout)
+        print(f"Map {name}: achieved {summary.occupancy:.2%}. Placed/offered: " + ", ".join(
+            f"{kind.value} {summary.placed[kind]}/{summary.offered[kind]}" for kind in Kind
+        ))
+        for (kind, reason), skipped in sorted(summary.skips.items()):
+            print(f"  Skipped {skipped} {kind.value} — {reason}")
+
+
+def _print_matrix(floor: ExperimentFloor, pair: MatchedComparison) -> None:
+    kinds = tuple(Kind)
+    print("Authored coarse affinities, row toward column (— absent in both directions, r reverse only)")
+    print(" " * 12 + "".join(f"{kind.value:>11}" for kind in kinds))
+    for source in kinds:
+        values = []
+        for target in kinds:
+            weight = AFFINITIES.get(source, {}).get(target, 1.0)
+            reverse = AFFINITIES.get(target, {}).get(source, 1.0)
+            values.append(f"×{weight:g}" if weight != 1 else "r" if reverse != 1 else "—")
+        print(f"{source.value:12}" + "".join(f"{value:>11}" for value in values))
+    if any(result.condition is Condition.SPATIAL for result in pair.results):
+        print("Authored spatial directions: " + ", ".join(
+            f"{kind.value} toward {target.value}" for kind, targets in SPATIAL_TARGETS.items() for target in targets
+        ))
+    for name, layout in zip("ABC", pair.layouts):
+        matrix = nearest_matrix(floor, layout)
+        print(f"Map {name} directional nearest working-face distances")
+        print("Mean steps | available/source count | share within 4 steps | same/directly connected rooms")
+        print(" " * 12 + "".join(f"{kind.value:>22}" for kind in kinds))
+        for source in kinds:
+            values = []
+            for target in kinds:
+                cell = matrix[source, target]
+                n = len(cell.distances)
+                distance = f"{mean(cell.distances):.1f}" if n else "—"
+                near = f"{sum(d <= 4 for d in cell.distances) / n:.0%}" if n else "—"
+                values.append(f"{distance}|{n}/{cell.sources}|{near}|{cell.same_room}/{cell.connected_room}")
+            print(f"{source.value:12}" + "".join(f"{value:>22}" for value in values))
+
+
+def _identify(pair: MatchedComparison, identity: tuple[int, Position]) -> None:
+    map_index, position = identity
+    item = next((item for item in pair.layouts[map_index].placements if item.site.position == position), None)
+    if item is None:
+        print(f"Map {'ABC'[map_index]} — no offering at {position}")
+    else:
+        print(f"Map {'ABC'[map_index]} — #{item.offering.id} {item.offering.kind.value} at {position}, "
+              f"working face {item.site.working_face}")
+
+
+def _parse_identity(value: str) -> tuple[int, Position]:
+    label, separator, coordinates = value.upper().partition(":")
+    try:
+        x, y = map(int, coordinates.split(","))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("Use A:12,23 to identify a furniture site.") from exc
+    if label not in ("A", "B", "C") or not separator:
+        raise argparse.ArgumentTypeError("Use A:12,23 to identify a furniture site.")
+    return "ABC".index(label), (x, y)
 
 
 def _parse_inspection(value: str) -> tuple[int, int]:
     label, separator, number = value.upper().partition(":")
-    if label not in ("A", "B") or not separator or not number.isdecimal():
+    if label not in ("A", "B", "C") or not separator or not number.isdecimal():
         raise argparse.ArgumentTypeError("Use A:3 or B:3 to inspect an offering ID.")
     offering_id = int(number)
-    if not 1 <= offering_id <= len(INVENTORY):
-        raise argparse.ArgumentTypeError(f"Offering IDs range from 1 to {len(INVENTORY)}.")
-    return "AB".index(label), offering_id
+    if offering_id < 1:
+        raise argparse.ArgumentTypeError("Offering IDs are positive.")
+    return "ABC".index(label), offering_id
+
+
+def _parse_conditions(value: str) -> tuple[Condition, ...]:
+    try:
+        conditions = tuple(Condition(name.strip()) for name in value.split(","))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("Choose among architecture, affinity and spatial.") from exc
+    if len(conditions) not in (2, 3) or len(set(conditions)) != len(conditions):
+        raise argparse.ArgumentTypeError("Choose two or three distinct conditions.")
+    return conditions
+
+
+def _parse_density(value: str) -> float:
+    try:
+        density = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("Use a fraction such as 0.10.") from exc
+    if not isfinite(density) or not 0 <= density <= 1:
+        raise argparse.ArgumentTypeError("Density must be a finite fraction from 0 to 1.")
+    return density
 
 
 def main() -> None:
@@ -317,16 +480,34 @@ def main() -> None:
     parser.add_argument("-f", "--floor", type=int, choices=range(1, TOWER_STORIES + 1), default=1)
     parser.add_argument("-r", "--room", type=int, help="inspect one room by its displayed ID")
     parser.add_argument("--experiment", action="store_true", help="compare matched furnishing layouts")
+    parser.add_argument("--conditions", type=_parse_conditions, help="comparison conditions, e.g. architecture,affinity")
     parser.add_argument("--reverse-order", action="store_true", help="reverse the furnishing offering order")
+    parser.add_argument("--order", choices=("standard", "reverse", "shuffled"), help="choose the offering order")
+    parser.add_argument("--density", type=_parse_density, help="target fraction of interior cells, e.g. 0.10")
     parser.add_argument("--show-constraints", action="store_true", help="overlay the reserved lane, approaches and working faces")
     parser.add_argument("--reveal", action="store_true", help="reveal the comparison conditions and offerings")
     parser.add_argument("--inspect", type=_parse_inspection, metavar="A:ID", help="reveal and explain a furniture offering")
     parser.add_argument("--distances", action="store_true", help="reveal and measure distances between working faces")
+    parser.add_argument("--stats", action="store_true", help="show blind occupancy, reachability and runtime")
+    parser.add_argument("--matrix", action="store_true", help="show blind directional nearest-neighbor summaries")
+    parser.add_argument("--identify", type=_parse_identity, metavar="A:X,Y", help="identify a furnishing without revealing the condition")
+    parser.add_argument("--stack", action="store_true", help="stack the comparison maps vertically")
     args = parser.parse_args()
-    if not args.experiment and (args.reverse_order or args.show_constraints or args.reveal or args.inspect or args.distances):
+    if not args.experiment and (args.reverse_order or args.show_constraints or args.reveal or args.inspect or args.distances
+                                or args.conditions or args.stats or args.matrix or args.identify or args.stack
+                                or args.order or args.density is not None):
         parser.error("Furnishing comparison options require --experiment.")
     if args.experiment and args.room is not None:
         parser.error("Use --inspect to examine a furnishing decision in experimental mode.")
+    if args.reverse_order and args.order not in (None, "reverse"):
+        parser.error("--reverse-order conflicts with the specified --order.")
+    if args.order == "shuffled" and args.density is None:
+        parser.error("Fully shuffled order is available for density inventories.")
+
+    conditions = args.conditions or DEFAULT_CONDITIONS
+    for inspection in (args.inspect, args.identify):
+        if inspection is not None and inspection[0] >= len(conditions):
+            parser.error("That map label is unavailable in this comparison.")
 
     seeds = GenerationSeeds(choose_seed(args.seed))
     base_tower = tower(TOWER_SHAPE, TOWER_STORIES, TOWER_BOX_SIZE, seeds.rng(Stream.GEOMETRY))
@@ -337,19 +518,32 @@ def main() -> None:
         if analysis.destination is None:
             parser.error("The furnishing experiment is available on non-summit floors.")
         floor = prepare_floor(analysis)
-        pair = compare_layouts(floor, seeds.rng(Stream.FURNISHING_EXPERIMENT, floor=args.floor),
-                               reverse=args.reverse_order)
-        order = "reversed offering order" if args.reverse_order else "standard offering order"
+        reverse = args.reverse_order or args.order == "reverse"
+        shuffled = args.order == "shuffled"
+        pair = compare_conditions(floor, seeds.rng(Stream.FURNISHING_EXPERIMENT, floor=args.floor),
+                                  reverse=reverse, conditions=conditions,
+                                  density=args.density, shuffled=shuffled)
+        order = "reversed offering order" if reverse else "fully shuffled offering order" if shuffled else "standard offering order"
         print(f"{seeds.label()} · floor {args.floor} of {TOWER_STORIES} · furnishing experiment · {order}")
-        _print_blind_pair(base_map, floor, pair, exterior_door, args.show_constraints)
+        _print_blind_pair(base_map, floor, pair, exterior_door, args.show_constraints, args.stack)
+        if args.density is not None:
+            _print_density(floor, pair, args.density)
         if args.reveal or args.inspect is not None or args.distances:
             _print_condition_labels(pair)
         if args.reveal:
             _print_offerings(pair)
         if args.inspect is not None:
+            if args.inspect[1] > len(pair.layouts[0].decisions):
+                parser.error(f"Offering IDs range from 1 to {len(pair.layouts[0].decisions)}.")
             _print_decision(floor, pair, args.inspect)
         if args.distances:
             _print_separations(floor, pair)
+        if args.stats:
+            _print_stats(floor, pair)
+        if args.matrix:
+            _print_matrix(floor, pair)
+        if args.identify is not None:
+            _identify(pair, args.identify)
         return
     plan = plan_floor(analysis, args.floor, seeds.rng(Stream.ROOM_PLANNING, floor=args.floor))
     if args.room is not None and args.room not in analysis.rooms:
