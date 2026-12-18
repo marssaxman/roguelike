@@ -3,6 +3,10 @@
 
 import argparse
 from math import log
+from textwrap import wrap
+
+import numpy as np
+from numpy.typing import NDArray
 
 from maze_demo import to_chars  # Shares the maze demo's terminal tiles and src import path.
 from generation_seeds import GenerationSeeds, Stream, choose_seed, parse_seed
@@ -10,6 +14,10 @@ from maze.basemap import BaseMap, Position
 from maze.create import TOWER_BOX_SIZE, TOWER_SHAPE, TOWER_STORIES, tower
 from floor_analysis import FloorAnalysis, RoomAnalysis, analyze_floor
 from floor_planner import FloorPlan, plan_floor
+from furnishing_experiment import (
+    INVENTORY, SYMBOLS, Comparison, Decision, ExperimentFloor, Layout, Separation, WeightedSite, compare_layouts,
+    measure_separations, prepare_floor,
+)
 from room_recipes import RECIPES, eligible_recipes
 
 
@@ -149,18 +157,200 @@ def _print_room(room: RoomAnalysis, plan: FloorPlan) -> None:
         print(f"  {recipe_id}: {recipe.function.value}, {rank}, {recipe.access.value}. {recipe.cue}.")
 
 
+def _experiment_chars(
+    base_map: BaseMap, floor: ExperimentFloor, layout: Layout, exterior_door: Position | None,
+    show_constraints: bool,
+) -> NDArray[np.uint32]:
+    chars = to_chars(base_map, exterior_door)
+    faces = {item.site.working_face for item in layout.placements}
+    lane = set(floor.lane)
+    for room in floor.analysis.rooms.values():
+        for position in room.tiles:
+            mark = "."
+            if show_constraints:
+                marks = tuple(symbol for symbol, points in (("~", lane), ("o", floor.approaches), ("w", faces))
+                              if position in points)
+                if marks:
+                    mark = marks[0] if len(marks) == 1 else "*"
+            chars[position] = ord(mark)
+        for edge in room.openings:
+            if edge.neighbor is not None:
+                chars[edge.position] = ord("+" if edge.kind == "door" else ":")
+    for item in layout.placements:
+        chars[item.site.position] = ord(SYMBOLS[item.offering.kind])
+    chars[floor.analysis.arrival] = ord("A")
+    destination = floor.analysis.destination
+    if destination is not None:
+        chars[destination] = ord("=" if destination == floor.analysis.arrival else "U")
+    if exterior_door is not None:
+        chars[exterior_door] = ord("E")
+    return chars
+
+
+def _print_constraint_coordinates(floor: ExperimentFloor, pair: Comparison) -> None:
+    print()
+    print("Reserved lane (both maps)")
+    for line in wrap(", ".join(map(str, floor.lane)), width=96):
+        print(f"  {line}")
+    print("Opening approaches")
+    for line in wrap(", ".join(map(str, sorted(floor.approaches))), width=96):
+        print(f"  {line}")
+    for name, layout in zip(("A", "B"), pair.layouts):
+        print(f"Working faces in map {name}")
+        for item in layout.placements:
+            print(f"  {item.offering.id:2} {item.offering.kind.value:<9} {item.site.position} uses {item.site.working_face}")
+
+
+def _print_blind_pair(
+    base_map: BaseMap, floor: ExperimentFloor, pair: Comparison, exterior_door: Position | None,
+    show_constraints: bool,
+) -> None:
+    maps = [_experiment_chars(base_map, floor, layout, exterior_door, show_constraints) for layout in pair.layouts]
+    xs, ys = (maps[0] != ord(" ")).nonzero()
+    left, right = int(xs.min()), int(xs.max())
+    top, bottom = int(ys.min()), int(ys.max())
+    width = right - left + 1
+    print(f"    {'Map A':^{width}}   {'Map B':^{width}}")
+    for y in range(top, bottom + 1):
+        lines = ["".join(chr(int(chars[x, y])) for x in range(left, right + 1)) for chars in maps]
+        print(f"{y:2}  {lines[0]}   {lines[1].rstrip()}")
+    print(f"Both maps start at x={left}. A arrival, U up, E outside, = both landings, + door, : passage.")
+    print("Furniture: " + ", ".join(f"{symbol} {kind.value}" for kind, symbol in SYMBOLS.items()) + ".")
+    print("  ".join(f"Map {name}: {len(layout.placements)}/{len(layout.decisions)} placed"
+                    for name, layout in zip(("A", "B"), pair.layouts)))
+    if show_constraints:
+        print("~ reserved lane, o approach, w working face, * overlapping constraints. Furniture symbols take precedence.")
+        _print_constraint_coordinates(floor, pair)
+
+
+def _print_condition_labels(pair: Comparison) -> None:
+    labels = ("affinities enabled", "architectural preferences alone")
+    if not pair.affinity_first:
+        labels = labels[::-1]
+    print()
+    for name, label in zip(("A", "B"), labels):
+        print(f"Map {name} — {label}")
+
+
+def _print_offerings(pair: Comparison) -> None:
+    for name, layout in zip(("A", "B"), pair.layouts):
+        print(f"Offerings in map {name}, in placement order")
+        for decision in layout.decisions:
+            offering = decision.draw.offering
+            outcome = (f"room {decision.selected.site.room_id} at {decision.selected.site.position}"
+                       if decision.selected else f"skipped — {decision.skip_reason}")
+            print(f"  {offering.id:2} {offering.kind.value:<9} {outcome}")
+
+
+def _print_site_score(floor: ExperimentFloor, label: str, score: WeightedSite, decision: Decision) -> None:
+    site = score.site
+    print(f"{label} — room {site.room_id} at {site.position}, working face {site.working_face}")
+    for name, points in (("reserved lane", floor.lane), ("opening approaches", floor.approaches)):
+        print(f"  Site on {name}: {'yes' if site.position in points else 'no'}. "
+              f"Working face on {name}: {'yes' if site.working_face in points else 'no'}.")
+    print(f"  Architectural weight {score.architectural_weight:.4g}")
+    for name, factor in score.architectural_factors:
+        print(f"    {name} ×{factor:.4g}")
+    if score.influences:
+        for influence in score.influences:
+            source = influence.source
+            print(f"    {source.offering.kind.value} #{source.offering.id} in room {source.site.room_id} "
+                  f"at {source.site.position}: {influence.multiplier:g}^{influence.proximity:g} = {influence.factor:.4g}")
+    else:
+        print("  Affinity multiplier ×1")
+    print(f"  Final weight {score.weight:.4g} ({score.weight / decision.total_weight:.2%} of candidates)")
+
+
+def _print_decision(floor: ExperimentFloor, pair: Comparison, inspection: tuple[int, int]) -> None:
+    map_index, offering_id = inspection
+    layout = pair.layouts[map_index]
+    decision = next(item for item in layout.decisions if item.draw.offering.id == offering_id)
+    order = layout.decisions.index(decision)
+    print(f"Map {'AB'[map_index]} — offering #{offering_id} ({decision.draw.offering.kind.value}), draw {order + 1}")
+    print(f"Quantile {decision.draw.quantile:.6f}, legal sites {decision.candidate_count}, total weight {decision.total_weight:.4g}")
+    if decision.selected is None:
+        print(f"Skipped — {decision.skip_reason}")
+        return
+    earlier = [item.selected.site for item in layout.decisions[:order] if item.selected is not None]
+    room_ids = {decision.selected.site.room_id}
+    if decision.alternative is not None:
+        room_ids.add(decision.alternative.site.room_id)
+    for room_id in sorted(room_ids):
+        faces = [site.working_face for site in earlier if site.room_id == room_id]
+        print(f"Previously required working faces in room {room_id} at the draw: {faces or 'none'}")
+    _print_site_score(floor, "Selected site", decision.selected, decision)
+    if decision.alternative is not None:
+        _print_site_score(floor, "Competing site", decision.alternative, decision)
+
+
+def _print_separations(floor: ExperimentFloor, pair: Comparison) -> None:
+    def describe(item: Separation) -> str:
+        distance = f"{item.steps} steps" if item.steps is not None else "—"
+        factor = f", applied ×{item.applied_factor:.3g}" if item.applied_factor is not None else ""
+        return f"{distance}, {item.relation}{factor}"
+
+    first, second = (measure_separations(floor, layout) for layout in pair.layouts)
+    print()
+    print("Distances between working faces, in cardinal steps")
+    print("Explicit means an affinity is declared in either direction. Applied factors are from the actual draw.")
+    for a, b in zip(first, second):
+        first_name = f"{a.first.kind.value} #{a.first.id}"
+        second_name = f"{a.second.kind.value} #{a.second.id}"
+        relation = "explicit" if a.declared_affinity else "unweighted"
+        print(f"  {first_name} / {second_name} ({relation})")
+        print(f"    A {describe(a)} · B {describe(b)}")
+
+
+def _parse_inspection(value: str) -> tuple[int, int]:
+    label, separator, number = value.upper().partition(":")
+    if label not in ("A", "B") or not separator or not number.isdecimal():
+        raise argparse.ArgumentTypeError("Use A:3 or B:3 to inspect an offering ID.")
+    offering_id = int(number)
+    if not 1 <= offering_id <= len(INVENTORY):
+        raise argparse.ArgumentTypeError(f"Offering IDs range from 1 to {len(INVENTORY)}.")
+    return "AB".index(label), offering_id
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-s", "--seed", type=parse_seed, help="reuse a 32-bit tower seed")
     parser.add_argument("-f", "--floor", type=int, choices=range(1, TOWER_STORIES + 1), default=1)
     parser.add_argument("-r", "--room", type=int, help="inspect one room by its displayed ID")
+    parser.add_argument("--experiment", action="store_true", help="compare matched furnishing layouts")
+    parser.add_argument("--reverse-order", action="store_true", help="reverse the furnishing offering order")
+    parser.add_argument("--show-constraints", action="store_true", help="overlay the reserved lane, approaches and working faces")
+    parser.add_argument("--reveal", action="store_true", help="reveal the comparison conditions and offerings")
+    parser.add_argument("--inspect", type=_parse_inspection, metavar="A:ID", help="reveal and explain a furniture offering")
+    parser.add_argument("--distances", action="store_true", help="reveal and measure distances between working faces")
     args = parser.parse_args()
+    if not args.experiment and (args.reverse_order or args.show_constraints or args.reveal or args.inspect or args.distances):
+        parser.error("Furnishing comparison options require --experiment.")
+    if args.experiment and args.room is not None:
+        parser.error("Use --inspect to examine a furnishing decision in experimental mode.")
 
     seeds = GenerationSeeds(choose_seed(args.seed))
     base_tower = tower(TOWER_SHAPE, TOWER_STORIES, TOWER_BOX_SIZE, seeds.rng(Stream.GEOMETRY))
     base_map = base_tower.levels[args.floor - 1]
     exterior_door = base_tower.exterior_door if args.floor == 1 else None
     analysis = analyze_floor(base_map, exterior_door=exterior_door)
+    if args.experiment:
+        if analysis.destination is None:
+            parser.error("The furnishing experiment is available on non-summit floors.")
+        floor = prepare_floor(analysis)
+        pair = compare_layouts(floor, seeds.rng(Stream.FURNISHING_EXPERIMENT, floor=args.floor),
+                               reverse=args.reverse_order)
+        order = "reversed offering order" if args.reverse_order else "standard offering order"
+        print(f"{seeds.label()} · floor {args.floor} of {TOWER_STORIES} · furnishing experiment · {order}")
+        _print_blind_pair(base_map, floor, pair, exterior_door, args.show_constraints)
+        if args.reveal or args.inspect is not None or args.distances:
+            _print_condition_labels(pair)
+        if args.reveal:
+            _print_offerings(pair)
+        if args.inspect is not None:
+            _print_decision(floor, pair, args.inspect)
+        if args.distances:
+            _print_separations(floor, pair)
+        return
     plan = plan_floor(analysis, args.floor, seeds.rng(Stream.ROOM_PLANNING, floor=args.floor))
     if args.room is not None and args.room not in analysis.rooms:
         parser.error(f"floor {args.floor} has no room {args.room}")

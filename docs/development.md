@@ -87,6 +87,46 @@ venv/bin/python plan_demo.py --seed 42 --floor 9
 venv/bin/python plan_demo.py --seed 42 --floor 1 --room 14
 ```
 
+### Furnishing affinity experiment
+
+Use the opt-in experiment to view two blind arrangements of the same floor
+and inventory. The labels A and B conceal which layout uses directed
+furniture affinities. The usual invocation still shows the recipe plan.
+
+```sh
+venv/bin/python plan_demo.py --seed 42 --floor 9 --experiment
+venv/bin/python plan_demo.py --seed 42 --floor 1 --experiment
+venv/bin/python plan_demo.py --seed 6 --floor 9 --experiment
+venv/bin/python plan_demo.py --seed 42 --floor 9 --experiment --show-constraints
+venv/bin/python plan_demo.py --seed 42 --floor 9 --experiment --reverse-order
+```
+
+Record your first impressions of the two maps before revealing the
+condition labels. The constraints overlay shows the protected lane,
+opening approaches and working faces while keeping the comparison blind.
+The reverse-order option uses the same quantile for each offering identity
+and reverses their order. The comparison is available on non-summit floors.
+
+```sh
+venv/bin/python plan_demo.py --seed 42 --floor 9 --experiment --reveal
+venv/bin/python plan_demo.py --seed 42 --floor 9 --experiment --inspect A:3
+venv/bin/python plan_demo.py --seed 42 --floor 9 --experiment --distances
+```
+
+The reveal lists the numbered offerings and skips. Inspect an offering by
+map label and offering ID to see the selected and competing site weights
+at the time of the draw, along with their working faces and the nearby
+influences. Inspection also reveals the condition labels.
+
+The distances option reveals the conditions and lists cardinal walking
+distances between usable working faces for all offering pairs, including
+omissions. It identifies declared affinities, factors that actually applied
+at placement, and pairs with no affinity in either direction. Room
+relationships distinguish same-room sites, connected rooms and sites
+separated by walls.
+
+### Geometry audit
+
 To audit the geometry across seeds 1–100, run
 `PYTHONPATH=src venv/bin/python -m maze.audit`. Pass `--seed 42` to inspect
 one tower. [Audit measurements](playtesting.md#headless-generator-audit)
