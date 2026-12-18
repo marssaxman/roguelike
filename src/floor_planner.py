@@ -1,14 +1,27 @@
-"""Choose the landmarks and circulation of a floor before filling its rooms."""
+"""Choose landmarks, circulation and related room uses for a floor."""
 
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from heapq import heappop, heappush
+from math import prod, sqrt
 
 from numpy.random import Generator
 
 from floor_analysis import FloorAnalysis, RoomAnalysis
-from room_layout import KITCHEN_FIXTURES, PANTRY_FIXTURES, wall_layouts
+from room_layout import prototype_fits
 from room_recipes import Access, Formality, Function, RECIPES, RoomRecipe, eligible_recipes
+
+
+@dataclass(frozen=True)
+class RoomChoice:
+    recipe_id: str
+    formality: Formality
+    factors: tuple[tuple[str, float], ...]
+
+    @property
+    def weight(self) -> float:
+        return prod((factor for _, factor in self.factors), start=1.0)
 
 
 @dataclass(frozen=True)
@@ -18,6 +31,7 @@ class RoomUse:
     access: Access
     recipe_id: str | None
     reason: str
+    choices: tuple[RoomChoice, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -29,7 +43,6 @@ class Route:
 
 @dataclass(frozen=True)
 class FloorPlan:
-    # Rooms absent from uses are available for later neighborhood assignment.
     uses: dict[int, RoomUse]
     landmarks: dict[int, tuple[str, ...]]
     routes: tuple[Route, ...]
@@ -106,40 +119,151 @@ def _summit(analysis: FloorAnalysis) -> FloorPlan:
     return FloorPlan(uses, landmarks, (Route("Amulet approach", analysis.shortest_route, Access.RESTRICTED),))
 
 
-def _kitchen_neighborhood(
-    analysis: FloorAnalysis, reserved: set[int], recipes: Mapping[str, RoomRecipe],
-) -> dict[int, str]:
-    """Keep the existing ground-floor prototype where its fixtures can fit off the public routes."""
-    distances = {
-        room.id: room.from_arrival for room in analysis.rooms.values()
-        if room.from_arrival is not None and room.id not in reserved
-    }
-    candidates = sorted(
-        (analysis.rooms[room_id] for room_id in distances),
-        key=lambda room: (distances[room.id], room.id),
-    )
-    pantries = {
-        room.id: room for room in candidates
-        if "pantry" in eligible_recipes(room, recipes=recipes) and wall_layouts(room, PANTRY_FIXTURES)
-    }
-    for kitchen in candidates:
-        if "kitchen" not in eligible_recipes(kitchen, recipes=recipes):
+def _affinity(recipe_id: str, other_id: str | None, recipes: Mapping[str, RoomRecipe]) -> float:
+    """Use the candidate's preference, or the neighbor's preference when unspecified."""
+    if other_id is None:
+        return 1.0
+    return recipes[recipe_id].affinities.get(other_id, recipes[other_id].affinities.get(recipe_id, 1.0))
+
+
+def _shape_and_traffic(room: RoomAnalysis, recipe: RoomRecipe) -> tuple[float, float]:
+    junction = max(0, room.degree - 2)
+    if recipe.function is Function.CIRCULATION:
+        short, long = sorted(room.size)
+        shape = 1 + 0.25 * (long / short - 1)
+    else:
+        # Prefer enough working space for the suggested furnishings, especially
+        # in small rooms, and give larger recipes more weight in spacious rooms.
+        proportion = recipe.minimum_tiles / len(room.tiles)
+        shape = min(1, 1 / (2 * proportion)) * (0.5 + sqrt(proportion))
+
+    if recipe.access is Access.PUBLIC:
+        traffic = 1.0
+        if recipe.function is Function.CIRCULATION:
+            traffic = (1 + 0.6 * junction) * (1.3 if room.cuts_floor else 1)
+    elif recipe.access in (Access.PRIVATE, Access.RESTRICTED):
+        traffic = 0.5**max(0, room.degree - 1) * (0.5 if room.cuts_floor else 1)
+    else:
+        traffic = 0.8**junction * (0.8 if room.cuts_floor else 1)
+    return shape, traffic
+
+
+def _neighbor_factors(
+    room: RoomAnalysis, recipe_id: str, rank: Formality, uses: Mapping[int, RoomUse],
+    recipes: Mapping[str, RoomRecipe],
+) -> list[tuple[str, float]]:
+    factors = []
+    recipe = recipes[recipe_id]
+    for edge in room.openings:
+        if edge.neighbor is None or edge.neighbor not in uses:
             continue
-        neighbors = [
-            pantries[edge.neighbor] for edge in kitchen.openings
-            if edge.neighbor is not None and edge.neighbor in pantries
-            and distances[edge.neighbor] > distances[kitchen.id]
-        ]
-        if neighbors and wall_layouts(kitchen, KITCHEN_FIXTURES):
-            pantry = min(neighbors, key=lambda room: (room.degree, len(room.tiles), room.id))
-            return {kitchen.id: "kitchen", pantry.id: "pantry"}
-    return {next(iter(pantries)): "pantry"} if pantries else {}
+        other = uses[edge.neighbor]
+        affinity = _affinity(recipe_id, other.recipe_id, recipes)
+        label = f"{edge.kind} to {edge.neighbor} ({other.recipe_id or other.function.value})"
+        gap = abs(rank - other.formality)
+        factors.append((f"affinity, {label}", affinity))
+        factors.append((f"formality, {label}", (0.7 if edge.kind == "passage" else 0.9)**gap))
+        if {recipe.access, other.access} == {Access.STAFF, Access.PUBLIC}:
+            if edge.kind == "door" and affinity > 1:
+                factors.append((f"serving entrance, {label}", 1.5))
+            elif edge.kind == "passage":
+                factors.append((f"access transition, {label}", 0.75))
+
+    for neighbor_id in room.shared_walls_only:
+        if neighbor_id in uses:
+            other = uses[neighbor_id]
+            # A shared wall suggests proximity without offering a direct route.
+            affinity = _affinity(recipe_id, other.recipe_id, recipes)**0.25
+            factors.append((f"shared wall with {neighbor_id} ({other.recipe_id or other.function.value})", affinity))
+    return factors
+
+
+def _choices(
+    room: RoomAnalysis, candidates: tuple[str, ...], preferred_rank: Formality,
+    uses: Mapping[int, RoomUse], pending: Mapping[int, tuple[str, ...]],
+    counts: Counter[str], recipes: Mapping[str, RoomRecipe],
+) -> tuple[RoomChoice, ...]:
+    choices = []
+    for recipe_id in candidates:
+        recipe = recipes[recipe_id]
+        shape, traffic = _shape_and_traffic(room, recipe)
+        ranks = tuple(rank for rank in Formality if recipe.formality[0] <= rank <= recipe.formality[1])
+        repeats = sum(
+            uses[edge.neighbor].recipe_id == recipe_id
+            for edge in room.openings if edge.neighbor is not None and edge.neighbor in uses
+        )
+        variety = 1.0
+        if recipe.function is not Function.CIRCULATION:
+            variety = 0.55**repeats / (1 + 0.12 * counts[recipe_id])
+        # Give a small preference to sites where a related recipe could still
+        # fit in an adjoining unassigned room.
+        potential = max(
+            (_affinity(recipe_id, other_id, recipes)
+             for edge in room.openings if edge.neighbor is not None
+             for other_id in pending.get(edge.neighbor, ())),
+            default=1.0,
+        )
+        for rank in ranks:
+            factors = [
+                ("base frequency per rank", recipe.weight / len(ranks)),
+                ("floor formality", 0.6**abs(rank - preferred_rank)),
+                ("shape and available space", shape),
+                ("traffic", traffic),
+                ("variety", variety),
+                ("potential connected neighbor", max(1.0, potential)**0.25),
+            ]
+            factors.extend(_neighbor_factors(room, recipe_id, rank, uses, recipes))
+            choices.append(RoomChoice(recipe_id, rank, tuple(factors)))
+    return tuple(choices)
+
+
+def _grow_neighborhoods(
+    analysis: FloorAnalysis, preferred_rank: Formality, uses: dict[int, RoomUse], notes: list[str],
+    rng: Generator, recipes: Mapping[str, RoomRecipe],
+) -> None:
+    """Fill the connected frontier, considering the most constrained rooms first."""
+    eligible = {
+        room_id: eligible_recipes(room, recipes=recipes)
+        for room_id, room in analysis.rooms.items() if room_id not in uses
+    }
+    pending = {
+        room_id: tuple(recipe_id for recipe_id in candidates if prototype_fits(analysis.rooms[room_id], recipe_id))
+        for room_id, candidates in eligible.items()
+    }
+    counts = Counter(use.recipe_id for use in uses.values() if use.recipe_id is not None)
+
+    def priority(room_id: int) -> tuple[bool, int, int, int]:
+        linked = sum(edge.neighbor in uses for edge in analysis.rooms[room_id].openings)
+        return linked == 0, len(pending[room_id]), -linked, room_id
+
+    while pending:
+        room_id = min(pending, key=priority)
+        candidates = pending.pop(room_id)
+        room = analysis.rooms[room_id]
+        choices = _choices(room, candidates, preferred_rank, uses, pending, counts, recipes)
+        weights = [choice.weight for choice in choices]
+        total = sum(weights)
+        chosen = choices[int(rng.choice(len(choices), p=[weight / total for weight in weights]))]
+        recipe = recipes[chosen.recipe_id]
+        reason = f"Weighted draw among {len(choices)} recipe and rank choices ({chosen.weight / total:.1%})"
+        rejected = sorted(set(eligible[room_id]) - set(candidates))
+        fallback = candidates == ("hall",)
+        if fallback:
+            reason = "Hall fallback: no other recipe meets the space requirements"
+        if rejected:
+            reason += f". Prototype fixtures do not fit for {', '.join(rejected)}"
+        if fallback:
+            notes.append(f"Room {room_id}: {reason}.")
+        uses[room_id] = RoomUse(
+            recipe.function, chosen.formality, recipe.access, chosen.recipe_id, reason, choices,
+        )
+        counts[chosen.recipe_id] += 1
 
 
 def plan_floor(
     analysis: FloorAnalysis, floor: int, rng: Generator, *, recipes: Mapping[str, RoomRecipe] = RECIPES,
 ) -> FloorPlan:
-    """Assign fixed and sampled landmarks, then reserve their public approaches."""
+    """Assign landmarks, reserve their public approaches and grow neighboring uses."""
     # The generator supplies the three-room story geometry when there is no up stair.
     if analysis.destination is None:
         return _summit(analysis)
@@ -227,14 +351,6 @@ def plan_floor(
             if room_id not in uses:
                 uses[room_id] = _use_recipe("hall", route_rank, f"Reserved for {route.name.lower()}", recipes)
 
-    if ground:
-        kitchen = _kitchen_neighborhood(analysis, set(uses), recipes)
-        for room_id, recipe_id in kitchen.items():
-            uses[room_id] = _use_recipe(
-                recipe_id, Formality.HOUSEHOLD, "Near entrance, off public routes, prototype furnishings fit", recipes,
-            )
-            landmarks[room_id] = (recipe_id,)
-        if "kitchen" not in kitchen.values():
-            notes.append("No off-route kitchen and pantry pair fits the prototype furnishings.")
+    _grow_neighborhoods(analysis, rank, uses, notes, rng, recipes)
 
     return FloorPlan(uses, landmarks, tuple(routes), tuple(notes))

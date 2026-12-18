@@ -47,10 +47,10 @@ class RoomPlan:
     furniture: tuple[Position, ...]
 
 
-def furnish_kitchen_neighborhood(
+def furnish_prototype_rooms(
     analysis: FloorAnalysis, plan: FloorPlan, rng: Generator,
 ) -> dict[int, RoomPlan]:
-    """Realize the existing kitchen and pantry fixtures in their planned rooms."""
+    """Realize the available prototype fixtures in their planned rooms."""
     furnishings = {}
     for room_id, use in sorted(plan.uses.items()):
         role = use.recipe_id

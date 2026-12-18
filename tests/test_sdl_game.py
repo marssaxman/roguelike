@@ -85,17 +85,17 @@ class SDLGameTests(TestCase):
         self.assertEqual(sha256(pixels.tobytes()).hexdigest(), digest)
 
     def test_reference_views(self) -> None:
-        # The seed 42 views still match the renderer cutover. Landmark planning
-        # moved the seed 78 kitchen off the public route, changing those two views.
+        # Upper-story frames still match the renderer cutover. Neighborhood
+        # planning changed the ground-floor room uses, fixtures and encounters.
         digests = {
-            "42 floor 1": "9413255302bab50a9eb878df768eaecf30fc2daa29799ed8d5cfcc097fe28a9c",
-            "42 inventory 1": "93bbb1339e53c93e8cbaea29ab642e77e78cad521a8f5c17d3463500ef41bad5",
+            "42 floor 1": "da6663e5804a2372a903297629558bb94cb880f6a6968695225c0328753bd0f9",
+            "42 inventory 1": "126791b4ecf806f736bd8840398136d026c1a89700a5406137ba706111368622",
             "42 floor 8": "5cddd3d15a51bff9ff1a0c6ff55b04f2dc107082e84eeadfb0a5fb61f8412bc3",
             "42 inventory 8": "8dae3a88875d333aa5e5b383ca78553790da8ab9f86eb01cef53d6f5205b1185",
             "42 floor 9": "1dc50dc01d2a02ee42522c3a55cd711dc77b33abacef051ddb5c08bfe00b97fa",
             "42 floor 10": "1c5dbf7d117fc3e7ffdff0a28eea1a69207f5959290c77d859a8b677de936ae6",
-            "78 entrance": "616eec8c58bc9a4030a1ee791b7752b962119d0c39486496b7d5ef0105960d3a",
-            "78 kitchen": "4e52a2bea1f5932c612c7929a00d8f388b6336c46a5ccdde7969f99a30374668",
+            "78 entrance": "2e84505e9343bdf468e102af3aafdaf1bdaaedfe7c633292999e263a0c7f9020",
+            "78 kitchen": "4b405e2d77e56dc14b9a52223b3e22204e17f6cd0e0bbbe75a0a1b665ef269d4",
         }
         for label, handler in reference_views():
             with self.subTest(scene=label):
@@ -104,10 +104,10 @@ class SDLGameTests(TestCase):
     def test_modal_panels_composite_over_the_map(self) -> None:
         engine = new_game(seed=42)
         for handler_type, digest in (
-            (CharacterScreenEventHandler, "77469d0c679c001136bde60fffa81f209f7a487ae34d39e403d373b5a2b86646"),
-            (LevelUpEventHandler, "9d655fcd6e4136c3dc4ae3c61c210f6bd4bb50328985b9498a742c7104c5dab0"),
-            (HistoryViewer, "fe522456f6c16b0686ca14164f415b6f7a6072404d8595ae5731a7c47b0712ea"),
-            (GameOverEventHandler, "6e6de900e6f6dbc9efaf55f0bb5c719b54c3ac36bf2aaeee20e6a8aee853093e"),
+            (CharacterScreenEventHandler, "a51480a649528cf49d8e75bdd3206a448a62e43c8a2ca945560bac7300163d4f"),
+            (LevelUpEventHandler, "fdfac7ad937db8b5b27bb478d6e0dfb447458c4fd85a985bd6d19e9db63cafea"),
+            (HistoryViewer, "d35d778d48844fd267fe5ff9eff04e2773c582a096fb4c479332dff4a0687c6d"),
+            (GameOverEventHandler, "a154a0f33d196a95cb0f71494d41f5e21962baf36ddfe8855049f44b3975f83b"),
         ):
             with self.subTest(handler=handler_type.__name__):
                 self.assert_reference_frame(handler_type(engine), digest)
@@ -123,7 +123,7 @@ class SDLGameTests(TestCase):
             for position, cell in terrain.items()
         ))
         handler = MainGameEventHandler(engine)
-        self.assert_reference_frame(handler, "48746df52716f047ae389a9ab685371f8c894650428d1263efb6f11dd207c73f")
+        self.assert_reference_frame(handler, "36aae5050398629ee2e3470457f03f626ce642e11694903f527364670d98f8d6")
         layout = self.layout(self.game)
         rect = layout.cell_rect(*player_cell)
         without_items = self.renderer.read_pixels(rect=rect, format="RGB")

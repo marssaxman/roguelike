@@ -11,7 +11,7 @@ from generation_seeds import GenerationSeeds, Stream
 from floor_analysis import analyze_floor
 from floor_planner import plan_floor
 from maze import basemap
-from room_plans import FURNISHINGS, RoomPlan, RoomStyle, furnish_kitchen_neighborhood
+from room_plans import FURNISHINGS, RoomPlan, RoomStyle, furnish_prototype_rooms
 
 if TYPE_CHECKING:
     from engine import Engine
@@ -232,7 +232,7 @@ def generate_dungeon(
     analysis = analyze_floor(base_map, exterior_door=exterior_door)
     rng = seeds.rng(Stream.ROOM_PLANNING, floor=floor)
     dungeon.floor_plan = plan_floor(analysis, floor, rng)
-    dungeon.room_plans = furnish_kitchen_neighborhood(analysis, dungeon.floor_plan, rng)
+    dungeon.room_plans = furnish_prototype_rooms(analysis, dungeon.floor_plan, rng)
 
     dungeon.room_styles = style_rooms(base_map, dungeon.room_plans, seeds.rng(Stream.DECORATION, floor=floor))
 

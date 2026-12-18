@@ -42,7 +42,8 @@ its entry and exit. Pass the exterior door when analyzing the ground floor.
 The [floor planner](../src/floor_planner.py) combines these facts with the
 floor number and seeded room planning stream. Its `FloorPlan` records
 function, formality, access, landmarks and routes using the original room
-IDs. Rooms without a use are available for neighborhood assignment.
+IDs. Once the landmarks and their approaches have been reserved, the planner
+assigns uses to the remaining rooms.
 The game saves this plan and realizes the prototype furnishings from it.
 
 Build a [terminal demo](../.tickets/rog-atpg.md) that uses the same tower
@@ -79,8 +80,8 @@ servants' work and restricted areas. A modest room can still be public.
 The initial [room recipes](../src/room_recipes.py) describe the kitchen,
 pantry, mess, banquet hall and a plain hall using these three dimensions.
 Their minimum room and furnishing sizes are early feasibility estimates.
-The planner uses these estimates with context to sample landmarks. Later,
-weighted affinities will help fill the surrounding rooms. Furnishing and
+The planner uses these estimates with context to sample landmarks, then
+weighted affinities to fill the surrounding rooms. Furnishing and
 resident choices are semantic descriptions for realization. The room
 inspection demo shows the assigned use and candidates that pass the basic
 size check.
@@ -127,10 +128,10 @@ The first landmark pass chooses a reception room within three connections
 of a cramped entrance when suitable space exists. It samples gathering
 centers by area, openings, spacing and floor context, with fewer centers on
 small floors. Public routes prefer short approaches and open passages.
-Their rooms carry a compatible public use; the existing ground-floor
-kitchen and pantry fit into the remaining space. The summit keeps its
-restricted story approach. The demo highlights these reserved connections
-and reports unavailable reception space or kitchen arrangements.
+Their rooms carry a compatible public use. The remaining rooms grow into
+neighborhoods, including kitchens and pantries where their fixtures fit.
+The summit keeps its restricted story approach. The demo highlights these reserved connections
+and reports unavailable reception space and room assignment fallbacks.
 
 ### Local choices
 
@@ -158,6 +159,20 @@ from all eligible choices with positive weights, including when one choice
 is favored. Track fallback frequency and which arrangements recur across
 seeds. Frequent fallbacks can reveal gaps in the room vocabulary. Tune the
 rules and weights when the results converge too often.
+
+The neighborhood pass visits rooms connected to assigned uses, prioritizing
+rooms with fewer eligible recipes, then rooms with more assigned connections
+and stable room IDs. It samples a recipe and a concrete formality from that
+recipe's range. The base frequency is divided across the allowed ranks.
+Connected affinities contribute their full multiplier. Shared walls
+contribute its fourth root, as does the best opportunity to fit a related
+recipe in an unassigned connected room. When a candidate has no explicit
+affinity for its neighbor, the planner uses the neighbor's preference.
+Open passages favor closer formality, while a door can make a serving
+entrance plausible. The demo records all the
+candidate weights and the factors that affected each choice. A kitchen
+or pantry is eligible only where its current wall fixtures fit. A plain hall
+remains the fallback for rooms that cannot support other uses.
 
 ### Route checks
 

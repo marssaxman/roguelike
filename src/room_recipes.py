@@ -89,7 +89,7 @@ RECIPES: Mapping[str, RoomRecipe] = {
         function=Function.FOOD, formality=(Formality.SERVICE, Formality.HOUSEHOLD),
         access=Access.STAFF, minimum_size=(3, 3), minimum_tiles=9, weight=1,
         cue="A hearth or oven and a reachable preparation surface",
-        affinities={"pantry": 4, "mess": 2, "banquet-hall": 2},
+        affinities={"pantry": 6, "mess": 2, "banquet-hall": 2},
         furnishings=(
             FurnishingNeed("cooking", {"hearth": 2, "oven": 3}),
             FurnishingNeed("preparation", {"counter": 3, "worktable": 1}),
@@ -104,7 +104,7 @@ RECIPES: Mapping[str, RoomRecipe] = {
         function=Function.STORAGE, formality=(Formality.SERVICE, Formality.HOUSEHOLD),
         access=Access.STAFF, minimum_size=(2, 2), minimum_tiles=4, weight=1,
         cue="Shelves or cupboards stocked with provisions",
-        affinities={"kitchen": 5, "mess": 2},
+        affinities={"kitchen": 7, "mess": 2},
         furnishings=(
             FurnishingNeed("food storage", {"cupboard": 3, "shelves": 2}),
             FurnishingNeed("bulk storage", {"barrels": 1}, required=False),
@@ -125,9 +125,9 @@ RECIPES: Mapping[str, RoomRecipe] = {
     ),
     "banquet-hall": RoomRecipe(
         function=Function.FOOD, formality=(Formality.DISTINGUISHED, Formality.ROYAL),
-        access=Access.PUBLIC, minimum_size=(5, 7), minimum_tiles=35, weight=1,
+        access=Access.PUBLIC, minimum_size=(5, 7), minimum_tiles=35, weight=0.5,
         cue="A long ceremonial table and a high seat",
-        affinities={"kitchen": 3, "hall": 3},
+        affinities={"kitchen": 3, "hall": 1.5},
         furnishings=(
             FurnishingNeed("formal dining", {"banquet-table-group": 1}),
             FurnishingNeed("seat of honor", {"high-seat": 1}),

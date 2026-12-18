@@ -2,6 +2,7 @@
 """Inspect the room graph of a generated castle floor."""
 
 import argparse
+from math import log
 
 from maze_demo import to_chars  # Shares the maze demo's terminal tiles and src import path.
 from generation_seeds import GenerationSeeds, Stream, choose_seed, parse_seed
@@ -96,9 +97,9 @@ def _print_summary(analysis: FloorAnalysis, plan: FloorPlan) -> None:
         print(f"{room.id:>2}  {f'{width}×{height}':<5}  {_distance(room.from_arrival):>12}  "
               f"{_distance(room.from_destination):>9}  {edges:<28}  {_traffic(room)}")
     print()
-    print("Room uses (unlisted rooms await neighborhood assignment)")
+    print("Room uses")
     for room_id, use in sorted(plan.uses.items()):
-        labels = ", ".join(plan.landmarks.get(room_id, ())) or use.recipe_id or use.function.value
+        labels = ", ".join(plan.landmarks.get(room_id, ())) or (use.recipe_id or use.function.value).replace("-", " ")
         print(f"{room_id:>2}  {labels} — {use.function.value}, {use.formality.name.lower()}, {use.access.value}")
 
 
@@ -118,6 +119,19 @@ def _print_room(room: RoomAnalysis, plan: FloorPlan) -> None:
         print(f"Recipe: {use.recipe_id or 'story role'}.")
         print(f"Reason: {use.reason}.")
         print(f"Reserved routes: {', '.join(route.name for route in plan.routes if room.id in route.rooms) or 'none'}.")
+        if use.choices:
+            total = sum(choice.weight for choice in use.choices)
+            print("Candidate weights at the time of assignment")
+            for choice in sorted(use.choices, key=lambda candidate: -candidate.weight):
+                selected = choice.recipe_id == use.recipe_id and choice.formality == use.formality
+                mark = "*" if selected else " "
+                print(f"  {mark} {choice.recipe_id}, {choice.formality.name.lower()}: "
+                      f"{choice.weight:.3g} ({choice.weight / total:.1%})")
+                factors = sorted(choice.factors, key=lambda factor: -abs(log(factor[1])))
+                influences = factors if selected else factors[:2]
+                for name, weight in influences:
+                    if weight != 1:
+                        print(f"      {name} ×{weight:.3g}")
     print(f"Openings ({len(room.openings)})")
     for edge in room.openings:
         target = f"room {edge.neighbor}" if edge.neighbor is not None else "outside"
