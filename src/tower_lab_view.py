@@ -10,6 +10,7 @@ from tcod import ffi, lib
 from tcod.sdl.render import BlendMode, Renderer, Texture
 
 from furnishing_experiment import Kind, SYMBOLS
+from furnishing_geometry import Pose, RectSite, RejectedPose, aligned_ends, required_tiles
 from maze.basemap import Position, Tile
 from tower_lab_model import Layer, ObservedDecision, Playback, Viewport
 
@@ -72,6 +73,13 @@ class Canvas:
         self.renderer.draw_color = (*color, 255)
         self.renderer.fill_rect(rect)
 
+    def translucent(self, rect: Rect, color: Color) -> None:
+        previous = self.renderer.draw_blend_mode
+        self.renderer.draw_blend_mode = BlendMode.BLEND
+        self.renderer.draw_color = (*color, 85)
+        self.renderer.fill_rect(rect)
+        self.renderer.draw_blend_mode = previous
+
     def outline(self, rect: Rect, color: Color) -> None:
         self.renderer.draw_color = (*color, 255)
         # tcod 21.2.5's draw_rect calls the filled rectangle API.
@@ -126,8 +134,8 @@ class FieldScale:
     maximum: float
 
     @classmethod
-    def from_frame(cls, frame: ObservedDecision, layer: Layer) -> "FieldScale":
-        values = frame.layer(layer)
+    def from_frame(cls, frame: ObservedDecision, layer: Layer, orientation: int | None = None) -> "FieldScale":
+        values = np.asarray(list(frame.field_points(layer,orientation).values())) if frame.poses else frame.layer(layer)
         if layer in (Layer.ARCHITECTURE, Layer.AFFINITY, Layer.SPATIAL):
             positive = values[values > 0]
             maximum = max(1.0, float(np.max(np.abs(np.log(positive))))) if len(positive) else 1.0
@@ -176,7 +184,8 @@ class FieldScale:
 
 
 def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
-               overlays: set[str], selected: Position | None, hovered: Position | None) -> None:
+               overlays: set[str], selected: Position | None, hovered: Position | None,
+               orientation: int | None = None, probe: frozenset[Position] = frozenset()) -> None:
     geometry = playback.geometry
     if geometry is None:
         return
@@ -184,9 +193,8 @@ def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
     current = playback.current
     colors: dict[Position, Color] = {}
     if current is not None and layer is not Layer.MAP:
-        scale = FieldScale.from_frame(current, layer)
-        colors = {(int(site[1]), int(site[2])): scale.color(float(value))
-                  for site, value in zip(current.sites, current.layer(layer))}
+        scale = FieldScale.from_frame(current, layer, orientation)
+        colors = {point: scale.color(value) for point,value in current.field_points(layer,orientation).items()}
     cell = view.cell
     canvas.clip(view.rect)
     base = geometry.base
@@ -214,9 +222,9 @@ def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
                                  px + w / 2, py, TEXT, max(9, min(18, int(cell * .65))), center=True)
                 if point in lanes or point in approaches:
                     canvas.fill((px + w * .12, py + h * .8, w * .76, max(2, h * .1)), ACCENT)
-                if current and "Legal" in overlays and current.rejected[point] == 0:
+                if current and "Legal" in overlays and current.rejection_at(point, orientation) is None:
                     canvas.outline((px+2, py+2, max(1,w-4), max(1,h-4)), (100, 198, 163))
-                if current and "Legal" in overlays and point not in openings and current.rejected[point] != 0:
+                if current and "Legal" in overlays and point not in openings and current.rejection_at(point, orientation) is not None:
                     canvas.line((px+w*.30, py+h*.30), (px+w*.70, py+h*.70), (121, 80, 88))
     for landing, symbol in ((floor.analysis.arrival, "A"), (floor.analysis.destination, "U")):
         if landing is not None:
@@ -224,37 +232,112 @@ def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
             canvas.fill((px+w*.1, py+h*.1, w*.8, h*.8), (76, 95, 118))
             if cell >= 10:
                 canvas.label(symbol, px+w/2, py+h*.11, TEXT, max(9, int(cell*.56)), center=True)
+    def rectangle(anchor: Position, pose: Pose) -> Rect:
+        px,py,w,h = view.tile_rect(anchor)
+        return px,py,w*pose.width,h*pose.height
+
+    def front_edge(rect: Rect, pose: Pose, color: Color) -> None:
+        x,y,w,h = rect
+        if pose.back == "north":
+            canvas.line((x+2,y+h-2),(x+w-2,y+h-2),color)
+        elif pose.back == "south":
+            canvas.line((x+2,y+2),(x+w-2,y+2),color)
+        elif pose.back == "east":
+            canvas.line((x+2,y+2),(x+2,y+h-2),color)
+        elif pose.back == "west":
+            canvas.line((x+w-2,y+2),(x+w-2,y+h-2),color)
+
+    def backing_edge(rect: Rect, pose: Pose, color: Color) -> None:
+        if pose.back:
+            opposite = {"north":"south", "south":"north", "east":"west", "west":"east"}
+            front_edge(rect, Pose(pose.width,pose.height,opposite[pose.back]),color)
+
+    occupied_cells = {point: item.offering.kind for item in objects for point in item.occupied}
     for item in objects:
-        for occupied in item.occupied:
-            px, py, w, h = view.tile_rect(occupied)
-            canvas.fill((px+w*.12, py+h*.12, w*.76, h*.76), BG if cell >= 8 else KIND_COLORS[item.offering.kind])
-            canvas.outline((px+w*.12, py+h*.12, w*.76, h*.76), KIND_COLORS[item.offering.kind])
-        px, py, w, h = view.tile_rect(item.anchor)
+        pose = item.pose or Pose()
+        px,py,w,h = rectangle(item.anchor,pose)
+        color = KIND_COLORS[item.offering.kind]
+        margin = cell*.12
+        body = (px+margin,py+margin,w-2*margin,h-2*margin)
+        canvas.fill(body, BG if cell >= 8 else color)
+        canvas.outline(body,color)
+        if pose.back:
+            front_edge(body,pose,TEXT)
+            if "Faces" in overlays:
+                backing_edge(body,pose,GOLD)
         symbol = SYMBOLS[item.offering.kind]
         if cell >= 8:
-            canvas.label(symbol, px+w/2, py+h*.09, KIND_COLORS[item.offering.kind],
-                         max(7, min(24, int(cell*.65))), center=True)
-        if "IDs" in overlays and cell >= 20:
-            canvas.label(str(item.offering.id), px+w*.87, py+h*.6, TEXT, max(9, int(cell*.28)), center=True)
-    if "Faces" in overlays:
+            font_size = max(7,min(24,int(cell*.65)))
+            dimensions = f"{pose.width}×{pose.height}"
+            label = f"{symbol} {dimensions}" if pose.width*pose.height > 1 and cell >= 15 else symbol
+            if canvas.text_width(label,font_size) > w-6:
+                label = symbol
+                if pose.width*pose.height > 1 and cell >= 15 and h >= 2*cell:
+                    canvas.label(dimensions,px+w/2,py+h/2+cell*.25,color,max(10,int(cell*.42)),center=True,max_width=w-6)
+            canvas.label(label, px+w/2, py+h/2-cell*.35, color,font_size,center=True,max_width=w-4)
+        if "IDs" in overlays and cell >= 16:
+            canvas.label(str(item.offering.id),px+w-margin-6,py+h-cell*.55,TEXT,max(9,int(cell*.28)),center=True)
+    if "Faces" in overlays or "Seats" in overlays:
         for item in objects:
             for face in item.interaction_positions:
-                px, py, w, h = view.tile_rect(face)
-                canvas.outline((px+w*.16, py+h*.16, w*.68, h*.68), GOLD)
+                if "Faces" not in overlays and item.offering.kind is not Kind.WORKTABLE:
+                    continue
+                px,py,w,h = view.tile_rect(face)
+                color = GOLD if face in item.required else ACCENT if face in item.reachable else (155,87,99)
+                if "Seats" in overlays and item.offering.kind is Kind.WORKTABLE and occupied_cells.get(face) is Kind.CHAIR:
+                    color = TEXT
+                canvas.outline((px+w*.16,py+h*.16,w*.68,h*.68), color)
+    if current and current.poses and "Preview" in overlays:
+        anchor = selected if selected is not None else hovered
+        if anchor is not None:
+            pose = current.poses[current.pose_index_at(anchor,orientation)]
+            result = playback.inspect(anchor,orientation)
+            color = (229,112,123) if isinstance(result,RejectedPose) else ACCENT
+            px,py,w,h = rectangle(anchor,pose)
+            canvas.translucent((px+1,py+1,w-2,h-2),color)
+            canvas.outline((px+1,py+1,w-2,h-2),color)
+            front_edge((px,py,w,h),pose,TEXT)
+            backing_edge((px,py,w,h),pose,GOLD if not isinstance(result,RejectedPose) else color)
+            for face in pose.interactions(anchor):
+                if current.decision.draw.offering.kind not in (Kind.WORKTABLE,Kind.BOOKCASE):
+                    break
+                fx,fy,fw,fh = view.tile_rect(face)
+                reachable = isinstance(result,RectSite) and face in result.available
+                shade = GOLD if isinstance(result,RectSite) and face in required_tiles(result) else ACCENT if reachable else (155,87,99)
+                if reachable and occupied_cells.get(face) is Kind.CHAIR:
+                    shade = TEXT
+                canvas.outline((fx+2,fy+2,max(1,fw-4),max(1,fh-4)),shade)
+            if isinstance(result,RejectedPose):
+                if result.point is not None:
+                    px,py,w,h = view.tile_rect(result.point)
+                    canvas.line((px,py),(px+w,py+h),color)
+                    canvas.line((px+w,py),(px,py+h),color)
+                elif result.furnishing is not None:
+                    for item in objects:
+                        if item.offering.id == result.furnishing:
+                            canvas.outline(rectangle(item.anchor,item.pose or Pose()),color)
+            elif isinstance(result,RectSite) and result.pose.back:
+                for placement in playback.placements:
+                    if isinstance(placement.site,RectSite) and aligned_ends(result,placement.site):
+                        canvas.outline(rectangle(placement.site.position,placement.site.pose),ACCENT)
     if current and current.decision.selected and "Selected" in overlays:
         site = current.decision.selected.site
-        px, py, w, h = view.tile_rect(site.position)
-        canvas.outline((px+1, py+1, max(1,w-2), max(1,h-2)), TEXT)
-        canvas.outline((px+3, py+3, max(1,w-6), max(1,h-6)), GOLD)
+        pose = site.pose if isinstance(site,RectSite) else Pose()
+        px,py,w,h = rectangle(site.position,pose)
+        canvas.outline((px+1,py+1,max(1,w-2),max(1,h-2)),TEXT)
+        canvas.outline((px+3,py+3,max(1,w-6),max(1,h-6)),GOLD)
         if cell >= 14:
-            canvas.fill((px+w*.22, py+h*.22, w*.56, h*.56), BG)
-            canvas.label(SYMBOLS[current.decision.draw.offering.kind], px+w/2, py+h*.1,
-                         GOLD, max(10, int(cell*.58)), center=True)
+            canvas.label(SYMBOLS[current.decision.draw.offering.kind],px+w/2,py+h/2-cell*.35,
+                         GOLD,max(10,int(cell*.58)),center=True)
         else:
-            canvas.fill((px+w*.25, py+h*.25, w*.5, h*.5), GOLD)
+            canvas.fill((px+cell*.25,py+cell*.25,cell*.5,cell*.5),GOLD)
         if "Faces" in overlays:
-            px, py, w, h = view.tile_rect(site.working_face)
-            canvas.outline((px+w*.2, py+h*.2, w*.6, h*.6), GOLD)
+            for point in required_tiles(site):
+                fx,fy,fw,fh = view.tile_rect(point)
+                canvas.outline((fx+fw*.2,fy+fh*.2,fw*.6,fh*.6),GOLD)
+    for point in probe:
+        px,py,w,h = view.tile_rect(point)
+        canvas.fill((px+w*.35,py+h*.35,max(2,w*.3),max(2,h*.3)),ACCENT)
     for marked, color in ((hovered, MUTED), (selected, TEXT)):
         if marked is not None:
             px, py, w, h = view.tile_rect(marked)

@@ -21,6 +21,7 @@ class Stream(IntEnum):
     DECORATION = 4
     SIMULATION = 5
     FURNISHING_EXPERIMENT = 6
+    FURNISHING_SIZE_EXPERIMENT = 7
 
 
 def choose_seed(seed: int | None) -> int:

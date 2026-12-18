@@ -2,7 +2,8 @@
 """Interactive desktop debugger for the furnishing experiments."""
 
 import argparse
-from collections.abc import Callable
+import json
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -17,11 +18,14 @@ from tcod import lib
 from tcod.sdl.render import new_renderer
 from tcod.sdl.video import Window, new_window
 
-from furnishing_experiment import Condition, Rejection, SYMBOLS
+from furnishing_experiment import Condition, Kind, Layout, Rejection, SYMBOLS
+from furnishing_geometry import RectSite, RejectedPose, SizedOffering, aligned_ends, area_of, size_of, sizes_for
+from furnishing_rectangle_observations import summarize_rectangles
+from furnishing_scenarios import SCENARIOS
 from generation_seeds import choose_seed, parse_seed
 from maze.basemap import Position
 from maze.create import TOWER_STORIES
-from tower_lab_model import GenerationFinished, Layer, Playback, Settings, Viewport
+from tower_lab_model import Feasibility, GenerationFinished, Layer, Playback, Settings, Viewport
 from tower_lab_view import (
     ACCENT, BG, BORDER, GOLD, ILLEGAL, INSET, KIND_COLORS, MUTED, PANEL, TEXT, ZERO,
     Canvas, FieldScale, Point, Rect, contains, draw_floor,
@@ -63,8 +67,13 @@ class Lab:
         self.playback = Playback()
         self.job: GenerationJob | None = None
         self.finished: GenerationFinished | None = None
-        self.layer = Layer.PROBABILITY
+        self.revealed = settings.blind_label is None
+        self.layer = Layer.PROBABILITY if self.revealed else Layer.MAP
         self.overlays = {"Selected"}
+        self.orientation: int | None = None
+        self.probe: tuple[int, str, Feasibility] | None = None
+        if settings.mode != "legacy" or settings.scenario:
+            self.overlays.add("Preview")
         self.view: Viewport | None = None
         self.focus: str | None = None
         self.replace_text = False
@@ -79,7 +88,7 @@ class Lab:
         self.log_follow = True
         self.detail_offset = 0
         self.buttons: list[Button] = []
-        self.menu: tuple[Rect, list[tuple[str, Callable[[], None]]]] | None = None
+        self.menu: tuple[Rect, Sequence[tuple[str, Callable[[], None]]]] | None = None
         self.timeline: Rect = (0, 0, 1, 1)
         self.log_rect: Rect = (0, 0, 1, 1)
         self.detail_rect: Rect = (0, 0, 1, 1)
@@ -107,9 +116,46 @@ class Lab:
 
     def set_inventory(self, density: bool) -> None:
         self.use_density = density
-        if not density and self.settings.order == "shuffled":
+        if density and self.settings.mode == "prescribed":
+            self.settings = replace(self.settings,mode="variable",scenario=None)
+        if not density and self.settings.order == "shuffled" and self.settings.mode == "legacy":
             self.settings = replace(self.settings, order="standard")
         self.dirty = True
+
+    def set_mode(self, mode: str) -> None:
+        order = self.settings.order
+        if mode == "legacy" and (order == "largest" or order == "shuffled" and not self.use_density):
+            order = "standard"
+        self.settings = replace(self.settings,mode=mode,scenario=None,order=order)
+        if mode == "prescribed":
+            self.use_density = False
+        self.dirty = True
+
+    def set_scenario(self, name: str | None) -> None:
+        self.settings = replace(self.settings,scenario=name,room_id=None,mode="prescribed" if name else self.settings.mode)
+        if name:
+            self.use_density = False
+        self.dirty = True
+
+    def toggle_rule(self, rule: str) -> None:
+        if rule == "edges":
+            self.settings = replace(self.settings,table_edges=not self.settings.table_edges)
+        else:
+            self.settings = replace(self.settings,alignment=not self.settings.alignment)
+        self.dirty = True
+
+    def set_orientation(self, orientation: int | None) -> None:
+        self.orientation = orientation
+        self.detail_offset = 0
+
+    def run_probe(self, kind: Kind, size: tuple[int,int]) -> None:
+        self.probe = (self.playback.position, f"{kind.value} {size[0]}×{size[1]}", self.playback.feasibility(kind,size))
+        self.detail_offset = 0
+
+    def reveal_case(self) -> None:
+        self.revealed = True
+        self.layer = Layer.PROBABILITY
+        self.detail_offset = 0
 
     def regenerate(self) -> None:
         self.stop_focus()
@@ -129,6 +175,10 @@ class Lab:
         self.finished = None
         self.view = None
         self.selected = self.hovered = None
+        self.orientation = None
+        self.probe = None
+        if self.settings.mode != "legacy" or self.settings.scenario:
+            self.overlays.add("Preview")
         self.log_offset = self.detail_offset = 0
         self.log_follow = True
         self.dirty = False
@@ -157,6 +207,8 @@ class Lab:
                 self.finished = result
                 if result.error:
                     self.error = result.error
+            if not self.revealed:
+                self.playback.seek(len(self.playback.history))
         if self.playback.playing and monotonic() - self.last_step >= .65 / self.speed:
             if self.playback.position < len(self.playback.history):
                 self.playback.step(1)
@@ -199,10 +251,10 @@ class Lab:
         if enabled:
             self.buttons.append(Button(rect, action))
 
-    def menu_button(self, rect: Rect, label: str, choices: list[tuple[str, Callable[[], None]]]) -> None:
+    def menu_button(self, rect: Rect, label: str, choices: Sequence[tuple[str, Callable[[], None]]]) -> None:
         self.button(rect, label + "  ▾", lambda: self.open_menu(rect, choices))
 
-    def open_menu(self, rect: Rect, choices: list[tuple[str, Callable[[], None]]]) -> None:
+    def open_menu(self, rect: Rect, choices: Sequence[tuple[str, Callable[[], None]]]) -> None:
         self.menu = (rect, choices)
 
     def entry(self, rect: Rect, label: str, field: str, *, enabled: bool = True) -> None:
@@ -229,6 +281,15 @@ class Lab:
                   f"Cancelled · {count}/{total}" if self.finished.cancelled else
                   f"Generated {count}/{total} · {self.finished.seconds:.2f}s")
         c.label(status, width - c.text_width(status, 16) - 20, 20, GOLD if self.finished is None else MUTED, 16)
+        if not self.revealed:
+            label = f"Blind case {self.settings.blind_label}   ·   seed {self.settings.seed}, floor {self.settings.floor}"
+            if self.settings.scenario:
+                label += f"   ·   {self.settings.scenario}"
+            c.label(label,20,58,TEXT,18,max_width=width-280)
+            self.button((width-230,52,100,34),"Reveal",self.reveal_case,active=True)
+            self.button((width-122,52,102,34),"Cancel",self.cancel,enabled=self.finished is None)
+            c.label("Inspect the arrangement before revealing its generation settings and decisions.",20,97,MUTED,14)
+            return
         x, y, h = 20, 64, 32
         def field(label: str, w: int) -> Rect:
             nonlocal x
@@ -244,18 +305,32 @@ class Lab:
         condition_label = next(name for name, value in CONDITIONS.items() if value == self.settings.condition)
         self.menu_button(field("Condition", 156), condition_label,
                          [(name, partial(self.update_setting, condition=value)) for name, value in CONDITIONS.items()])
-        self.menu_button(field("Inventory", 119), "Density" if self.use_density else "Fixed · 11",
+        self.menu_button(field("Inventory", 119), "Fixture" if self.settings.scenario else "Density" if self.use_density else "Fixed · 11",
                          [("Fixed · 11", lambda: self.set_inventory(False)), ("Density", lambda: self.set_inventory(True))])
         self.entry(field("Density %", 74), self.density_text, "density", enabled=self.use_density)
-        orders = ("standard", "reverse", "shuffled") if self.use_density else ("standard", "reverse")
+        orders = (("standard", "reverse", "shuffled", "largest") if self.settings.mode != "legacy" else
+                  ("standard", "reverse", "shuffled") if self.use_density else ("standard", "reverse"))
         self.menu_button(field("Offering order", 112), self.settings.order.title(),
                          [(order.title(), partial(self.update_setting, order=order)) for order in orders])
         self.button((x, y, 110, h), "Regenerate", self.regenerate, active=self.dirty)
         x += 119
         self.button((x, y, 79, h), "Cancel", self.cancel, enabled=self.finished is None and not cancelling)
+        self.menu_button((20,102,154,25),self.settings.mode.title(),
+                         [(mode.title(),partial(self.set_mode,mode)) for mode in ("legacy","unit","prescribed","variable")])
+        if self.settings.mode != "legacy":
+            self.menu_button((182,102,170,25),self.settings.scenario or "Tower floor",
+                             [("Tower floor",partial(self.set_scenario,None))]+[(name,partial(self.set_scenario,name)) for name in SCENARIOS])
+            self.menu_button((360,102,140,25), "Probe size", [("Clear probe",lambda:setattr(self,"probe",None))]+[(f"{kind.value} {w}×{h}",partial(self.run_probe,kind,(w,h)))
+                             for kind in (Kind.WORKTABLE,Kind.BOOKCASE) for w,h in sizes_for(kind)])
+            self.button((508,102,126,25),"Table edges",partial(self.toggle_rule,"edges"),active=self.settings.table_edges)
+            self.button((642,102,120,25),"Alignment",partial(self.toggle_rule,"alignment"),active=self.settings.alignment)
+            if self.probe and self.probe[0]==self.playback.position:
+                _,label,counts=self.probe
+                c.label(f"{label}: {counts.poses} poses / {len(counts.anchors)} anchors",770,104,ACCENT,13,max_width=width-790)
         c.label(self.error or ("Settings changed · click Regenerate" if self.dirty else
                   "Space · play/pause    ← → · step    Wheel · zoom    Right drag · pan"),
-                20, 103, GOLD if self.error or self.dirty else MUTED, 14, max_width=width - 40)
+                20 if self.settings.mode != "legacy" else 184, 133 if self.settings.mode != "legacy" else 104,
+                GOLD if self.error or self.dirty else MUTED, 14, max_width=width-(40 if self.settings.mode != "legacy" else 204))
 
     def draw(self, *, present: bool = True) -> None:
         c = self.canvas
@@ -263,15 +338,22 @@ class Lab:
         self.buttons.clear()
         c.fill((0, 0, width, height), BG)
         self.controls(width)
-        top, bottom = 128, height - 78
+        top, bottom = (158 if self.settings.mode != "legacy" and self.revealed else 128), height - 78
         right_width = max(340, min(440, width // 3))
         map_rect = (16, top, width - right_width - 40, bottom - top)
         side = (width - right_width - 16, top, right_width, bottom - top)
         c.fill(map_rect, PANEL)
         c.fill(side, PANEL)
         self.draw_map_panel(map_rect)
-        self.draw_log(side)
-        self.draw_playback(width, height)
+        if self.revealed:
+            self.draw_log(side)
+            self.draw_playback(width, height)
+        else:
+            x,y,w,h=side
+            c.label("Blind review",x+14,y+10,TEXT,22)
+            self.detail_rect=(x+10,y+45,w-20,h-52)
+            self.draw_detail(self.detail_rect)
+            c.label("Reveal to inspect the placement history and weighting fields.",20,height-50,MUTED,15)
         self.draw_menu(width, height)
         if present:
             c.renderer.present()
@@ -282,20 +364,39 @@ class Lab:
         frame = self.playback.current
         title = (f"{frame.decision.draw.offering.kind.value.title()} · decision {self.playback.position + 1}"
                  if frame else f"Floor plan · {len(self.playback.placements)} placed")
+        if frame and frame.poses:
+            a,b = size_of(frame.decision.draw.offering)
+            title = f"{frame.decision.draw.offering.kind.value.title()} {a}×{b} · draw {self.playback.position+1}"
         c.label(title, x + 14, y + 10, TEXT, 22)
         layer_rect = (x + 14, y + 44, 211, 30)
-        self.menu_button(layer_rect, self.layer.value, [(layer.value, partial(self.set_layer, layer)) for layer in Layer])
+        if self.revealed:
+            self.menu_button(layer_rect, self.layer.value, [(layer.value, partial(self.set_layer, layer)) for layer in Layer])
+        else:
+            c.label("Floor plan",x+14,y+48,MUTED,16)
+        orientation = self.field_orientation()
+        if frame and frame.poses:
+            choices = [("All anchors",partial(self.set_orientation,None))]
+            choices += [(pose.label,partial(self.set_orientation,i)) for i,pose in enumerate(frame.poses)]
+            self.menu_button((x+234,y+44,170,30),"All anchors" if orientation is None else frame.poses[orientation].label,choices)
         if frame and self.layer is not Layer.MAP:
             lx = x + w - 185
-            FieldScale.from_frame(frame, self.layer).legend(c, (lx, y + 39, 150, 30))
+            FieldScale.from_frame(frame, self.layer,orientation).legend(c, (lx, y + 39, 150, 30))
             geometry = self.playback.geometry
             disabled = geometry and (
                 (self.layer is Layer.SPATIAL and geometry.settings.condition is not Condition.SPATIAL)
                 or (self.layer is Layer.AFFINITY and geometry.settings.condition is Condition.ARCHITECTURE)
             )
-            c.label("Disabled in this condition" if disabled else "Relative to this draw", lx, y + 18, MUTED, 13)
+            legend = "Relative to this draw"
+            if frame.poses and self.layer is Layer.PROBABILITY:
+                legend = "Anchor sum · global draw" if orientation is None else "Pose · global draw"
+            elif frame.poses and self.layer is Layer.WEIGHT:
+                legend = "Anchor weights summed" if orientation is None else "Relative pose weight"
+            c.label("Disabled in this condition" if disabled else legend, lx, y + 18, MUTED, 13)
         overlay_x = x + 14
-        for name, length in (("Lane", 62), ("Faces", 66), ("IDs", 51), ("Legal", 65), ("Selected", 83)):
+        overlay_buttons: tuple[tuple[str,int], ...] = (("Lane", 62), ("Faces", 66), ("IDs", 51), ("Legal", 65), ("Selected", 83))
+        if self.playback.geometry and self.playback.geometry.settings.mode != "legacy":
+            overlay_buttons += (("Preview",78),("Seats",64))
+        for name, length in overlay_buttons:
             self.button((overlay_x, y + 82, length, 26), name,
                         partial(self.toggle_overlay, name), active=name in self.overlays)
             overlay_x += length + 6
@@ -306,9 +407,11 @@ class Lab:
         if geometry is not None:
             if self.view is None:
                 self.view = Viewport(map_area, geometry.bounds)
+                self.fit()
             else:
                 self.view.rect = map_area
-            draw_floor(c, self.playback, self.view, self.layer, self.overlays, self.selected, self.hovered)
+            probe = self.probe[2].anchors if self.probe and self.probe[0] == self.playback.position else frozenset()
+            draw_floor(c, self.playback, self.view, self.layer, self.overlays, self.selected, self.hovered,orientation,probe)
         else:
             message = "Generating tower geometry…" if self.finished is None else "Generation stopped"
             c.label(message, x + w / 2, y + h / 2, MUTED, 20, center=True)
@@ -318,7 +421,11 @@ class Lab:
             c.label(text, legend_x, y + h - 44, KIND_COLORS[kind], 14)
             legend_x += c.text_width(text, 14) + 12
         if frame:
-            c.label(f"{frame.decision.candidate_count} legal sites  ·  outlined candidate = selected",
+            description = (f"{len(frame.sites)} legal poses · {frame.anchor_count} anchors" if frame.poses else
+                           f"{frame.decision.candidate_count} legal sites  ·  outlined candidate = selected")
+            if frame.poses and orientation is not None:
+                description += f" · {frame.orientation_counts[orientation]} in this orientation"
+            c.label(description,
                     x + 14, y + 113, MUTED, 13, max_width=w-28)
             if self.layer is not Layer.MAP:
                 for offset, color, label in ((0, ILLEGAL, "Rejected"), (100, ZERO, "Zero weight")):
@@ -329,9 +436,28 @@ class Lab:
     def set_layer(self, layer: Layer) -> None:
         self.layer = layer
 
+    def field_orientation(self) -> int | None:
+        frame = self.playback.current
+        if frame is None or not frame.poses:
+            return None
+        if self.orientation is not None:
+            return min(self.orientation,len(frame.poses)-1)
+        if self.layer in (Layer.ARCHITECTURE,Layer.AFFINITY,Layer.SPATIAL):
+            return 0
+        return None
+
     def fit(self) -> None:
         if self.view is not None:
             self.view.fit()
+            geometry = self.playback.geometry
+            if geometry and geometry.settings.room_id is not None and geometry.settings.scenario is None:
+                room = geometry.floor.analysis.rooms[geometry.settings.room_id]
+                x,y,w,h = self.view.rect
+                (x0,y0),(x1,y1) = room.bounds
+                self.view.zoom = min(12.0,min(w/(x1-x0+5),h/(y1-y0+5))/self.view.cell)
+                ox,oy = self.view.origin
+                self.view.pan_x = x+w/2-ox-(x0+x1+1)*self.view.cell/2
+                self.view.pan_y = y+h/2-oy-(y0+y1+1)*self.view.cell/2
 
     def draw_log(self, rect: Rect) -> None:
         c = self.canvas
@@ -357,7 +483,9 @@ class Lab:
             outcome = f"at {decision.selected.site.position}" if decision.selected else "skipped"
             prefix = "Evaluating" if current else ""
             c.label(f"{i+1:02}", x + 17, row[1] + 5, MUTED, 14)
-            c.label(f"{prefix} {kind.value.title()} {outcome}".strip(), x + 49, row[1] + 4,
+            w1,h1 = size_of(decision.draw.offering)
+            name = f"{kind.value.title()} {w1}×{h1}" if frame.poses else kind.value.title()
+            c.label(f"{prefix} {name} {outcome}".strip(), x + 49, row[1] + 4,
                     ACCENT if current else KIND_COLORS[kind] if i < self.playback.position else MUTED,
                     15, max_width=w-60)
             self.buttons.append(Button(row, partial(self.seek, i)))
@@ -384,30 +512,108 @@ class Lab:
         factors: list[tuple[str, bool]] = []
         def add(value: str, heading: bool = False) -> None:
             lines.append((value, heading))
+        if not self.revealed:
+            if point is None:
+                add("Select a furnishing to inspect its geometry.",True)
+            else:
+                add(f"Tile {point}",True)
+                for item in p.objects:
+                    if point in item.occupied:
+                        add(f"{item.offering.kind.value.title()} #{item.offering.id}")
+                        if item.pose:
+                            add(item.pose.label)
+                        add(f"{len(item.occupied)} occupied tiles")
+                        add(f"{len(item.reachable)}/{len(item.interaction_positions)} reachable interaction positions")
+            return lines
+        if geometry and geometry.settings.mode != "legacy" and frame is None:
+            layout = Layout(p.placements,tuple(item.decision for item in p.history[:p.position]))
+            summary = summarize_rectangles(geometry.floor,layout,geometry.budget)
+            add(f"{summary.placed} objects · {summary.occupied_area} occupied tiles ({summary.occupied_area/summary.area:.1%})",True)
+            add(f"{summary.blocking_area} blocking · {summary.clear_area} clear · {summary.isolated_free} isolated")
+            if geometry.budget is not None:
+                add(f"Budget {geometry.budget} · offered {geometry.offered_area} · unused {geometry.budget-geometry.offered_area}")
+            missed = sum(area_of(item.decision.draw.offering) for item in p.history[:p.position] if item.decision.selected is None)
+            add(f"Geometric omissions: {summary.offered-summary.placed} objects · {missed} tiles")
+            add(f"Table capacity {summary.shared_capacity} distinct seats · {summary.distinct_table_chairs} chairs")
+            add(f"Aligned shelf runs: {sum(len(run.identities)>1 for run in summary.runs)}")
+        elif geometry and geometry.budget is not None:
+            add(f"Tile budget {geometry.budget} · offered {geometry.offered_area} · unused {geometry.budget-geometry.offered_area}")
+            if geometry.budget_stop:
+                add(f"Next {geometry.budget_stop.kind.value} needs {area_of(geometry.budget_stop)} tiles")
         if frame:
             d = frame.decision
             add(f"Draw {p.position+1} · {d.draw.offering.kind.value} #{d.draw.offering.id}", True)
             add(f"{d.candidate_count} legal · total weight {d.total_weight:.5g} · q {d.draw.quantile:.4f}")
+            if frame.poses:
+                w,h = size_of(d.draw.offering)
+                add(f"Requested {w}×{h} · {frame.anchor_count} distinct anchors")
+                if isinstance(d.draw.offering,SizedOffering) and d.draw.offering.size_quantile is not None:
+                    add(f"Size draw q={d.draw.offering.size_quantile:.5f}")
+                for pose,count in zip(frame.poses,frame.orientation_counts):
+                    add(f"{pose.label}: {count} legal poses")
             if d.skip_reason:
                 add(d.skip_reason)
+        if self.probe and self.probe[0] == p.position:
+            _,label,result = self.probe
+            add(f"Feasibility probe: {label}",True)
+            add(f"{result.poses} poses, {len(result.anchors)} anchors")
+            for pose,count in zip(result.orientations,result.by_orientation):
+                add(f"{pose.label}: {count} legal poses")
         if point is not None and geometry:
             room = next((r.id for r in geometry.floor.analysis.rooms.values() if point in r.tiles), None)
             add(f"Tile {point}   ·   Room {room if room is not None else '—'}", True)
             for item in p.objects:
                 if point in item.occupied:
                     add(f"Occupied: {item.offering.kind.value} #{item.offering.id}")
-                    add(f"Working faces {', '.join(map(str, item.interaction_positions))}")
+                    if item.pose:
+                        add(f"{item.pose.label} · anchor {item.anchor}")
+                        add(f"{len(item.occupied)} occupied tiles · {len(item.reachable)}/{len(item.interaction_positions)} reachable positions")
+                        if item.offering.kind is Kind.WORKTABLE:
+                            occupied = {tile: other.offering.kind for other in p.objects for tile in other.occupied}
+                            chairs = sum(occupied.get(face) is Kind.CHAIR for face in item.reachable)
+                            vacant = sum(face not in occupied for face in item.reachable)
+                            add(f"Seating: {chairs} occupied · {vacant} available")
+                            add("Required: any one reachable seat")
+                        elif item.offering.kind is Kind.BOOKCASE:
+                            occupied_positions = {tile for other in p.objects for tile in other.occupied}
+                            add(f"Required full frontage · {sum(face not in occupied_positions for face in item.reachable)} clear positions")
+                    else:
+                        add(f"Working faces {', '.join(map(str, item.interaction_positions))}")
                 elif point in item.interaction_positions:
                     add(f"Working face of {item.offering.kind.value} #{item.offering.id}")
             if frame:
-                idx = frame.index_at(point)
+                orientation = self.field_orientation()
+                if frame.poses and orientation is None and self.selected is None and self.hovered is None and frame.decision.selected:
+                    chosen = frame.decision.selected.site
+                    orientation = frame.poses.index(chosen.pose) if isinstance(chosen,RectSite) else 0
+                idx = frame.index_at(point,orientation)
+                if frame.poses:
+                    pose = frame.poses[frame.pose_index_at(point,orientation)]
+                    add(f"Preview: {pose.label}",True)
+                    add(f"Anchor probability {frame.anchor_probability(point):.3%}")
                 if idx is None:
-                    reason = Rejection(int(frame.rejected[point]))
-                    add(REJECTION_TEXT[reason])
+                    detail = p.inspect(point,orientation) if frame.poses else None
+                    if isinstance(detail,RejectedPose):
+                        add(REJECTION_TEXT[detail.reason])
+                        if detail.point is not None:
+                            add(f"Offending position {detail.point}")
+                        if detail.furnishing is not None:
+                            add(f"Furnishing #{detail.furnishing} loses access or conflicts")
+                    else:
+                        reason = frame.rejection_at(point,orientation)
+                        if reason is not None:
+                            add(REJECTION_TEXT[reason])
                 else:
-                    score = p.explain(point)
+                    score = p.explain(point,orientation)
                     assert score is not None
-                    add(f"Legal · working face {score.site.working_face}")
+                    if isinstance(score.site,RectSite):
+                        add(f"Legal · {len(score.site.available)} reachable positions of {len(score.site.interactions)}")
+                        if score.site.pose.back:
+                            matches = [item.offering.id for item in p.placements if aligned_ends(score.site,item.site)]
+                            if matches:
+                                add(f"Compatible shelving ends: {', '.join(map(str,matches))}")
+                    else:
+                        add(f"Legal · working face {score.site.working_face}")
                     add(f"Weight {frame.values[idx, 3]:.6g}    ·    Probability {frame.values[idx, 4]:.3%}", True)
                     add(f"Architecture ×{score.architectural_weight:.4g} · Coarse ×{frame.values[idx, 1]:.4g}")
                     add(f"Spatial ×{frame.values[idx, 2]:.4g}" +
@@ -613,6 +819,12 @@ class Lab:
         self.dirty = True
 
     def key(self, key: events.KeySym) -> None:
+        if not self.revealed:
+            if key == events.KeySym.F:
+                self.fit()
+            elif key == events.KeySym.ESCAPE:
+                self.unpin()
+            return
         if self.focus:
             if key == events.KeySym.BACKSPACE or key == events.KeySym.DELETE:
                 value = self.seed_text if self.focus == "seed" else self.density_text
@@ -653,15 +865,43 @@ def main() -> None:
     parser.add_argument("--floor", type=int, choices=range(1,TOWER_STORIES), default=9)
     parser.add_argument("--condition", type=Condition, choices=list(Condition), default=Condition.SPATIAL)
     parser.add_argument("--density", type=float, help="target fraction of interior cells")
-    parser.add_argument("--order", choices=("standard","reverse","shuffled"), default="standard")
+    parser.add_argument("--order", choices=("standard","reverse","shuffled","largest"), default="standard")
+    parser.add_argument("--mode", choices=("legacy","unit","prescribed","variable"), default="legacy")
+    parser.add_argument("--scenario", choices=SCENARIOS)
+    parser.add_argument("--room", type=int, help="restrict new experiment candidates to a measured room")
+    parser.add_argument("--sizes", help="prescribed sizes by identity, e.g. 3:2x8,6:1x6")
+    parser.add_argument("--no-table-edges", action="store_true", help="disable table-related spatial preferences")
+    parser.add_argument("--alignment", action="store_true", help="enable end-to-end bookcase alignment")
     parser.add_argument("--screenshot", type=Path, help="capture and exit after generation")
     parser.add_argument("--decision", type=int, default=8, help="one-based decision for screenshot")
+    parser.add_argument("--case", help="reproduce an anonymous experiment-three review case")
     args = parser.parse_args()
     if args.density is not None and not 0 <= args.density <= 1:
         parser.error("Density must be between 0 and 1.")
-    if args.order == "shuffled" and args.density is None:
+    if args.order == "shuffled" and args.density is None and args.mode == "legacy" and not args.scenario:
         parser.error("Shuffled order requires a density inventory.")
-    settings = Settings(args.seed,args.floor,args.condition,args.density,args.order)
+    if args.order == "largest" and args.mode == "legacy" and not args.scenario:
+        parser.error("Largest-first is available in rectangular modes.")
+    sizes: list[tuple[int,tuple[int,int]]] = []
+    if args.sizes:
+        try:
+            for item in args.sizes.split(","):
+                identity,value = item.split(":")
+                w,h = map(int,value.split("x"))
+                sizes.append((int(identity), (w,h)))
+        except ValueError:
+            parser.error("Sizes use ID:WxH, e.g. 3:2x8,6:1x6.")
+    mode = "prescribed" if args.scenario or args.sizes else args.mode
+    settings = Settings(args.seed,args.floor,args.condition,args.density,args.order,mode,args.scenario,args.room,tuple(sizes),not args.no_table_edges,args.alignment)
+    if args.case:
+        path = Path(__file__).resolve().parent / "docs" / "furnishing-experiment-3-cases.json"
+        try:
+            record = json.loads(path.read_text())[args.case.upper()]
+            record["condition"] = Condition(record["condition"])
+            record["sizes"] = tuple((identity,tuple(size)) for identity,size in record.get("sizes",[]))
+            settings = replace(Settings(**record),blind_label=args.case.upper())
+        except (OSError, ValueError, KeyError) as exc:
+            parser.error(f"Cannot load blind case {args.case}: {exc}")
     window = new_window(1200, 800, title="Tower Lab", flags=lib.SDL_WINDOW_RESIZABLE)
     window.min_size = (1010, 680)
     renderer = new_renderer(window, vsync=True)
@@ -678,7 +918,7 @@ def main() -> None:
             if args.screenshot and app.finished:
                 if app.finished.error:
                     raise RuntimeError(app.finished.error)
-                app.seek(args.decision-1)
+                app.seek(args.decision-1 if app.revealed else len(app.playback.history))
                 app.draw(present=False)
                 Image.fromarray(renderer.read_pixels(format="RGB")).save(args.screenshot)
                 break

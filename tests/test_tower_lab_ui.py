@@ -141,3 +141,76 @@ class TowerLabUITest(TestCase):
         self.assertEqual(scale.color(1),NEUTRAL)
         self.assertEqual(scale.color(0),ZERO)
         self.assertNotEqual(scale.color(.2),scale.color(5))
+
+    def test_rectangular_pose_preview_and_probe(self) -> None:
+        from furnishing_experiment import Kind
+        from furnishing_geometry import RejectedPose
+        window = new_window(1200,800,flags=lib.SDL_WINDOW_HIDDEN|lib.SDL_WINDOW_RESIZABLE)
+        renderer = new_renderer(window,driver="software",vsync=0)
+        app = Lab(window,Canvas(renderer),Settings(6,9,mode="prescribed",scenario="table-large"))
+        try:
+            deadline=monotonic()+20
+            while app.finished is None:
+                app.tick()
+                if monotonic()>deadline:
+                    self.fail("Rectangular worker did not complete.")
+                sleep(.01)
+            self.assertIsNone(app.finished.error)
+            frame=app.playback.current
+            assert frame is not None and frame.pose_rejected is not None
+            self.assertEqual(len(frame.poses),2)
+            points=np.argwhere((frame.pose_rejected[0]==0)&(frame.pose_rejected[1]!=0))
+            point=tuple(map(int,points[0]))
+            anchor=(point[0],point[1])
+            app.selected=anchor
+            app.set_orientation(0)
+            app.draw(present=False)
+            legal=renderer.read_pixels(format="RGB")
+            app.set_orientation(1)
+            self.assertIsInstance(app.playback.inspect(anchor,1),RejectedPose)
+            app.draw(present=False)
+            self.assertFalse(np.array_equal(legal,renderer.read_pixels(format="RGB")))
+            app.run_probe(Kind.WORKTABLE,(2,8))
+            assert app.probe is not None
+            before=app.probe[2].poses
+            app.seek(1)
+            app.run_probe(Kind.WORKTABLE,(2,8))
+            assert app.probe is not None
+            self.assertLess(app.probe[2].poses,before)
+            item=app.playback.objects[0]
+            self.assertEqual(len(item.occupied),16)
+            app.selected=item.occupied[-1]
+            window.size=(1010,680)
+            app.draw(present=False)
+            self.assertTrue(any("Occupied: worktable #1" in text for text,_ in app.detail_lines()))
+        finally:
+            app.shutdown()
+            del app,renderer,window
+
+    def test_blind_case_reveal_preserves_history(self) -> None:
+        window=new_window(1200,800,flags=lib.SDL_WINDOW_HIDDEN)
+        renderer=new_renderer(window,driver="software",vsync=0)
+        app=Lab(window,Canvas(renderer),Settings(6,9,mode="prescribed",scenario="table-large",blind_label="TEST"))
+        try:
+            deadline=monotonic()+20
+            while app.finished is None:
+                app.tick()
+                if monotonic()>deadline:
+                    self.fail("Blind case worker did not complete.")
+                sleep(.01)
+            self.assertFalse(app.revealed)
+            self.assertEqual(app.layer,Layer.MAP)
+            self.assertEqual(app.playback.position,len(app.playback.history))
+            history=tuple(app.playback.history)
+            app.draw(present=False)
+            app.key(KeySym.HOME)
+            self.assertEqual(app.playback.position,len(history))
+            app.reveal_case()
+            app.key(KeySym.HOME)
+            self.assertTrue(app.revealed)
+            self.assertEqual(app.playback.position,0)
+            self.assertEqual(tuple(app.playback.history),history)
+            app.draw(present=False)
+        finally:
+            app.shutdown()
+            del app,renderer,window

@@ -184,6 +184,30 @@ See [Tower Lab](tower-lab.md) for generation controls, playback, tile
 inspection, field legends, screenshots and observation measurements.
 The terminal demo remains available for reproducible comparisons.
 
+### Rectangular furnishing experiment
+
+The original Tower Lab controls remain the default. The rectangular
+modes supply unit, prescribed, or independently sampled dimensions.
+Review [blind cases](furnishing-experiment-3-blind.md) before revealing
+the measured outcomes.
+
+```sh
+venv/bin/python tower_lab.py --mode prescribed --seed 6 --floor 9
+venv/bin/python tower_lab.py --mode variable --seed 42 --floor 9 --density 0.20 --order largest --alignment
+venv/bin/python tower_lab.py --case C-07
+```
+
+The pose menu selects an orientation or aggregates all poses at an anchor.
+Aggregate probability is the sum over the globally normalized candidate
+probabilities. The Preview and Seats overlays show the complete footprint
+and interaction opportunities. The Probe size menu enumerates one chosen
+size in the current pre-placement history, on demand. The Table edges and
+Alignment toggles apply in the spatial condition. Regenerate after changing
+an experimental setting. Select Reveal in a blind case when ready to examine
+the history and rule settings. A prescribed per-object size list such as
+`--sizes 3:2x8,6:1x6` is available for the fixed inventory, and `--room 16`
+restricts the rectangular placement candidates to a measured room.
+
 ### Geometry audit
 
 To audit the geometry across seeds 1–100, run

@@ -46,8 +46,9 @@ class GenerationJob:
             if isinstance(message, Geometry):
                 playback.geometry = message
             elif isinstance(message, ObservedDecision):
-                for array in (message.sites, message.values, message.rejected):
-                    array.flags.writeable = False
+                for array in (message.sites, message.values, message.rejected, message.orientation, message.pose_rejected):
+                    if array is not None:
+                        array.flags.writeable = False
                 playback.history.append(message)
             else:
                 playback.complete = not message.cancelled and message.error is None

@@ -425,6 +425,7 @@ def proximity(analysis: FloorAnalysis, first: Site, second: Site) -> float:
 def affinity_influences(
     analysis: FloorAnalysis, kind: Kind, site: Site, placed: Sequence[Placement],
     affinities: Mapping[Kind, Mapping[Kind, float]],
+    *, site_proximity: Callable[[FloorAnalysis, Site, Site], float] = proximity,
 ) -> tuple[Influence, ...]:
     """Apply only the closest instance of each explicitly preferred kind."""
     influences = []
@@ -437,7 +438,7 @@ def affinity_influences(
         for item in placed:
             if item.offering.kind is not other_kind:
                 continue
-            exponent = proximity(analysis, site, item.site)
+            exponent = site_proximity(analysis, site, item.site)
             if exponent > nearest_proximity:
                 nearest, nearest_proximity = item, exponent
         if nearest is not None:
@@ -525,6 +526,7 @@ def _select(candidates: Sequence[WeightedSite], draw: Draw) -> Decision:
 def _record_spatial_opportunities(
     decision: Decision, candidates: Sequence[WeightedSite],
     matches: Sequence[tuple[SpatialInfluence, ...]], earlier: Sequence[Decision], draws: Sequence[Draw],
+    targets_by_kind: Mapping[Kind, tuple[Kind, ...]] = SPATIAL_TARGETS,
 ) -> Decision:
     """Measure mass under both weightings of precisely this draw's legal sites."""
     before = [candidate.coarse_weight for candidate in candidates]
@@ -539,10 +541,10 @@ def _record_spatial_opportunities(
         )
 
     opportunities = []
-    for target_kind in SPATIAL_TARGETS.get(decision.draw.offering.kind, ()):
+    for target_kind in targets_by_kind.get(decision.draw.offering.kind, ()):
         prior = [item for item in earlier if item.draw.offering.kind is target_kind]
         placed_ids = tuple(item.draw.offering.id for item in prior if item.selected is not None)
-        later = sum(draw.offering.kind is target_kind for draw in draws) - len(prior)
+        later = sum(draw.offering.kind is target_kind for draw in draws) - len(prior) - (decision.draw.offering.kind is target_kind)
         possible: set[int] = set()
         preferred_indices = []
         for index, influences in enumerate(matches):
