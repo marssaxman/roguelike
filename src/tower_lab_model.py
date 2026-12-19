@@ -23,10 +23,13 @@ from furnishing_geometry import (
     usable_interactions, walkable_after,
 )
 from furnishing_rectangles import (
-    InventoryPlan, choose_size, evaluate_poses, explicit_inventory, generate_rectangular_layout, prescribed_inventory,
+    DEFAULT_INTRINSIC_SIZE_FLOOR, InventoryPlan, choose_size, evaluate_poses, explicit_inventory,
+    generate_rectangular_layout, prescribed_inventory,
     rectangular_matches, rectangular_score, unit_density_inventory, variable_inventory,
 )
 from furnishing_space import RoomSpace, SpaceRules, patch_field
+from furnishing_circulation import CirculationRules, OrdinaryNetwork, endpoints, ordinary_network
+from furnishing_use import OrdinaryUse, ordinary_use, room_uses
 from furnishing_scenarios import PRESCRIBED, scenario
 from generation_seeds import GenerationSeeds, Stream
 from maze.basemap import BaseMap, Position, Tile
@@ -47,10 +50,11 @@ class Layer(str, Enum):
     SPACE = "Combined empty space"
     PATCH_LOSS = "Clear patches lost"
     PATCH_VALUE = "Current clear patch value"
+    IN_USE = "Interference during use"
 
 
 SPACE_LAYERS = (Layer.CLEARANCE, Layer.CIRCULATION, Layer.OPENNESS, Layer.SPACE, Layer.PATCH_LOSS)
-FACTOR_LAYERS = (Layer.ARCHITECTURE, Layer.AFFINITY, Layer.SPATIAL, *SPACE_LAYERS[:4])
+FACTOR_LAYERS = (Layer.ARCHITECTURE, Layer.AFFINITY, Layer.SPATIAL, *SPACE_LAYERS[:4], Layer.IN_USE)
 
 FIELD_LAYERS = (Layer.ARCHITECTURE, Layer.AFFINITY, Layer.SPATIAL, Layer.WEIGHT, Layer.PROBABILITY)
 
@@ -74,6 +78,23 @@ class Settings:
     openness: bool = False
     size_policy: str = "original"
     table_sizes: tuple[tuple[int, int], ...] = ()
+    ordinary_policy: str = "existing"
+    lane_reference: bool = True
+    use_conflicts: bool = False
+    intrinsic_size_floor: float = DEFAULT_INTRINSIC_SIZE_FLOOR
+
+    def recommended(self) -> "Settings":
+        """Apply the reviewed local furnishing configuration to this environment."""
+        return replace(self, mode="prescribed" if self.scenario else "variable",
+                       condition=Condition.SPATIAL, table_edges=True, alignment=True,
+                       size_policy="geometry", sizes=(), table_sizes=(),
+                       intrinsic_size_floor=.05, clearance=True, circulation=True,
+                       ordinary_policy="adaptive", lane_reference=True,
+                       use_conflicts=False, openness=False)
+
+    @property
+    def circulation_rules(self) -> CirculationRules:
+        return CirculationRules(self.ordinary_policy, self.lane_reference, self.use_conflicts)
 
     @property
     def rules(self) -> SpaceRules:
@@ -110,6 +131,7 @@ class ObservedDecision:
     orientation: NDArray[np.uint8] | None = None
     pose_rejected: NDArray[np.uint8] | None = None
     space_values: NDArray[np.float64] | None = None
+    use_values: NDArray[np.float64] | None = None
 
     @classmethod
     def record(cls, shape: tuple[int, int], decision: Decision, candidates: Sequence[WeightedSite],
@@ -158,15 +180,26 @@ class ObservedDecision:
                                        if c.space else (1., 1., 1., 1., 0.)
                                        for c in candidates], dtype=np.float64)
             space_values.flags.writeable = False
+        use_values = None
+        if any(c.space is not None and c.space.use_enabled for c in candidates):
+            use_values = np.asarray([
+                (c.space.use, c.space.use_standing, c.space.use_seated, c.space.use_critical,
+                 sum(change.lost_available for change in c.space.use_changes),
+                 sum(change.lost_available and change.lower_conflict for change in c.space.use_changes),
+                 sum(change.lost_available and change.after_standing + change.after_seated == 0
+                     for change in c.space.use_changes)) if c.space else (1.,0.,0.,0.,0.,0.,0.)
+                for c in candidates], dtype=np.float64)
+            use_values.flags.writeable = False
         return replace(frame, poses=poses, orientation=orientation, pose_rejected=reasons,
-                       space_values=space_values)
+                       space_values=space_values, use_values=use_values)
 
     @property
     def bytes(self) -> int:
         return (self.sites.nbytes + self.values.nbytes + self.rejected.nbytes
                 + (self.orientation.nbytes if self.orientation is not None else 0)
                 + (self.pose_rejected.nbytes if self.pose_rejected is not None else 0)
-                + (self.space_values.nbytes if self.space_values is not None else 0))
+                + (self.space_values.nbytes if self.space_values is not None else 0)
+                + (self.use_values.nbytes if self.use_values is not None else 0))
 
     def indices_at(self, position: Position, pose_index: int | None = None) -> NDArray[np.intp]:
         matches = (self.sites[:, 1] == position[0]) & (self.sites[:, 2] == position[1])
@@ -208,6 +241,8 @@ class ObservedDecision:
     def layer(self, layer: Layer) -> NDArray[np.float64]:
         if layer is Layer.ELIGIBILITY:
             return np.ones(len(self.sites), dtype=np.float64)
+        if layer is Layer.IN_USE:
+            return self.use_values[:,0] if self.use_values is not None else np.ones(len(self.sites))
         if layer in SPACE_LAYERS:
             if self.space_values is None:
                 return np.full(len(self.sites), 0.0 if layer is Layer.PATCH_LOSS else 1.0)
@@ -267,6 +302,9 @@ class Playback:
     playing: bool = False
     alternative: tuple[int, ObservedDecision] | None = None
     _patch_cache: tuple[int, dict[Position, int]] | None = None
+    _network_cache: tuple[int, dict[int, OrdinaryNetwork]] | None = None
+    _use_cache: tuple[int, dict[int, OrdinaryUse]] | None = None
+    _critical_cache: tuple[int, frozenset[Position]] | None = None
 
     def patch_values(self) -> dict[Position, int]:
         if self.geometry is None:
@@ -309,6 +347,64 @@ class Playback:
             return tuple(VisibleObject.from_placement(p,floor,reached) for p in placed)
         return tuple(VisibleObject.from_placement(p) for p in placed)
 
+    def circulation_networks(self, footprint: frozenset[Position] = frozenset(),
+                             room_id: int | None = None) -> dict[int, OrdinaryNetwork]:
+        if self.geometry is None:
+            return {}
+        if not footprint and self._network_cache and self._network_cache[0] == self.position:
+            networks = self._network_cache[1]
+            return networks if room_id is None else {room_id: networks[room_id]}
+        floor = self.geometry.floor
+        occupied = frozenset(point for item in self.placements for point in occupied_tiles(item.site))
+        networks = {rid: ordinary_network(endpoints(floor, room), room.tiles - occupied - footprint)
+                    for rid, room in floor.analysis.rooms.items() if room_id is None or rid == room_id}
+        if not footprint and room_id is None:
+            self._network_cache = self.position, networks
+        return networks
+
+    def circulation_uses(self) -> dict[int, OrdinaryUse]:
+        if self.geometry is None:
+            return {}
+        if self._use_cache and self._use_cache[0] == self.position:
+            return self._use_cache[1]
+        floor = self.geometry.floor
+        placed = self.placements
+        occupied = {point: item for item in placed for point in occupied_tiles(item.site)}
+        global_reached = frozenset(_walk(floor.analysis.arrival, floor.walkable - occupied.keys())[0])
+        uses = {}
+        for rid, network in self.circulation_networks().items():
+            local = tuple(p for p in placed if p.site.room_id == rid)
+            uses.update(room_uses(floor, local, occupied, network, global_reached))
+        self._use_cache = self.position, uses
+        return uses
+
+    def circulation_bottlenecks(self) -> frozenset[Position]:
+        if self._critical_cache is None or self._critical_cache[0] != self.position:
+            self._critical_cache = self.position, frozenset(
+                point for network in self.circulation_networks().values()
+                for point in network.witness - network.endpoints if network.critical(point))
+        return self._critical_cache[1]
+
+    def candidate_circulation(self, anchor: Position, orientation: int | None = None
+                              ) -> tuple[OrdinaryNetwork, OrdinaryNetwork] | None:
+        if self.geometry is None or self.current is None or not self.current.poses:
+            return None
+        pose = self.current.poses[self.current.pose_index_at(anchor,orientation)]
+        footprint = pose.footprint(anchor)
+        for rid, room in self.geometry.floor.analysis.rooms.items():
+            if footprint <= room.tiles and (self.geometry.settings.room_id is None or rid == self.geometry.settings.room_id):
+                before = self.circulation_networks(room_id=rid)[rid]
+                after = self.circulation_networks(footprint,rid)[rid]
+                return before,after
+        return None
+
+    def candidate_use(self, site: Site, network: OrdinaryNetwork) -> OrdinaryUse | None:
+        if self.geometry is None or self.current is None:
+            return None
+        candidate = Placement(self.current.decision.offering, site)
+        occupied = {point: item for item in (*self.placements, candidate) for point in occupied_tiles(item.site)}
+        return ordinary_use(self.geometry.floor, candidate, occupied, network.reached, network, {})
+
     def inspect_context(self, position: Position, orientation: int | None = None
                         ) -> tuple[Site | RejectedPose | None, frozenset[Position]]:
         if self.geometry is None or self.current is None or not self.current.poses:
@@ -317,7 +413,7 @@ class Playback:
         index = self.current.pose_index_at(position, orientation)
         for rid, room in geometry.floor.analysis.rooms.items():
             if position in room.tiles and (geometry.settings.room_id is None or rid == geometry.settings.room_id):
-                state = RoomAccess(geometry.floor, room, self.placements)
+                state = RoomAccess(geometry.floor, room, self.placements, geometry.settings.circulation_rules)
                 result = state.inspect(self.current.decision.offering.kind, position, self.current.poses[index])
                 return result, frozenset(state.candidate_reached) if isinstance(result, Site) else frozenset()
         return RejectedPose(Rejection.OUTSIDE_ROOM, position), frozenset()
@@ -341,9 +437,9 @@ class Playback:
                 return None
             matches = rectangular_matches(kind,actual,placed,walkable_after(geometry.floor,placed),
                                           table_edges=geometry.settings.table_edges, alignment=geometry.settings.alignment)
-            score = rectangular_score(geometry.floor,kind,actual,placed,geometry.settings.condition,matches)
-            if geometry.settings.rules.enabled:
-                state = RoomAccess(geometry.floor, geometry.floor.analysis.rooms[actual.room_id], placed)
+            score = rectangular_score(geometry.floor,kind,actual,placed,geometry.settings.condition,matches,geometry.settings.lane_reference)
+            if geometry.settings.rules.enabled or geometry.settings.use_conflicts:
+                state = RoomAccess(geometry.floor, geometry.floor.analysis.rooms[actual.room_id], placed, geometry.settings.circulation_rules)
                 pose = actual.pose if isinstance(actual, RectSite) else Pose()
                 checked = state.inspect(kind, position, pose)
                 assert isinstance(checked, Site)
@@ -362,15 +458,18 @@ class Playback:
         if self.geometry is None:
             return Feasibility(0,frozenset(),())
         offering = SizedOffering(0,kind,size)
-        sites = legal_rectangular_sites(self.geometry.floor,offering,self.placements,room_id=self.geometry.settings.room_id)
+        sites = legal_rectangular_sites(self.geometry.floor,offering,self.placements,room_id=self.geometry.settings.room_id,
+                                       circulation=self.geometry.settings.circulation_rules)
         counts = tuple(sum(isinstance(s,RectSite) and s.pose==pose for s in sites) for pose in poses_for(offering))
         return Feasibility(len(sites),frozenset(s.position for s in sites),counts,poses_for(offering))
 
 
 def prepare_experiment(settings: Settings) -> tuple[Geometry, InventoryPlan]:
+    if not 0 < settings.intrinsic_size_floor <= 1:
+        raise ValueError("Intrinsic size floor must be greater than zero and at most one.")
     if settings.size_policy not in ("original", "independent", "feasible", "geometry"):
         raise ValueError("Unknown size policy.")
-    if settings.mode == "legacy" and (settings.rules.enabled or settings.size_policy != "original"):
+    if settings.mode == "legacy" and (settings.rules.enabled or settings.size_policy != "original" or settings.ordinary_policy != "existing"):
         settings = replace(settings, mode="variable" if settings.density is not None else "prescribed")
     recorded = settings.scenario == "B-19-room10"
     if recorded:
@@ -455,7 +554,7 @@ def alternative_frame(geometry: Geometry, placed: tuple[Placement, ...], origina
     candidates, _ = evaluate_poses(geometry.floor, item, placed, condition=settings.condition,
                                    room_id=settings.room_id, table_edges=settings.table_edges,
                                    alignment=settings.alignment, rules=settings.rules,
-                                   rejected=rejected, checkpoint=checkpoint)
+                                   rejected=rejected, checkpoint=checkpoint, circulation=settings.circulation_rules)
     decision = replace(original.decision, resolved_offering=item, selected=None, alternative=None,
                        candidate_count=len(candidates), total_weight=sum(c.weight for c in candidates),
                        opportunities=(), spatial_mass=None, skip_reason=None)
@@ -497,7 +596,8 @@ def run_generation(settings: Settings, on_geometry: Callable[[Geometry], None],
                                                alignment=geometry.settings.alignment, observer=record_rectangular,
                                                rules=geometry.settings.rules, size_policy=geometry.settings.size_policy,
                                                table_sizes=geometry.settings.table_sizes, initial=geometry.initial,
-                                               checkpoint=checkpoint)
+                                               checkpoint=checkpoint, circulation=geometry.settings.circulation_rules,
+                                               intrinsic_size_floor=geometry.settings.intrinsic_size_floor)
         return generate_layout(geometry.floor, plan.draws,
                                affinities={} if settings.condition is Condition.ARCHITECTURE else AFFINITIES,
                                spatial=settings.condition is Condition.SPATIAL,

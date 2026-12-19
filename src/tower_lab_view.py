@@ -205,6 +205,14 @@ def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
     openings = {edge.position: edge.kind for room in floor.analysis.rooms.values() for edge in room.openings}
     lanes = set(floor.lane) if "Lane" in overlays else set()
     approaches = floor.approaches if "Lane" in overlays else frozenset()
+    ordinary_overlays = {"Endpoints", "Reachable", "Routes", "Bottlenecks", "Use conflicts"}
+    networks = playback.circulation_networks() if ordinary_overlays & overlays else {}
+    ordinary_reached = frozenset(point for network in networks.values() for point in network.reached) if "Reachable" in overlays else frozenset()
+    witness = frozenset(point for network in networks.values() for point in network.witness) if "Routes" in overlays else frozenset()
+    endpoint_tiles = frozenset(point for network in networks.values() for point in network.endpoints) if "Endpoints" in overlays else frozenset()
+    missing = frozenset(point for network in networks.values() for point in network.missing) if "Endpoints" in overlays else frozenset()
+    bottlenecks = playback.circulation_bottlenecks() if "Bottlenecks" in overlays else frozenset()
+    critical_use = frozenset(point for use in playback.circulation_uses().values() for point in use.critical) if "Use conflicts" in overlays else frozenset()
     objects = playback.objects
     for x in range(base.shape[0]):
         for y in range(base.shape[1]):
@@ -225,7 +233,20 @@ def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
                     canvas.label("+" if openings.get(point) != "passage" else "·",
                                  px + w / 2, py, TEXT, max(9, min(18, int(cell * .65))), center=True)
                 if point in lanes or point in approaches:
-                    canvas.fill((px + w * .12, py + h * .8, w * .76, max(2, h * .1)), ACCENT)
+                    reference_color = (GOLD if geometry.settings.ordinary_policy == "strict" else
+                                       MUTED if geometry.settings.ordinary_policy == "adaptive" else ACCENT)
+                    canvas.fill((px + w * .12, py + h * .8, w * .76, max(2, h * .1)), reference_color)
+                if point in ordinary_reached:
+                    canvas.outline((px+w*.12,py+h*.12,w*.76,h*.76),(61,118,112))
+                if point in witness:
+                    canvas.fill((px+w*.31,py+h*.31,w*.38,h*.38),ACCENT)
+                if point in endpoint_tiles:
+                    canvas.outline((px+1,py+1,max(1,w-2),max(1,h-2)),(229,112,123) if point in missing else GOLD)
+                if point in bottlenecks:
+                    canvas.outline((px+w*.2,py+h*.2,w*.6,h*.6),GOLD)
+                if point in critical_use:
+                    canvas.line((px+w*.22,py+h*.22),(px+w*.78,py+h*.78),(229,112,123))
+                    canvas.line((px+w*.78,py+h*.22),(px+w*.22,py+h*.78),(229,112,123))
                 if current and "Legal" in overlays and current.rejection_at(point, orientation) is None:
                     canvas.outline((px+2, py+2, max(1,w-4), max(1,h-4)), (100, 198, 163))
                 if current and "Legal" in overlays and point not in openings and current.rejection_at(point, orientation) is not None:
@@ -314,11 +335,36 @@ def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
                         point,direction,occupancy,reached) else (140,78,90)
                 bx,by,bw,bh = view.tile_rect(behind)
                 canvas.fill((bx+bw*.43,by+bh*.43,max(2,bw*.14),max(2,bh*.14)),shade)
+    for point in missing:
+        px,py,w,h = view.tile_rect(point)
+        canvas.line((px+2,py+2),(px+w-2,py+h-2),(229,112,123))
+        canvas.line((px+w-2,py+2),(px+2,py+h-2),(229,112,123))
     if current and current.poses and "Preview" in overlays:
         anchor = selected if selected is not None else hovered
         if anchor is not None:
             pose = current.poses[current.pose_index_at(anchor,orientation)]
             result, candidate_reached = playback.inspect_context(anchor,orientation)
+            if ordinary_overlays & overlays:
+                provisional = playback.candidate_circulation(anchor,orientation)
+                if provisional:
+                    before, after = provisional
+                    for point in after.witness - before.witness:
+                        nx,ny,nw,nh = view.tile_rect(point)
+                        canvas.outline((nx+1,ny+1,max(1,nw-2),max(1,nh-2)),(120,240,175))
+                    for point in before.witness - after.witness:
+                        nx,ny,nw,nh = view.tile_rect(point)
+                        canvas.outline((nx+2,ny+2,max(1,nw-4),max(1,nh-4)),(213,107,121))
+                    for point in after.missing:
+                        nx,ny,nw,nh = view.tile_rect(point)
+                        canvas.line((nx+2,ny+2),(nx+nw-2,ny+nh-2),(255,105,119))
+                        canvas.line((nx+nw-2,ny+2),(nx+2,ny+nh-2),(255,105,119))
+                    if isinstance(result, Site) and "Use conflicts" in overlays:
+                        candidate_use = playback.candidate_use(result,after)
+                        if candidate_use is not None:
+                            for point in candidate_use.standing | candidate_use.seated:
+                                nx,ny,nw,nh = view.tile_rect(point)
+                                shade = (255,105,119) if point in candidate_use.critical else (120,240,175)
+                                canvas.outline((nx+nw*.12,ny+nh*.12,nw*.76,nh*.76),shade)
             color = (229,112,123) if isinstance(result,RejectedPose) else ACCENT
             px,py,w,h = rectangle(anchor,pose)
             canvas.translucent((px+1,py+1,w-2,h-2),color)

@@ -65,6 +65,8 @@ A preference for openness can belong to a person, a household, an activity or an
 
 A fixed budget lets us study arrangement and composition separately from quantity. Under that budget, rewarding openness can shift furniture elsewhere but cannot reduce the total amount. Later, test a local option to leave well enough alone. A single global stop competing with every legal placement on the floor grows relatively weaker as the building grows. Watch for that scale effect.
 
+The [completed local furnishing review](furnishing-experiment-5-results.md#final-subjective-review-and-recommendation) selected a placement configuration with functional clearance, soft circulation and adaptive ordinary circulation legality. The 3×3 open-patch placement weighting remains an experimental option and is disabled in the recommendation. Empty space still has positive value in its own right, particularly when deciding whether another furnishing is worth adding. Investigate this as part of local inventory and stopping in a later experiment.
+
 Avoid permanently stamping empty tiles at random. Preserve a valuable configuration while allowing a later opportunity to change the balance. An open center, peripheral seating and a few instruments might make us think *ballroom* without anyone having ordered one.
 
 ## Which way does formality flow?

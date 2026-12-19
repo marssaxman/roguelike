@@ -1,6 +1,6 @@
 # Experiment four — revealed quantitative evidence
 
-Condition identities and measurements below reveal the blind cases. The subjective review is still pending. All coefficients follow the approved design in rog-c5du.
+Condition identities and measurements below reveal the blind cases. All coefficients follow the approved design in rog-c5du.
 
 ## Controls and sample
 
@@ -140,4 +140,10 @@ The ground-floor sample includes 43 rooms and 80 nominal offerings at target den
 - [Reveal manifest](furnishing-experiment-4-cases.json) contains the settings for every anonymous case.
 - Run `venv/bin/python furnishing_space_eval.py --stage all --workers 4` from the repository root to reproduce the matched experiments. Use `--gallery-only` to reconstruct the offline galleries from saved evidence.
 
-No coefficients were changed during evaluation. Subjective conclusions await review.
+## Subjective review and next experiment
+
+Mars and his creative collaborator completed the blind review. They consider the local furnishing algorithm substantially successful: spatial affinities, variable sizes, alignment, clustering and empty-space preservation produce plausible, varied and appropriately eccentric arrangements. Geometry-sensitive size selection is satisfactory as a general direction.
+
+Ordinary circulation is the principal unresolved issue. The required-route audit above uses mechanical passability, under which chairs are walkable. The reviewers found rooms whose practical circulation depends on walking through chairs or through active working positions. Experiment five will compare chair-free endpoint connectivity, fixed versus adaptive routes, interference during use, and the contribution of the existing openness preference. The fourth experiment's coefficients and evidence are retained as the matched baseline.
+
+No coefficients were changed during evaluation.

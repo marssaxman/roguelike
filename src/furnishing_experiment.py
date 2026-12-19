@@ -41,6 +41,10 @@ class Rejection(IntEnum):
     NO_FREE_FACE = 9
     BLOCKS_ACCESS = 10
     UNREACHABLE_FACE = 11
+    CIRCULATION_ENDPOINT = 12
+    FIXED_LANE = 13
+    BLOCKS_CIRCULATION = 14
+    INVALID_CIRCULATION_PREFIX = 15
 
 
 DEFAULT_CONDITIONS = (Condition.ARCHITECTURE, Condition.AFFINITY)
@@ -132,6 +136,26 @@ class SpatialInfluence:
 
 
 @dataclass(frozen=True)
+class UseChange:
+    identity: int
+    before_standing: int
+    after_standing: int
+    before_seated: int
+    after_seated: int
+    before_critical: int
+    after_critical: int
+
+    @property
+    def lost_available(self) -> bool:
+        return self.before_standing + self.before_seated > self.after_standing + self.after_seated
+
+    @property
+    def lower_conflict(self) -> bool:
+        return (self.after_critical / max(1, self.after_standing)
+                < self.before_critical / max(1, self.before_standing))
+
+
+@dataclass(frozen=True)
 class SpaceFactors:
     clearance: float = 1.0
     circulation: float = 1.0
@@ -144,6 +168,16 @@ class SpaceFactors:
     architectural_patches: int = 0
     quality_changes: tuple[tuple[int, float, float], ...] = ()
     conflict_changes: tuple[tuple[int, float, float], ...] = ()
+    use: float = 1.0
+    use_standing: int = 0
+    use_seated: int = 0
+    use_critical: int = 0
+    use_changes: tuple[UseChange, ...] = ()
+    use_enabled: bool = False
+
+    @property
+    def total_factor(self) -> float:
+        return self.factor * self.use
 
     @property
     def factor(self) -> float:
@@ -186,7 +220,7 @@ class WeightedSite:
     @property
     def weight(self) -> float:
         weight = self.spatial_weight if self.spatial_enabled else self.coarse_weight
-        return weight * self.space.factor if self.space is not None else weight
+        return weight * self.space.total_factor if self.space is not None else weight
 
 
 @dataclass(frozen=True)
@@ -569,8 +603,8 @@ def _record_spatial_opportunities(
     initial: Sequence[Placement] = (),
 ) -> Decision:
     """Measure mass under both weightings of precisely this draw's legal sites."""
-    before = [candidate.coarse_weight * (candidate.space.factor if candidate.space else 1.0) for candidate in candidates]
-    after = [candidate.spatial_weight * (candidate.space.factor if candidate.space else 1.0) for candidate in candidates]
+    before = [candidate.coarse_weight * (candidate.space.total_factor if candidate.space else 1.0) for candidate in candidates]
+    after = [candidate.spatial_weight * (candidate.space.total_factor if candidate.space else 1.0) for candidate in candidates]
     total_before, total_after = sum(before), sum(after)
 
     def mass(indices: Sequence[int]) -> SpatialMass:

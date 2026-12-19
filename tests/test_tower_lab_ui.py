@@ -293,3 +293,63 @@ class TowerLabUITest(TestCase):
             app.draw(present=False)
         finally:
             app.shutdown()
+
+    def test_ordinary_routes_and_in_use_alternative(self) -> None:
+        window = new_window(1200,800,flags=lib.SDL_WINDOW_HIDDEN | lib.SDL_WINDOW_RESIZABLE)
+        renderer = new_renderer(window,driver="software",vsync=0)
+        app = Lab(window, Canvas(renderer), Settings(seed=42,floor=1,scenario="B-19-room10",
+                  clearance=True,circulation=True,openness=True,size_policy="geometry",
+                  ordinary_policy="adaptive",use_conflicts=True))
+        try:
+            deadline=monotonic()+20
+            while app.finished is None:
+                self.assertLess(monotonic(),deadline)
+                app.tick()
+                sleep(.01)
+            self.assertIsNone(app.finished.error)
+            original=app.playback.actual_current
+            assert original is not None and original.decision.selected is not None
+            app.overlays.update(("Endpoints","Reachable","Routes","Bottlenecks","Use conflicts","Preview"))
+            app.set_layer(Layer.IN_USE)
+            app.selected=original.decision.selected.site.position
+            app.draw(present=False)
+            networks=app.playback.circulation_networks()
+            self.assertTrue(networks[10].connected)
+            preview=app.playback.candidate_circulation(app.selected)
+            assert preview is not None
+            self.assertTrue(preview[1].connected)
+            app.inspect_size((1,8))
+            deadline=monotonic()+20
+            while app.alternative_job is not None:
+                self.assertLess(monotonic(),deadline)
+                app.tick()
+                sleep(.01)
+            self.assertIsNotNone(app.playback.alternative)
+            app.draw(present=False)
+            window.size=(1010,680)
+            app.draw(present=False)
+            app.seek(1)
+            self.assertIsNone(app.playback.alternative)
+            self.assertTrue(app.playback.circulation_networks()[10].connected)
+            app.settings=replace(app.settings,scenario=None,room_id=None,mode="variable")
+            app.seed_text="42"
+            app.use_density=True
+            app.density_text="10"
+            app.regenerate()
+            deadline=monotonic()+30
+            while not app.playback.history and app.finished is None:
+                self.assertLess(monotonic(),deadline)
+                app.tick()
+                sleep(.01)
+            self.assertTrue(app.playback.history)
+            app.cancel()
+            deadline=monotonic()+20
+            while app.finished is None:
+                self.assertLess(monotonic(),deadline)
+                app.tick()
+                sleep(.01)
+            self.assertTrue(app.finished.cancelled)
+            self.assertTrue(app.playback.history)
+            app.draw(present=False)
+        finally:
+            app.shutdown()

@@ -48,7 +48,7 @@ class GenerationJob:
             if isinstance(message, Geometry):
                 playback.geometry = message
             elif isinstance(message, ObservedDecision):
-                for array in (message.sites, message.values, message.rejected, message.orientation, message.pose_rejected, message.space_values):
+                for array in (message.sites, message.values, message.rejected, message.orientation, message.pose_rejected, message.space_values, message.use_values):
                     if array is not None:
                         array.flags.writeable = False
                 playback.history.append(message)
@@ -103,7 +103,7 @@ class AlternativeJob:
             result: ObservedDecision | str = self.input.recv()
             if isinstance(result, ObservedDecision):
                 for array in (result.sites, result.values, result.rejected, result.orientation,
-                              result.pose_rejected, result.space_values):
+                              result.pose_rejected, result.space_values, result.use_values):
                     if array is not None:
                         array.flags.writeable = False
             return result

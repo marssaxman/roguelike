@@ -48,7 +48,7 @@ class RoomSpaceSummary:
 
 
 def summarize_space(floor: ExperimentFloor, layout: Layout, initial: tuple[Placement, ...] = (),
-                    budget: int | None = None) -> dict[str, Any]:
+                    budget: int | None = None, *, protect_lane: bool = True) -> dict[str, Any]:
     placed = layout.placements
     occupied = {p: item for item in placed for p in occupied_tiles(item.site)}
     walkable = walkable_after(floor, placed)
@@ -117,9 +117,9 @@ def summarize_space(floor: ExperimentFloor, layout: Layout, initial: tuple[Place
                       "room_bounds": floor.analysis.rooms[d.selected.site.room_id].size if d.selected else None,
                       "maximum": choice.maximum if choice else None, "top_three": choice.suitability if choice else None,
                       "expected": choice.expected if choice else None,
-                      "realized": (d.selected.space.factor if d.selected.space else 1.) if d.selected else None,
+                      "realized": (d.selected.space.total_factor if d.selected.space else 1.) if d.selected else None,
                       "choices": d.size_choices, "reason": d.skip_reason})
-    summary = summarize_rectangles(floor, layout, budget)
+    summary = summarize_rectangles(floor, layout, budget, protect_lane=protect_lane)
     nominal = sum(area_of(d.draw.offering) for d in layout.decisions)
     selected = sum(area_of(d.offering) for d in layout.decisions)
     missed = sum(area_of(d.offering) for d in layout.decisions if d.selected is None)

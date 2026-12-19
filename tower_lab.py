@@ -53,6 +53,10 @@ REJECTION_TEXT = {
     Rejection.NO_FREE_FACE: "No free working face",
     Rejection.BLOCKS_ACCESS: "Would disconnect a required point",
     Rejection.UNREACHABLE_FACE: "No reachable working face",
+    Rejection.CIRCULATION_ENDPOINT: "Would occupy an ordinary circulation endpoint",
+    Rejection.FIXED_LANE: "Would occupy the strictly protected lane",
+    Rejection.BLOCKS_CIRCULATION: "Would disconnect ordinary circulation endpoints",
+    Rejection.INVALID_CIRCULATION_PREFIX: "Starting room already violates circulation requirements",
 }
 
 
@@ -62,7 +66,9 @@ class Lab:
         self.canvas = canvas
         if settings.scenario:
             settings = replace(settings,mode="prescribed")
-        elif settings.mode == "legacy" and (settings.rules.enabled or settings.size_policy != "original"):
+            if settings.scenario == "B-19-room10":
+                settings = replace(settings,seed=42,floor=1,room_id=10,density=None)
+        elif settings.mode == "legacy" and (settings.rules.enabled or settings.size_policy != "original" or settings.ordinary_policy != "existing"):
             settings = replace(settings,mode="variable" if settings.density is not None else "prescribed")
         self.settings = settings
         self.seed_text = str(settings.seed)
@@ -79,6 +85,8 @@ class Lab:
         self.probe: tuple[int, str, Feasibility] | None = None
         if settings.mode != "legacy" or settings.scenario:
             self.overlays.add("Preview")
+        if settings.ordinary_policy != "existing" and self.revealed:
+            self.overlays.update(("Endpoints","Routes"))
         self.view: Viewport | None = None
         self.focus: str | None = None
         self.replace_text = False
@@ -133,7 +141,7 @@ class Lab:
             order = "standard"
         self.settings = replace(self.settings,mode=mode,scenario=None,order=order)
         if mode == "legacy":
-            self.settings = replace(self.settings,clearance=False,circulation=False,openness=False,size_policy="original")
+            self.settings = replace(self.settings,clearance=False,circulation=False,openness=False,size_policy="original",ordinary_policy="existing",lane_reference=True,use_conflicts=False,intrinsic_size_floor=.25)
         if mode == "prescribed":
             self.use_density = False
         self.dirty = True
@@ -142,6 +150,9 @@ class Lab:
         self.settings = replace(self.settings,scenario=name,room_id=None,mode="prescribed" if name else self.settings.mode)
         if name:
             self.use_density = False
+        if name == "B-19-room10":
+            self.settings = replace(self.settings,seed=42,floor=1,room_id=10)
+            self.seed_text = "42"
         self.dirty = True
 
     def toggle_rule(self, rule: str) -> None:
@@ -155,6 +166,27 @@ class Lab:
             self.settings = replace(self.settings,circulation=not self.settings.circulation)
         elif rule == "openness":
             self.settings = replace(self.settings,openness=not self.settings.openness)
+        elif rule == "lane_reference":
+            self.settings = replace(self.settings,lane_reference=not self.settings.lane_reference)
+        elif rule == "use_conflicts":
+            self.settings = replace(self.settings,use_conflicts=not self.settings.use_conflicts)
+        self.dirty = True
+
+    def set_ordinary_policy(self, policy: str) -> None:
+        self.settings = replace(self.settings,ordinary_policy=policy,
+                                lane_reference=self.settings.lane_reference if policy == "adaptive" else True,
+                                use_conflicts=self.settings.use_conflicts if policy != "existing" else False)
+        if self.settings.mode == "legacy" and policy != "existing":
+            self.settings = replace(self.settings,mode="variable" if self.use_density else "prescribed")
+        self.dirty = True
+
+    def apply_recommended(self) -> None:
+        self.settings = self.settings.recommended()
+        self.dirty = True
+        self.overlays.update(("Endpoints","Routes"))
+
+    def set_intrinsic_size_floor(self, floor: float) -> None:
+        self.settings = replace(self.settings,intrinsic_size_floor=floor)
         self.dirty = True
 
     def set_size_policy(self, policy: str) -> None:
@@ -188,6 +220,8 @@ class Lab:
     def reveal_case(self) -> None:
         self.revealed = True
         self.layer = Layer.PROBABILITY
+        if self.settings.ordinary_policy != "existing":
+            self.overlays.update(("Endpoints","Routes"))
         self.detail_offset = 0
 
     def regenerate(self) -> None:
@@ -204,6 +238,10 @@ class Lab:
         if self.job is not None:
             self.job.dispose()
         self.settings = replace(self.settings, seed=seed, density=density)
+        if self.settings.scenario == "B-19-room10":
+            self.settings = replace(self.settings,seed=42,floor=1,room_id=10,density=None)
+            self.seed_text = "42"
+            self.use_density = False
         self.playback = Playback()
         self.job = GenerationJob(self.settings)
         self.finished = None
@@ -368,7 +406,9 @@ class Lab:
         x += 119
         self.button((x, y, 79, h), "Cancel", self.cancel, enabled=(self.finished is None and not cancelling) or self.alternative_job is not None)
         self.menu_button((20,102,154,25),self.settings.mode.title(),
+                         [("Recommended local",self.apply_recommended)]+
                          [(mode.title(),partial(self.set_mode,mode)) for mode in ("legacy","unit","prescribed","variable")])
+        probe_text = ""
         if self.settings.mode != "legacy":
             self.menu_button((182,102,170,25),self.settings.scenario or "Tower floor",
                              [("Tower floor",partial(self.set_scenario,None))]+[(name,partial(self.set_scenario,name)) for name in SCENARIOS])
@@ -382,13 +422,34 @@ class Lab:
             self.menu_button((136,133,180,25), "Size: " + self.settings.size_policy,
                              [(policy.title(),partial(self.set_size_policy,policy)) for policy in
                               ("original","independent","feasible","geometry")])
+            self.menu_button((324,133,174,25),"Route: " + self.settings.ordinary_policy,
+                             [(policy.title(),partial(self.set_ordinary_policy,policy)) for policy in
+                              ("existing","strict","adaptive")])
+            self.button((504,133,137,25),"Lane reference",partial(self.toggle_rule,"lane_reference"),
+                        active=self.settings.lane_reference,enabled=self.settings.ordinary_policy=="adaptive")
+            self.button((647,133,105,25),"In-use",partial(self.toggle_rule,"use_conflicts"),
+                        active=self.settings.use_conflicts,enabled=self.settings.ordinary_policy!="existing")
+            self.ordinary_menu((758,133,222,25))
+            self.button((20,164,142,23),"Recommended",self.apply_recommended,
+                        active=self.settings == self.settings.recommended())
+            self.menu_button((168,164,148,23),f"Size floor {self.settings.intrinsic_size_floor:g}",
+                             [(f"{floor:.2f}",partial(self.set_intrinsic_size_floor,floor))
+                              for floor in (.25,.10,.05)])
             if self.probe and self.probe[0]==self.playback.position:
                 _,label,counts=self.probe
-                c.label(f"{label}: {counts.poses} poses / {len(counts.anchors)} anchors",325,137,ACCENT,13,max_width=width-345)
+                probe_text = f"{label}: {counts.poses} poses / {len(counts.anchors)} anchors"
+        else:
+            self.ordinary_menu((width-230,102,210,25))
         c.label(self.error or ("Settings changed · click Regenerate" if self.dirty else
-                  "Space · play/pause    ← → · step    Wheel · zoom    Right drag · pan"),
+                  (probe_text or "Space · play/pause    ← → · step    Wheel · zoom    Right drag · pan")),
                 325 if self.settings.mode != "legacy" else 184, 167 if self.settings.mode != "legacy" else 104,
-                GOLD if self.error or self.dirty else MUTED, 14, max_width=width-(40 if self.settings.mode != "legacy" else 204))
+                GOLD if self.error or self.dirty else MUTED, 14, max_width=width-(40 if self.settings.mode != "legacy" else 440))
+
+    def ordinary_menu(self, rect: Rect) -> None:
+        names = ("Endpoints","Reachable","Routes","Bottlenecks","Use conflicts")
+        self.menu_button(rect,"Ordinary overlays",
+                         [(("✓ " if name in self.overlays else "○ ") + name,partial(self.toggle_overlay,name))
+                          for name in names])
 
     def draw(self, *, present: bool = True) -> None:
         c = self.canvas
@@ -453,6 +514,7 @@ class Lab:
                 or (self.layer is Layer.CIRCULATION and not geometry.settings.circulation)
                 or (self.layer in (Layer.OPENNESS, Layer.PATCH_LOSS) and not geometry.settings.openness)
                 or (self.layer is Layer.SPACE and not geometry.settings.rules.enabled)
+                or (self.layer is Layer.IN_USE and not geometry.settings.use_conflicts)
             )
             legend = "Relative to this draw"
             if frame.poses and self.layer is Layer.PROBABILITY:
@@ -610,7 +672,8 @@ class Lab:
             return lines
         if geometry and geometry.settings.mode != "legacy" and frame is None:
             layout = Layout(p.placements,tuple(item.decision for item in p.history[:p.position]))
-            summary = summarize_rectangles(geometry.floor,layout,geometry.budget)
+            summary = summarize_rectangles(geometry.floor,layout,geometry.budget,
+                                           protect_lane=geometry.settings.ordinary_policy!="adaptive")
             add(f"{summary.placed} objects · {summary.occupied_area} occupied tiles ({summary.occupied_area/summary.area:.1%})",True)
             add(f"{summary.blocking_area} blocking · {summary.clear_area} clear · {summary.isolated_free} isolated")
             if geometry.budget is not None:
@@ -639,6 +702,8 @@ class Lab:
                     nominal = size_of(actual.decision.draw.offering)
                     resolved = size_of(actual.decision.offering)
                     add(f"Nominal {nominal[0]}×{nominal[1]} · selected {resolved[0]}×{resolved[1]}",True)
+                    if geometry and geometry.settings.size_policy == "geometry":
+                        add(f"Intrinsic size floor {geometry.settings.intrinsic_size_floor:g}")
                     inspected = next((s for s in actual.decision.size_choices if s.size == size_of(d.offering)),None)
                     if inspected:
                         add(f"Size probability {inspected.probability:.1%} · prior {inspected.prior:.1%}")
@@ -646,7 +711,7 @@ class Lab:
                         add(f"Conditional expected {inspected.expected:.3f}")
                     selected = actual.decision.selected
                     if selected:
-                        add(f"Realized suitability {selected.space.factor if selected.space else 1.0:.3f}")
+                        add(f"Realized suitability {selected.space.total_factor if selected.space else 1.0:.3f}")
                     if p.alternative:
                         add("Alternative size · conditional field",True)
                     factors.append(("Size options (prior → probability)",True))
@@ -668,11 +733,37 @@ class Lab:
         if point is not None and geometry:
             room = next((r.id for r in geometry.floor.analysis.rooms.values() if point in r.tiles), None)
             add(f"Tile {point}   ·   Room {room if room is not None else '—'}", True)
+            if room is not None and self.revealed:
+                network = p.circulation_networks(room_id=room)[room]
+                add(f"Ordinary endpoints {len(network.endpoints)-len(network.missing)}/{len(network.endpoints)} connected")
+                if point in network.endpoints:
+                    add("Architectural endpoint")
+                if point in network.witness:
+                    add("On illustrative route network")
+                if point in network.reached:
+                    add("Chair-free reachable in room")
+                    if network.critical(point):
+                        add("Occupying this tile would cut ordinary circulation",True)
+                if geometry.settings.ordinary_policy=="adaptive":
+                    add("Old lane is " + ("a soft reference" if geometry.settings.lane_reference else "reference only, no weighting"))
+                if frame and frame.poses:
+                    comparison = p.candidate_circulation(point,self.field_orientation())
+                    if comparison:
+                        before_net, after_net = comparison
+                        if after_net.missing:
+                            add(f"Candidate disconnects {', '.join(map(str, sorted(after_net.missing)))}",True)
+                        elif before_net.witness != after_net.witness:
+                            add(f"Candidate reroutes: {len(after_net.witness-before_net.witness)} new route tiles")
             if geometry.settings.openness or self.layer is Layer.PATCH_VALUE:
                 add(f"Current clear 3×3 patches: {p.patch_values().get(point,0)}")
             for item in p.objects:
                 if point in item.occupied:
                     add(f"Occupied: {item.offering.kind.value} #{item.offering.id}")
+                    if (use := p.circulation_uses().get(item.offering.id)) is not None:
+                        add(f"Ordinary interactions: {len(use.standing)} standing · {len(use.seated)} seated")
+                        add(f"Critical standing positions: {len(use.critical)}" if room is not None and network.connected else "Ordinary conflicts undefined while endpoints disconnected")
+                        if not use.available:
+                            add("No ordinarily accessible interaction",True)
                     if item.pose:
                         add(f"{item.pose.label} · anchor {item.anchor}")
                         add(f"{len(item.occupied)} occupied tiles · {len(item.reachable)}/{len(item.interaction_positions)} reachable positions")
@@ -725,6 +816,14 @@ class Lab:
                                 add(f"Compatible shelving ends: {', '.join(map(str,matches))}")
                     else:
                         add(f"Legal · working face {score.site.working_face}")
+                    ordinary_preview = p.candidate_circulation(point,orientation) if frame.poses else None
+                    if ordinary_preview:
+                        preview_use = p.candidate_use(score.site,ordinary_preview[1])
+                        if preview_use:
+                            add(f"Proposed ordinary use: {len(preview_use.standing)} standing · {len(preview_use.seated)} seated")
+                            add(f"Critical standing positions {len(preview_use.critical)}" if ordinary_preview[1].connected else "Conflict undefined: ordinary endpoints disconnected")
+                            if not preview_use.available:
+                                add("No ordinarily accessible proposed interaction",True)
                     add(f"Weight {frame.values[idx, 3]:.6g}    ·    Probability {frame.values[idx, 4]:.3%}", True)
                     add(f"Architecture ×{score.architectural_weight:.4g} · Coarse ×{frame.values[idx, 1]:.4g}")
                     add(f"Spatial ×{frame.values[idx, 2]:.4g}" +
@@ -746,6 +845,13 @@ class Lab:
                             if frame.decision.offering.kind is Kind.CHAIR:
                                 lane = dict(score.architectural_factors)["outside through lane and approaches"]
                                 add(f"Chair lane ×{lane:g} × circulation {space.circulation:.3g} = ×{lane*space.circulation:.3g}")
+                        if space.use_enabled:
+                            add(f"In-use ×{space.use:.3g} · total geometric ×{space.total_factor:.3g}",True)
+                            add(f"{space.use_standing} standing · {space.use_seated} seated · {space.use_critical} critical")
+                            for change in space.use_changes:
+                                add(f"  #{change.identity} standing {change.before_standing}→{change.after_standing}, seated {change.before_seated}→{change.after_seated}, critical {change.before_critical}→{change.after_critical}")
+                                if change.lost_available and change.lower_conflict:
+                                    add("  Available use declined together with conflict")
                         if geometry.settings.openness:
                             add(f"Lost {space.patches_lost}/{space.patches_before} clear patches")
                             if not space.architectural_patches:
@@ -1012,14 +1118,24 @@ def main() -> None:
     parser.add_argument("--circulation", action="store_true", help="enable soft circulation weighting")
     parser.add_argument("--openness", action="store_true", help="enable clear-patch weighting")
     parser.add_argument("--table-sizes", help="restrict experiment-four table sizes, e.g. 1x6,2x3")
+    parser.add_argument("--recommended", action="store_true", help="apply the reviewed local furnishing configuration")
+    parser.add_argument("--size-floor", type=float, help="intrinsic size-selection floor (default .25, recommended .05)")
     parser.add_argument("--size-policy", choices=("original","independent","feasible","geometry"), default="original")
-    parser.add_argument("--case", help="reproduce an anonymous experiment-three or four review case")
+    parser.add_argument("--ordinary-policy", choices=("existing","strict","adaptive"), default="existing",
+                        help="ordinary chair-free circulation legality")
+    parser.add_argument("--no-lane-reference",action="store_true",help="omit original lane from soft preferences")
+    parser.add_argument("--use-conflicts",action="store_true",help="enable the additional single-user conflict factor")
+    parser.add_argument("--case", help="reproduce a recorded experiment-three, four or five case")
     args = parser.parse_args()
     if args.density is not None and not 0 <= args.density <= 1:
         parser.error("Density must be between 0 and 1.")
-    if args.order == "shuffled" and args.density is None and args.mode == "legacy" and not args.scenario:
+    if args.recommended and args.case:
+        parser.error("Choose the recommended configuration or a recorded case.")
+    if args.size_floor is not None and not 0 < args.size_floor <= 1:
+        parser.error("Size floor must be greater than zero and at most one.")
+    if args.order == "shuffled" and args.density is None and args.mode == "legacy" and not args.scenario and not args.recommended:
         parser.error("Shuffled order requires a density inventory.")
-    if args.order == "largest" and args.mode == "legacy" and not args.scenario:
+    if args.order == "largest" and args.mode == "legacy" and not args.scenario and not args.recommended:
         parser.error("Largest-first is available in rectangular modes.")
     sizes: list[tuple[int,tuple[int,int]]] = []
     if args.sizes:
@@ -1031,7 +1147,7 @@ def main() -> None:
         except ValueError:
             parser.error("Sizes use ID:WxH, e.g. 3:2x8,6:1x6.")
     mode = "prescribed" if args.scenario or args.sizes else args.mode
-    if mode == "legacy" and (args.clearance or args.circulation or args.openness or args.size_policy != "original"):
+    if mode == "legacy" and (args.clearance or args.circulation or args.openness or args.size_policy != "original" or args.ordinary_policy != "existing"):
         mode = "variable" if args.density is not None else "prescribed"
     table_sizes: tuple[tuple[int, int], ...] = ()
     if args.table_sizes:
@@ -1042,15 +1158,23 @@ def main() -> None:
         except ValueError:
             parser.error("Table sizes must be distinct supported WxH shapes.")
     settings = Settings(args.seed,args.floor,args.condition,args.density,args.order,mode,args.scenario,args.room,tuple(sizes),not args.no_table_edges,args.alignment,
-                        clearance=args.clearance,circulation=args.circulation,openness=args.openness,size_policy=args.size_policy,table_sizes=table_sizes)
+                        clearance=args.clearance,circulation=args.circulation,openness=args.openness,size_policy=args.size_policy,table_sizes=table_sizes,
+                        ordinary_policy=args.ordinary_policy,lane_reference=not args.no_lane_reference,use_conflicts=args.use_conflicts)
+    if args.recommended:
+        settings = settings.recommended()
+    if args.size_floor is not None:
+        settings = replace(settings,intrinsic_size_floor=args.size_floor)
     if args.case:
-        path = Path(__file__).resolve().parent / "docs" / f"furnishing-experiment-{4 if args.case.upper().startswith('E4-') else 3}-cases.json"
+        code = args.case.upper()
+        filename = ("furnishing-experiment-5-R-cases.json" if code.startswith("E5-R") else
+                    f"furnishing-experiment-{5 if code.startswith('E5-') else 4 if code.startswith('E4-') else 3}-cases.json")
+        path = Path(__file__).resolve().parent / "docs" / filename
         try:
             record = json.loads(path.read_text())[args.case.upper()]
             record["condition"] = Condition(record["condition"])
             record["sizes"] = tuple((identity,tuple(size)) for identity,size in record.get("sizes",[]))
             record["table_sizes"] = tuple(tuple(size) for size in record.get("table_sizes",[]))
-            settings = replace(Settings(**record),blind_label=args.case.upper())
+            settings = replace(Settings(**record),blind_label=None if code.startswith("E5-R") else code)
         except (OSError, ValueError, KeyError) as exc:
             parser.error(f"Cannot load blind case {args.case}: {exc}")
     window = new_window(1200, 800, title="Tower Lab", flags=lib.SDL_WINDOW_RESIZABLE)

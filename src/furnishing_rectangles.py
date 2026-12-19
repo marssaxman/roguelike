@@ -19,8 +19,11 @@ from furnishing_geometry import (
     occupied_tiles, size_of, sizes_for, walkable_after,
 )
 from furnishing_space import RoomSpace, SpaceRules
+from furnishing_circulation import CirculationRules, RoomCirculation
 from generation_seeds import GenerationSeeds, Stream
 from maze.basemap import Position
+
+DEFAULT_INTRINSIC_SIZE_FLOOR = .25
 
 
 @dataclass(frozen=True)
@@ -204,8 +207,10 @@ def rectangular_matches(kind: Kind, site: Site, placed: Sequence[Placement],
 
 
 def rectangular_score(floor: ExperimentFloor, kind: Kind, site: Site, placed: Sequence[Placement],
-                      condition: Condition, matches: Sequence[SpatialInfluence]) -> WeightedSite:
-    return WeightedSite(site, rectangular_architecture(floor, kind, site),
+                      condition: Condition, matches: Sequence[SpatialInfluence],
+                      lane_reference: bool = True) -> WeightedSite:
+    architectural_floor = floor if lane_reference else replace(floor, lane=())
+    return WeightedSite(site, rectangular_architecture(architectural_floor, kind, site),
                         affinity_influences(floor.analysis, kind, site, placed,
                                             {} if condition is Condition.ARCHITECTURE else AFFINITIES,
                                             site_proximity=footprint_proximity),
@@ -220,7 +225,9 @@ def evaluate_poses(floor: ExperimentFloor, offering: Offering, placed: Sequence[
                    table_edges: bool = True, alignment: bool = False, rules: SpaceRules = SpaceRules(),
                    rejected: PoseRejections | None = None,
                    checkpoint: Callable[[], None] | None = None,
-                   contexts: dict[int, RoomSpace] | None = None
+                   contexts: dict[int, RoomSpace] | None = None,
+                   circulation: CirculationRules = CirculationRules(),
+                   ordinary_contexts: dict[int, RoomCirculation] | None = None
                    ) -> tuple[list[WeightedSite], list[tuple[SpatialInfluence, ...]]]:
     spaces = contexts if contexts is not None else {}
     factors = {}
@@ -230,13 +237,14 @@ def evaluate_poses(floor: ExperimentFloor, offering: Offering, placed: Sequence[
         factors[site] = spaces[state.room.id].score(Placement(offering, site), state.candidate_reached)
 
     sites = legal_rectangular_sites(floor, offering, placed, room_id=room_id, rejected=rejected,
-                                    visit=visit if rules.enabled else None, checkpoint=checkpoint)
+                                    visit=visit if rules.enabled or circulation.in_use else None, checkpoint=checkpoint,
+                                    circulation=circulation, ordinary_contexts=ordinary_contexts)
     walkable = walkable_after(floor, placed)
     matches = [rectangular_matches(offering.kind, site, placed, walkable,
                                   table_edges=table_edges, alignment=alignment) for site in sites]
-    candidates = [rectangular_score(floor, offering.kind, site, placed, condition, sources)
+    candidates = [rectangular_score(floor, offering.kind, site, placed, condition, sources, circulation.lane_reference)
                   for site, sources in zip(sites, matches)]
-    if rules.enabled:
+    if rules.enabled or circulation.in_use:
         candidates = [replace(candidate, space=factors[candidate.site]) for candidate in candidates]
     return candidates, matches
 
@@ -247,7 +255,7 @@ def size_summary(size: tuple[int, int], prior: float, candidates: Sequence[Weigh
     expected = 0.0
     maximum = 0.0
     for candidate in candidates:
-        quality = candidate.space.factor if candidate.space else 1.0
+        quality = candidate.space.total_factor if candidate.space else 1.0
         point = candidate.site.position
         anchors[point] = max(anchors.get(point, 0.0), quality)
         maximum = max(maximum, quality)
@@ -255,6 +263,14 @@ def size_summary(size: tuple[int, int], prior: float, candidates: Sequence[Weigh
     best = sorted(anchors.values(), reverse=True)[:3]
     return SizeChoice(size, prior, len(candidates), len(anchors), maximum,
                       mean(best) if best else 0.0, expected / total if total else 0.0, 0.0)
+
+
+def size_weights(summaries: Sequence[SizeChoice], geometry_sensitive: bool,
+                 intrinsic_floor: float = DEFAULT_INTRINSIC_SIZE_FLOOR) -> list[float]:
+    if not 0 < intrinsic_floor <= 1:
+        raise ValueError("Intrinsic size floor must be greater than zero and at most one.")
+    return [s.prior * (intrinsic_floor + (1 - intrinsic_floor) * s.suitability if geometry_sensitive else 1.0)
+            if s.poses else 0.0 for s in summaries]
 
 
 def generate_rectangular_layout(floor: ExperimentFloor, draws: Sequence[Draw], *,
@@ -265,7 +281,11 @@ def generate_rectangular_layout(floor: ExperimentFloor, draws: Sequence[Draw], *
                                 rules: SpaceRules = SpaceRules(), size_policy: str = "original",
                                 table_sizes: tuple[tuple[int, int], ...] = (),
                                 initial: Sequence[Placement] = (),
-                                checkpoint: Callable[[], None] | None = None) -> Layout:
+                                checkpoint: Callable[[], None] | None = None,
+                                circulation: CirculationRules = CirculationRules(),
+                                intrinsic_size_floor: float = DEFAULT_INTRINSIC_SIZE_FLOOR) -> Layout:
+    if not 0 < intrinsic_size_floor <= 1:
+        raise ValueError("Intrinsic size floor must be greater than zero and at most one.")
     placed = list(initial)
     decisions: list[Decision] = []
     targets = {Kind.CHAIR: (Kind.DESK, Kind.WORKTABLE), Kind.WORKTABLE: (Kind.RANGE,)}
@@ -282,10 +302,12 @@ def generate_rectangular_layout(floor: ExperimentFloor, draws: Sequence[Draw], *
         quantile = offering.size_quantile if isinstance(offering, SizedOffering) else None
         choices: tuple[SizeChoice, ...] = ()
         contexts: dict[int, RoomSpace] = {}
+        ordinary_contexts: dict[int, RoomCirculation] = {}
         def evaluate(item: Offering, rejected: PoseRejections | None) -> tuple[list[WeightedSite], list[tuple[SpatialInfluence, ...]]]:
             return evaluate_poses(floor, item, placed, condition=condition, room_id=room_id,
                                   table_edges=table_edges, alignment=alignment, rules=rules,
-                                  rejected=rejected, checkpoint=checkpoint, contexts=contexts)
+                                  rejected=rejected, checkpoint=checkpoint, contexts=contexts,
+                                  circulation=circulation, ordinary_contexts=ordinary_contexts)
 
         rejected: PoseRejections | None = {} if observer else None
         if size_policy in ("geometry", "feasible") and quantile is not None and len(catalog) > 1:
@@ -297,8 +319,7 @@ def generate_rectangular_layout(floor: ExperimentFloor, draws: Sequence[Draw], *
                 candidates, matches = evaluate(item, reasons)
                 summaries.append(size_summary(size, 1 / len(catalog), candidates))
                 evaluated.append((item, candidates, matches, reasons))
-            weights = [s.prior * (0.25 + 0.75 * s.suitability if size_policy == "geometry" else 1.0)
-                       if s.poses else 0.0 for s in summaries]
+            weights = size_weights(summaries, size_policy == "geometry", intrinsic_size_floor)
             total = sum(weights)
             choices = tuple(replace(s, probability=w / total if total else 0.0)
                             for s, w in zip(summaries, weights))

@@ -2,12 +2,14 @@
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence, Set
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import product
 from statistics import mean
 
 from floor_analysis import RoomAnalysis, SIDES
-from furnishing_experiment import ExperimentFloor, Kind, Placement, SpaceFactors
+from furnishing_experiment import ExperimentFloor, Kind, Placement, SpaceFactors, UseChange
+from furnishing_circulation import ordinary_network
+from furnishing_use import room_uses
 from furnishing_geometry import RectSite, RoomAccess, aligned_ends, interaction_tiles, occupied_tiles
 from maze.basemap import Position
 
@@ -99,10 +101,13 @@ class RoomSpace:
     def __init__(self, state: RoomAccess, placed: Sequence[Placement], rules: SpaceRules) -> None:
         self.room = state.room
         self.rules = rules
+        self.floor = state.floor
+        self.ordinary = state.ordinary if state.circulation.in_use else None
         self.items = tuple(item for item in placed if item.site.room_id == self.room.id)
         self.occupied = {point: item for item in self.items for point in occupied_tiles(item.site)}
+        self.before_use = room_uses(self.floor, self.items, self.occupied, self.ordinary.network) if self.ordinary else {}
         self.landings = state.floor.landings
-        self.route = state.protected
+        self.route = state.soft_route
         self.shoulders = frozenset(shifted(p, d) for p in self.route for d in DIRECTIONS) & self.room.tiles - self.route
         self.before_quality = tuple(clearance_quality(item, self.items, self.occupied, state.reached,
                                   self.room, self.landings) for item in self.items) if rules.clearance else ()
@@ -145,8 +150,22 @@ class RoomSpace:
             w, h = (item.site.pose.width, item.site.pose.height) if isinstance(item.site, RectSite) else (1, 1)
             normalizer = max(1, min((w + 2) * (h + 2), self.architectural_patches))
             openness = 3 ** (-lost / normalizer)
-        return SpaceFactors(clearance, circulation, openness, quality, conflict, shoulder_loss,
-                            lost, len(self.patches), self.architectural_patches, changes, conflicts)
+        result = SpaceFactors(clearance, circulation, openness, quality, conflict, shoulder_loss,
+                              lost, len(self.patches), self.architectural_patches, changes, conflicts)
+        if self.ordinary is None:
+            return result
+        after_network = ordinary_network(self.ordinary.network.endpoints, self.ordinary.network.clear - footprint)
+        after_uses = room_uses(self.floor, items, occupied, after_network)
+        new = after_uses[item.offering.id]
+        use_changes = tuple(UseChange(identity, len(before.standing), len(after_uses[identity].standing),
+                                     len(before.seated), len(after_uses[identity].seated),
+                                     len(before.critical), len(after_uses[identity].critical))
+                            for identity, before in self.before_use.items() if before != after_uses[identity])
+        degradation = min(1.0, sum(max(0, after_uses[identity].conflict - before.conflict)
+                                   for identity, before in self.before_use.items()))
+        use = 2 ** (-new.conflict - degradation)
+        return replace(result, use=use, use_standing=len(new.standing), use_seated=len(new.seated),
+                       use_critical=len(new.critical), use_changes=use_changes, use_enabled=True)
 
 
 def patch_field(floor: ExperimentFloor, placed: Sequence[Placement]) -> dict[Position, int]:

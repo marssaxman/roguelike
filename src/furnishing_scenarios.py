@@ -4,21 +4,25 @@ from furnishing_experiment import Kind
 from furnishing_geometry import SizedOffering
 from maze.basemap import BaseMap, Builder
 
-SCENARIOS = ("table-large", "table-small", "table-unit", "shelves-long", "shelves-short",
+SCENARIOS = ("table-large", "table-small", "table-unit", "table-spacious", "shelves-long", "shelves-short",
              "shelves-door", "shelves-passage", "cramped", "narrow", "narrow-alternate",
-             "mixed", "l-shaped", "equal-rectangle", "B-19-room10")
+             "mixed", "l-shaped", "equal-rectangle", "B-19-room10", "three-endpoints")
 PRESCRIBED = {3: (2,8), 6: (1,4), 7: (1,6), 8: (1,8)}
 
 
 def scenario(name: str) -> tuple[BaseMap, tuple[SizedOffering, ...]]:
     if name not in SCENARIOS:
         raise ValueError(f"Unknown scenario {name}")
+    if name == "three-endpoints":
+        return three_endpoints_fixture()
     if name in ("narrow", "narrow-alternate", "mixed", "l-shaped", "equal-rectangle"):
         return space_fixture(name)
     if name == "B-19-room10":
         raise ValueError("B-19 uses the recorded tower geometry and frozen prefix")
     shelf = name.startswith("shelves")
     width,height = (20,7) if shelf else (11,11)
+    if name == "table-spacious":
+        width,height = 17,17
     if name == "cramped":
         width,height = 7,3
     door = name in ("shelves-door", "shelves-passage")
@@ -111,3 +115,24 @@ def narrow_fixture() -> tuple[BaseMap, tuple[SizedOffering, ...]]:
     base.entry, base.exit = (2, 1), (2, 15)
     return base, (SizedOffering(1, Kind.RANGE), SizedOffering(2, Kind.WORKTABLE, (2, 8)),
                   *(SizedOffering(i, Kind.CHAIR) for i in range(101, 107)))
+
+
+
+def three_endpoints_fixture() -> tuple[BaseMap, tuple[SizedOffering, ...]]:
+    """A branch outside the protected stair route reaches a third endpoint."""
+    builder = Builder((9,10))
+    main = {(x,y) for x in range(1,8) for y in range(1,4)} | {(4,y) for y in range(4,7)}
+    side = {(x,8) for x in range(3,6)}
+    for x,y in sorted(main):
+        builder.place_floor(x,y,1)
+    for x,y in sorted(side):
+        builder.place_floor(x,y,2)
+    boundary = {(x+dx,y+dy) for x,y in main|side for dx,dy in
+                ((0,1),(0,-1),(1,0),(-1,0))} - main - side - {(4,7)}
+    for x,y in boundary:
+        builder.place_pillar(x,y)
+    builder.place_horz_wall(4,7,1,2)
+    builder.open_door(4,7,1,2)
+    base = builder.build()
+    base.entry,base.exit = (1,2),(7,2)
+    return base, tuple(SizedOffering(i,Kind.CHAIR) for i in range(1,7))

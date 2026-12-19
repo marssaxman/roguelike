@@ -101,7 +101,8 @@ def shelf_runs(placed: tuple[Placement,...]) -> tuple[ShelfRun,...]:
     return tuple(runs)
 
 
-def summarize_rectangles(floor: ExperimentFloor, layout: Layout, budget: int | None = None) -> RectangleSummary:
+def summarize_rectangles(floor: ExperimentFloor, layout: Layout, budget: int | None = None, *,
+                         protect_lane: bool = True) -> RectangleSummary:
     placed=layout.placements
     occupied={point:item for item in placed for point in occupied_tiles(item.site)}
     walkable=walkable_after(floor,placed)
@@ -133,7 +134,7 @@ def summarize_rectangles(floor: ExperimentFloor, layout: Layout, budget: int | N
             near+=1
     missing=tuple(sorted(item.offering.id for item in placed if not required_tiles(item.site).issubset(reached)
                          or not accesses[item.offering.id]))
-    required=floor.landings|floor.approaches|frozenset(floor.lane)
+    required=floor.landings|floor.approaches|(frozenset(floor.lane) if protect_lane else frozenset())
     rooms=tuple((rid,sum(p.site.room_id==rid for p in placed),
                  sum(point in occupied for point in room.tiles),len(room.tiles))
                 for rid,room in sorted(floor.analysis.rooms.items()))

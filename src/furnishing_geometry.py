@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from itertools import product
 
+from furnishing_circulation import CirculationRules, RoomCirculation, endpoints
 from floor_analysis import RoomAnalysis, SIDES
 from furnishing_experiment import ExperimentFloor, Kind, Offering, Placement, Rejection, Site, WALL_KINDS, _walk, _wall_faces
 from maze.basemap import Position
@@ -152,7 +153,8 @@ class RejectedPose:
 class RoomAccess:
     """Fixed requirements and flexible table capabilities for one draw in a room."""
 
-    def __init__(self, floor: ExperimentFloor, room: RoomAnalysis, placed: Sequence[Placement]) -> None:
+    def __init__(self, floor: ExperimentFloor, room: RoomAnalysis, placed: Sequence[Placement],
+                 circulation: CirculationRules = CirculationRules(), ordinary: RoomCirculation | None = None) -> None:
         self.floor = floor
         self.room = room
         local = [item for item in placed if item.site.room_id == room.id]
@@ -160,8 +162,13 @@ class RoomAccess:
         blockers = {point for item in local if item.offering.kind is not Kind.CHAIR
                     for point in occupied_tiles(item.site)}
         self.free = room.tiles - blockers
-        self.protected = (floor.landings | floor.approaches | frozenset(floor.lane)) & room.tiles
-        self.required = (floor.landings | floor.approaches) & room.tiles
+        self.circulation = circulation
+        self.endpoints = endpoints(floor, room)
+        self.soft_route = self.endpoints | (frozenset(floor.lane) & room.tiles if circulation.lane_reference else frozenset())
+        self.protected = self.endpoints | (frozenset(floor.lane) & room.tiles if circulation.policy != "adaptive" else frozenset())
+        self.required = self.endpoints
+        self.ordinary = (ordinary or RoomCirculation.prepare(floor, room, self.occupied.keys(), circulation)
+                         if circulation.required else None)
         self.faces = {point: item.offering.id for item in local for point in required_tiles(item.site)}
         self.required |= self.faces.keys()
         self.tables = tuple((item.offering.id, interaction_tiles(item.site) - floor.landings)
@@ -195,8 +202,21 @@ class RoomAccess:
             return RejectedPose(Rejection.LANDING, min(landing))
         if self.root is None or not self.required.issubset(self.reached):
             return RejectedPose(Rejection.UNREACHABLE_ROOM)
+        if self.ordinary is not None:
+            if self.ordinary.invalid:
+                return RejectedPose(Rejection.INVALID_CIRCULATION_PREFIX, min(self.ordinary.invalid))
+            if footprint & self.endpoints:
+                return RejectedPose(Rejection.CIRCULATION_ENDPOINT, min(footprint & self.endpoints))
+            if footprint & self.ordinary.strict_lane:
+                return RejectedPose(Rejection.FIXED_LANE, min(footprint & self.ordinary.strict_lane))
         if kind is Kind.CHAIR:
-            return Site(self.room.id, anchor, anchor) if anchor in self.reached else RejectedPose(Rejection.UNREACHABLE_SEAT, anchor)
+            if anchor not in self.reached:
+                return RejectedPose(Rejection.UNREACHABLE_SEAT, anchor)
+            if self.ordinary is not None:
+                missing = self.ordinary.missing_after(footprint)
+                if missing:
+                    return RejectedPose(Rejection.BLOCKS_CIRCULATION, min(missing))
+            return Site(self.room.id, anchor, anchor)
         protected = footprint & self.protected
         if protected:
             return RejectedPose(Rejection.PROTECTED, min(protected))
@@ -237,6 +257,12 @@ class RoomAccess:
             return RejectedPose(Rejection.UNREACHABLE_FACE, min(possible-available))
         if not available:
             return RejectedPose(Rejection.UNREACHABLE_FACE, min(possible, default=anchor))
+        if self.ordinary is not None:
+            # With no prior chairs, the mechanical flood already used the all-clear graph.
+            mechanical = reached if self.free == self.ordinary.network.clear else None
+            missing = self.ordinary.missing_after(footprint, mechanical)
+            if missing:
+                return RejectedPose(Rejection.BLOCKS_CIRCULATION, min(missing))
         if kind in (Kind.WORKTABLE, Kind.BOOKCASE):
             return RectSite(self.room.id, anchor, min(available), pose, frozenset(available))
         return Site(self.room.id, anchor, min(available))
@@ -249,7 +275,9 @@ def legal_rectangular_sites(floor: ExperimentFloor, offering: Offering, placed: 
                             room_id: int | None = None,
                             rejected: PoseRejections | None = None,
                             visit: Callable[[RoomAccess, Site], None] | None = None,
-                            checkpoint: Callable[[], None] | None = None) -> tuple[Site, ...]:
+                            checkpoint: Callable[[], None] | None = None,
+                            circulation: CirculationRules = CirculationRules(),
+                            ordinary_contexts: dict[int, RoomCirculation] | None = None) -> tuple[Site, ...]:
     sites: list[Site] = []
     poses = poses_for(offering)
     for rid, room in sorted(floor.analysis.rooms.items()):
@@ -257,7 +285,9 @@ def legal_rectangular_sites(floor: ExperimentFloor, offering: Offering, placed: 
             continue
         if checkpoint:
             checkpoint()
-        state = RoomAccess(floor, room, placed)
+        state = RoomAccess(floor, room, placed, circulation, ordinary_contexts.get(rid) if ordinary_contexts is not None else None)
+        if ordinary_contexts is not None and state.ordinary is not None:
+            ordinary_contexts[rid] = state.ordinary
         for anchor in sorted(room.tiles):
             for pose in poses:
                 # Supported wall windows sharply reduce shelf enumeration when no
@@ -276,8 +306,9 @@ def legal_rectangular_sites(floor: ExperimentFloor, offering: Offering, placed: 
 
 
 def inspect_pose(floor: ExperimentFloor, offering: Offering, placed: Sequence[Placement],
-                 anchor: Position, pose: Pose, room_id: int | None = None) -> Site | RejectedPose:
+                 anchor: Position, pose: Pose, room_id: int | None = None,
+                 circulation: CirculationRules = CirculationRules()) -> Site | RejectedPose:
     for rid, room in floor.analysis.rooms.items():
         if anchor in room.tiles and (room_id is None or rid == room_id):
-            return RoomAccess(floor, room, placed).inspect(offering.kind, anchor, pose)
+            return RoomAccess(floor, room, placed, circulation).inspect(offering.kind, anchor, pose)
     return RejectedPose(Rejection.OUTSIDE_ROOM, anchor)

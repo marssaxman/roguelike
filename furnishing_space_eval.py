@@ -22,10 +22,12 @@ from tcod import lib
 from tcod.sdl.render import new_renderer
 from tcod.sdl.video import new_window
 
+from furnishing_circulation import CirculationRules
 from furnishing_experiment import Condition, Kind, Layout, Placement, Rejection, Site
 from furnishing_geometry import Pose, RectSite, SizedOffering, inspect_pose, poses_for, size_of
-from furnishing_rectangles import generate_rectangular_layout
+from furnishing_rectangles import generate_rectangular_layout, size_weights
 from furnishing_space_observations import summarize_space
+from furnishing_circulation_observations import summarize_circulation
 from furnishing_space import SpaceRules
 from tower_lab_model import Geometry, Layer, ObservedDecision, Playback, Settings, Viewport, prepare_experiment, run_generation
 from tower_lab_view import BG, Canvas, KIND_COLORS, draw_floor
@@ -106,11 +108,12 @@ def unobserved(geometry: Geometry, plan: Any) -> Layout:
     return generate_rectangular_layout(geometry.floor, plan.draws, condition=s.condition,
                                        room_id=s.room_id, table_edges=s.table_edges, alignment=s.alignment,
                                        rules=s.rules, size_policy=s.size_policy, table_sizes=s.table_sizes,
-                                       initial=geometry.initial)
+                                       initial=geometry.initial,circulation=s.circulation_rules,
+                                       intrinsic_size_floor=s.intrinsic_size_floor)
 
 
-def rejection_counts(geometry: Geometry, frame: ObservedDecision) -> dict[str, int]:
-    if frame.pose_rejected is None or frame.decision.selected is not None:
+def rejection_counts(geometry: Geometry, frame: ObservedDecision, all_poses: bool = False) -> dict[str, int]:
+    if frame.pose_rejected is None or (frame.decision.selected is not None and not all_poses):
         return {}
     rooms = (room for rid, room in geometry.floor.analysis.rooms.items()
              if geometry.settings.room_id is None or rid == geometry.settings.room_id)
@@ -138,16 +141,18 @@ def evaluate(case: Case) -> dict[str, Any]:
     timings = {"observed_seconds": elapsed, "snapshot_bytes": sum(frame.bytes for frame in frames),
                "max_poses": max((len(frame.sites) for frame in frames),default=0)}
     # Selected representative cases measure observation overhead and exact equivalence.
-    if case.condition in ("combined","geometry") and (case.group in ("Ground floor at density 10%",
+    if (case.condition == "recommended" and case.group in ("Spacious hall · large intrinsic draw","Upper tower floor")) or (case.code.startswith("E5-") and case.condition in ("adaptive","in-use") and case.group in
+        ("Banquet hall", "Recorded B-19 room", "Seed 42 ground · 10% pre-sized", "Narrow room · variable sizes", "Mixed use")) or (case.condition in ("combined","geometry") and (case.group in ("Ground floor at density 10%",
         "Concave room","Recorded room size choices","Banquet table and twelve chairs",
-        "Size choice · table-large · draw population 6","Upper tower size choices")):
+        "Size choice · table-large · draw population 6","Upper tower size choices"))):
         g, plan = prepare_experiment(case.settings)
         start = perf_counter()
         other = unobserved(g,plan)
         timings["unobserved_seconds"] = perf_counter()-start
         assert other == layout
         timings["observed_unobserved_equal"] = True
-    row = {"case": asdict(case), "measurements": summarize_space(geometry.floor,layout,geometry.initial,geometry.budget),
+    row: dict[str, Any] = {"case": asdict(case), "measurements": summarize_space(geometry.floor,layout,geometry.initial,geometry.budget,
+                                   protect_lane=geometry.settings.ordinary_policy!="adaptive"),
            "timings": timings,
            "placements": [(p.offering.id,p.offering.kind.value,size_of(p.offering),p.site.room_id,p.site.position,
                            p.site.pose.label if isinstance(p.site,RectSite) else "1x1") for p in layout.placements],
@@ -157,6 +162,34 @@ def evaluate(case: Case) -> dict[str, Any]:
                           "space":d.selected.space if d.selected else None,"skip":d.skip_reason,
                           "size_choices":d.size_choices, "rejections":rejection_counts(geometry,frame)}
                          for d,frame in zip(layout.decisions,frames)]}
+    if case.code.startswith("E5-"):
+        ordinary = summarize_circulation(geometry.floor,layout)
+        row["ordinary"] = ordinary
+        if geometry.settings.ordinary_policy != "existing":
+            assert not ordinary["ordinary_missing"], case.code
+            assert ordinary["counts"]["rooms"] == ordinary["counts"]["connected_rooms"], case.code
+        for d,frame,record in zip(layout.decisions,frames,row["decisions"]):
+            record["rejections"] = rejection_counts(geometry,frame,all_poses=True)
+            if frame.use_values is not None:
+                values = frame.use_values
+                no_access = values[:,1] + values[:,2] == 0
+                lowered = values[:,5] > 0
+                record["use_candidate_audit"] = {
+                    "legal": len(values), "no_access": int(no_access.sum()),
+                    "no_access_neutral": int((no_access & (values[:,0] == 1)).sum()),
+                    "lost_available": int((values[:,4] > 0).sum()),
+                    "lost_and_lower_conflict": int(lowered.sum()),
+                    "lost_and_lower_conflict_neutral": int((lowered & (values[:,0] == 1)).sum()),
+                    "lost_all": int((values[:,6] > 0).sum()),
+                }
+            if geometry.settings.size_policy == "geometry" and len(d.size_choices) > 1 and case.condition != "recommended":
+                sensitivities = []
+                for intrinsic_floor in (.25,.10,.05):
+                    weights = size_weights(d.size_choices,True,intrinsic_floor)
+                    total = sum(weights)
+                    probabilities = [weight/total if total else 0. for weight in weights]
+                    sensitivities.append({"floor":intrinsic_floor,"probabilities":probabilities})
+                record["size_floor_sensitivity"] = sensitivities
     return row
 
 
@@ -221,7 +254,8 @@ def restore_layout(row: dict[str, Any]) -> tuple[Geometry, tuple[Placement, ...]
     for identity, kind, size, rid, anchor, label in row["placements"]:
         offering = SizedOffering(identity,Kind(kind),tuple(size))
         pose = Pose() if label == "1x1" else next(p for p in poses_for(offering) if p.label == label)
-        site = inspect_pose(geometry.floor,offering,placements,tuple(anchor),pose)
+        site = inspect_pose(geometry.floor,offering,placements,tuple(anchor),pose,
+                            circulation=geometry.settings.circulation_rules if identity not in {p.offering.id for p in geometry.initial} else CirculationRules())
         if not isinstance(site,Site) or site.room_id != rid:
             raise ValueError(f"Evidence cannot restore {row['case']['code']} furnishing {identity}")
         placements.append(Placement(offering,site))
