@@ -30,6 +30,9 @@ from furnishing_rectangles import (
 from furnishing_space import RoomSpace, SpaceRules, patch_field
 from furnishing_circulation import CirculationRules, OrdinaryNetwork, endpoints, ordinary_network
 from furnishing_use import OrdinaryUse, ordinary_use, room_uses
+from furnishing_activities import ActivityVector, RealizedActivities, assess_activities
+from furnishing_inventory import InventoryDecision, InventorySettings, OfferingDecision, generate_inventory, local_floor, nominal_budget
+from furnishing_assemblies import assembly_site, evaluate_assembly_poses, potential_seats, requested_seats
 from furnishing_scenarios import PRESCRIBED, scenario
 from generation_seeds import GenerationSeeds, Stream
 from maze.basemap import BaseMap, Position, Tile
@@ -83,6 +86,16 @@ class Settings:
     use_conflicts: bool = False
     intrinsic_size_floor: float = DEFAULT_INTRINSIC_SIZE_FLOOR
 
+    inventory_seed: int = 11
+    activities: ActivityVector = (1, 0, 0, 0)
+    inventory_condition: str = "6A"
+    spaciousness: float = 1.
+
+    @property
+    def inventory_settings(self) -> InventorySettings:
+        return InventorySettings(self.activities, self.inventory_seed, self.inventory_condition,
+                                 .15 if self.density is None else self.density, self.spaciousness)
+
     def recommended(self) -> "Settings":
         """Apply the reviewed local furnishing configuration to this environment."""
         return replace(self, mode="prescribed" if self.scenario else "variable",
@@ -114,7 +127,18 @@ class Geometry:
     initial: tuple[Placement, ...] = ()
 
     @property
+    def placement_floor(self) -> ExperimentFloor:
+        if self.settings.mode == "inventory":
+            assert self.settings.room_id is not None
+            return local_floor(self.floor, self.settings.room_id)
+        return self.floor
+
+    @property
     def bounds(self) -> tuple[int, int, int, int]:
+        if self.settings.mode == "inventory":
+            assert self.settings.room_id is not None
+            (left, top), (right, bottom) = self.floor.analysis.rooms[self.settings.room_id].bounds
+            return left-1, top-1, right+2, bottom+2
         xs, ys = (self.base.tiles != Tile.VOID).nonzero()
         return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
 
@@ -132,6 +156,7 @@ class ObservedDecision:
     pose_rejected: NDArray[np.uint8] | None = None
     space_values: NDArray[np.float64] | None = None
     use_values: NDArray[np.float64] | None = None
+    assembly: OfferingDecision | None = None
 
     @classmethod
     def record(cls, shape: tuple[int, int], decision: Decision, candidates: Sequence[WeightedSite],
@@ -301,10 +326,25 @@ class Playback:
     complete: bool = False
     playing: bool = False
     alternative: tuple[int, ObservedDecision] | None = None
+    inventory_history: list[InventoryDecision] = field(default_factory=list)
+    _activity_cache: tuple[int, RealizedActivities] | None = None
     _patch_cache: tuple[int, dict[Position, int]] | None = None
     _network_cache: tuple[int, dict[int, OrdinaryNetwork]] | None = None
     _use_cache: tuple[int, dict[int, OrdinaryUse]] | None = None
     _critical_cache: tuple[int, frozenset[Position]] | None = None
+
+    @property
+    def inventory_current(self) -> InventoryDecision | None:
+        return self.inventory_history[self.position] if self.position < len(self.inventory_history) else None
+
+    def realized_activities(self) -> RealizedActivities | None:
+        if self.geometry is None or self.geometry.settings.mode != "inventory":
+            return None
+        if self._activity_cache is None or self._activity_cache[0] != self.position:
+            room_id = self.geometry.settings.room_id
+            assert room_id is not None
+            self._activity_cache = self.position, assess_activities(self.geometry.floor, room_id, self.placements)
+        return self._activity_cache[1]
 
     def patch_values(self) -> dict[Position, int]:
         if self.geometry is None:
@@ -335,8 +375,13 @@ class Playback:
     @property
     def placements(self) -> tuple[Placement, ...]:
         initial = self.geometry.initial if self.geometry is not None else ()
-        return initial + tuple(Placement(item.decision.offering, item.decision.selected.site)
-                     for item in self.history[:self.position] if item.decision.selected is not None)
+        placed = list(initial)
+        for item in self.history[:self.position]:
+            if item.assembly is not None:
+                placed.extend(item.assembly.members)
+            elif item.decision.selected is not None:
+                placed.append(Placement(item.decision.offering,item.decision.selected.site))
+        return tuple(placed)
 
     @property
     def objects(self) -> tuple[VisibleObject, ...]:
@@ -415,6 +460,9 @@ class Playback:
             if position in room.tiles and (geometry.settings.room_id is None or rid == geometry.settings.room_id):
                 state = RoomAccess(geometry.floor, room, self.placements, geometry.settings.circulation_rules)
                 result = state.inspect(self.current.decision.offering.kind, position, self.current.poses[index])
+                if isinstance(result,Site) and self.current.assembly is not None:
+                    if not potential_seats(geometry.floor,rid,result,frozenset(state.occupied)):
+                        return RejectedPose(Rejection.NO_ASSEMBLY_SEAT,position),frozenset()
                 return result, frozenset(state.candidate_reached) if isinstance(result, Site) else frozenset()
         return RejectedPose(Rejection.OUTSIDE_ROOM, position), frozenset()
 
@@ -435,7 +483,7 @@ class Playback:
             actual = self.inspect(position, orientation)
             if not isinstance(actual, Site):
                 return None
-            matches = rectangular_matches(kind,actual,placed,walkable_after(geometry.floor,placed),
+            matches = rectangular_matches(kind,actual,placed,walkable_after(geometry.placement_floor,placed),
                                           table_edges=geometry.settings.table_edges, alignment=geometry.settings.alignment)
             score = rectangular_score(geometry.floor,kind,actual,placed,geometry.settings.condition,matches,geometry.settings.lane_reference)
             if geometry.settings.rules.enabled or geometry.settings.use_conflicts:
@@ -446,6 +494,12 @@ class Playback:
                 space = RoomSpace(state, placed, geometry.settings.rules).score(
                     Placement(self.current.decision.offering, checked), state.candidate_reached)
                 score = replace(score, space=space)
+            assembly = self.current.assembly
+            if assembly and assembly.assembly:
+                occupied = frozenset(p for item in placed for p in occupied_tiles(item.site))
+                capacity = len(potential_seats(geometry.floor,actual.room_id,actual,occupied))
+                score = assembly_site(score,capacity,requested_seats(actual,geometry.settings.activities[1],
+                                                                     assembly.assembly.seat_quantile))
             return score
         walkable = geometry.floor.walkable - {p.site.position for p in placed if p.offering.kind is not Kind.CHAIR}
         matches = spatial_matches(kind, site, placed, walkable)
@@ -465,6 +519,11 @@ class Playback:
 
 
 def prepare_experiment(settings: Settings) -> tuple[Geometry, InventoryPlan]:
+    if settings.mode == "inventory":
+        settings.inventory_settings
+        if settings.scenario == "B-19-room10":
+            raise ValueError("Choose an empty room fixture for inventory generation.")
+        settings = replace(settings.recommended(), mode="inventory")
     if not 0 < settings.intrinsic_size_floor <= 1:
         raise ValueError("Intrinsic size floor must be greater than zero and at most one.")
     if settings.size_policy not in ("original", "independent", "feasible", "geometry"):
@@ -479,21 +538,34 @@ def prepare_experiment(settings: Settings) -> tuple[Geometry, InventoryPlan]:
     if settings.scenario and not recorded:
         base, offerings = scenario(settings.scenario)
         exterior = None
-        settings = replace(settings, mode="prescribed", room_id=settings.room_id or 1)
-        if extended:
-            offerings = tuple(choose_size(seeds, settings.floor, item, extended=True,
-                                          table_sizes=settings.table_sizes) for item in offerings)
-        if settings.sizes:
-            overrides = dict(settings.sizes)
-            offerings = tuple(SizedOffering(item.id, item.kind, overrides[item.id]) if item.id in overrides else item
-                              for item in offerings)
-        plan = explicit_inventory(seeds, settings.floor, offerings, settings.order)
+        settings = replace(settings, mode="inventory" if settings.mode == "inventory" else "prescribed", room_id=settings.room_id or 1)
+        if settings.mode != "inventory":
+            if extended:
+                offerings = tuple(choose_size(seeds, settings.floor, item, extended=True,
+                                              table_sizes=settings.table_sizes) for item in offerings)
+            if settings.sizes:
+                overrides = dict(settings.sizes)
+                offerings = tuple(SizedOffering(item.id, item.kind, overrides[item.id]) if item.id in overrides else item
+                                  for item in offerings)
+            plan = explicit_inventory(seeds, settings.floor, offerings, settings.order)
     else:
         base_tower = tower(TOWER_SHAPE, TOWER_STORIES, TOWER_BOX_SIZE, seeds.rng(Stream.GEOMETRY))
         base = base_tower.levels[settings.floor - 1]
         exterior = base_tower.exterior_door if settings.floor == 1 else None
     floor = prepare_floor(analyze_floor(base, exterior_door=exterior))
     initial: tuple[Placement, ...] = ()
+    if settings.scenario in ("narrow", "narrow-alternate"):
+        x = 1 if settings.scenario == "narrow" else 3
+        lane = ((2, 1), (2, 2), (2, 3), *((x, y) for y in range(3, 14)), (2, 13), (2, 14), (2, 15))
+        floor = replace(floor, lane=lane)
+    if settings.mode == "inventory":
+        rid = settings.room_id if settings.room_id is not None else min(floor.analysis.rooms)
+        if rid not in floor.analysis.rooms:
+            raise ValueError(f"Room {rid} is absent from this floor.")
+        settings = replace(settings, room_id=rid)
+        budget = None if settings.inventory_condition not in ("6A","6B") else nominal_budget(
+            len(floor.analysis.rooms[rid].tiles), settings.inventory_settings.density)
+        return Geometry(base, floor, exterior, settings, 0, budget=budget), InventoryPlan((), budget)
     if recorded:
         # Reconstruct the saved pre-decision state using the exact existing geometry checks.
         path = Path(__file__).resolve().parent.parent / "docs" / "furnishing-experiment-3-evidence.jsonl"
@@ -518,10 +590,6 @@ def prepare_experiment(settings: Settings) -> tuple[Geometry, InventoryPlan]:
         if settings.sizes:
             draw = replace(draw, offering=SizedOffering(59, Kind.WORKTABLE, dict(settings.sizes)[59]))
         plan = InventoryPlan((draw,))
-    elif settings.scenario in ("narrow", "narrow-alternate"):
-        x = 1 if settings.scenario == "narrow" else 3
-        lane = ((2, 1), (2, 2), (2, 3), *((x, y) for y in range(3, 14)), (2, 13), (2, 14), (2, 15))
-        floor = replace(floor, lane=lane)
     elif not settings.scenario:
         if settings.mode == "legacy":
             rng = seeds.rng(Stream.FURNISHING_EXPERIMENT, floor=settings.floor)
@@ -551,19 +619,28 @@ def alternative_frame(geometry: Geometry, placed: tuple[Placement, ...], origina
     settings = geometry.settings
     item = SizedOffering(original.decision.offering.id, original.decision.offering.kind, size)
     rejected: PoseRejections = {}
-    candidates, _ = evaluate_poses(geometry.floor, item, placed, condition=settings.condition,
+    candidates: Sequence[WeightedSite]
+    if original.assembly and original.assembly.assembly:
+        assert settings.room_id is not None
+        candidates = evaluate_assembly_poses(geometry.placement_floor,settings.room_id,item,placed,
+                                             settings.activities[1],original.assembly.assembly.seat_quantile,
+                                             rejected,checkpoint or (lambda:None))
+    else:
+        candidates, _ = evaluate_poses(geometry.placement_floor, item, placed, condition=settings.condition,
                                    room_id=settings.room_id, table_edges=settings.table_edges,
                                    alignment=settings.alignment, rules=settings.rules,
                                    rejected=rejected, checkpoint=checkpoint, circulation=settings.circulation_rules)
     decision = replace(original.decision, resolved_offering=item, selected=None, alternative=None,
                        candidate_count=len(candidates), total_weight=sum(c.weight for c in candidates),
                        opportunities=(), spatial_mass=None, skip_reason=None)
-    return ObservedDecision.record_rectangular(geometry.base.shape, decision, candidates, rejected)
+    return replace(ObservedDecision.record_rectangular(geometry.base.shape, decision, candidates, rejected),
+                   assembly=original.assembly)
 
 
 def run_generation(settings: Settings, on_geometry: Callable[[Geometry], None],
                    on_decision: Callable[[ObservedDecision], None],
-                   cancelled: Callable[[], bool] = lambda: False) -> Layout | None:
+                   cancelled: Callable[[], bool] = lambda: False,
+                   on_inventory: Callable[[InventoryDecision], None] | None = None) -> Layout | None:
     """Publish immutable fields at draw boundaries; cancellation leaves the prefix usable."""
     geometry, plan = prepare_experiment(settings)
     if cancelled():
@@ -583,13 +660,28 @@ def run_generation(settings: Settings, on_geometry: Callable[[Geometry], None],
             raise Cancelled
         on_decision(ObservedDecision.record(geometry.base.shape, decision, candidates, rejected))
 
+    current_assembly: OfferingDecision | None = None
+
+    def record_inventory(choice: InventoryDecision) -> None:
+        nonlocal current_assembly
+        current_assembly = choice if isinstance(choice,OfferingDecision) and choice.assembly else None
+        if on_inventory:
+            on_inventory(choice)
+
     def record_rectangular(decision: Decision, candidates: Sequence[WeightedSite],
                            rejected: PoseRejections) -> None:
         if cancelled():
             raise Cancelled
-        on_decision(ObservedDecision.record_rectangular(geometry.base.shape, decision, candidates, rejected))
+        on_decision(replace(ObservedDecision.record_rectangular(geometry.base.shape, decision, candidates, rejected),
+                            assembly=current_assembly))
 
     try:
+        if geometry.settings.mode == "inventory":
+            assert geometry.settings.room_id is not None
+            layout, _ = generate_inventory(geometry.floor, geometry.settings.room_id,
+                                           geometry.settings.inventory_settings, observer=record_inventory,
+                                           placement_observer=record_rectangular, checkpoint=checkpoint)
+            return layout
         if geometry.settings.mode != "legacy":
             return generate_rectangular_layout(geometry.floor, plan.draws, condition=geometry.settings.condition,
                                                room_id=geometry.settings.room_id, table_edges=geometry.settings.table_edges,

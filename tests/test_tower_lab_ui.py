@@ -353,3 +353,101 @@ class TowerLabUITest(TestCase):
             app.draw(present=False)
         finally:
             app.shutdown()
+
+    def test_activity_inventory_controls_and_terminal_playback(self) -> None:
+        window = new_window(1200,800,flags=lib.SDL_WINDOW_HIDDEN | lib.SDL_WINDOW_RESIZABLE)
+        renderer = new_renderer(window,driver="software",vsync=0)
+        settings = Settings(mode="inventory",scenario="narrow",activities=(0,1,0,0),
+                            inventory_condition="6C", inventory_seed=47)
+        app = Lab(window,Canvas(renderer),settings)
+
+        def finish() -> None:
+            deadline = monotonic()+20
+            while app.finished is None:
+                app.tick()
+                if monotonic() > deadline:
+                    self.fail("Inventory worker did not finish")
+                sleep(.01)
+            self.assertIsNone(app.finished.error)
+
+        try:
+            finish()
+            p = app.playback
+            self.assertEqual(len(p.inventory_history),len(p.history)+1)
+            assert p.inventory_current is not None
+            self.assertEqual(p.inventory_current.selected,p.history[0].decision.offering.kind)
+            app.draw(present=False)
+            self.assertTrue(any("Intended / realized" in line for line,_ in app.detail_lines()))
+            app.seek(len(p.history))
+            self.assertIsNotNone(p.inventory_current)
+            self.assertTrue(any("Stopped:" in line for line,_ in app.detail_lines()))
+            self.assertGreater(len(p.placements),0)
+            app.draw(present=False)
+            app.edit("eating")
+            app.text_input("0")
+            app.regenerate()
+            finish()
+            self.assertEqual(app.playback.history,[])
+            self.assertEqual(len(app.playback.inventory_history),1)
+            app.draw(present=False)
+            self.assertEqual(app.playback.inventory_history[0].reason,"no feasible demand")
+            app.set_inventory_condition("6A")
+            app.edit("cooking")
+            app.text_input("1")
+            app.edit("budget")
+            app.text_input("25")
+            app.edit("inventory_seed")
+            app.text_input("29")
+            app.regenerate()
+            finish()
+            self.assertEqual(app.settings.inventory_seed,29)
+            self.assertEqual(app.playback.inventory_history[-1].budget,8)
+            app.draw(present=False)
+            window.size = (1010,680)
+            app.draw(present=False)
+        finally:
+            app.shutdown()
+
+    def test_assembly_inventory_atomic_playback_and_size_inspection(self) -> None:
+        window = new_window(1200,800,flags=lib.SDL_WINDOW_HIDDEN | lib.SDL_WINDOW_RESIZABLE)
+        renderer = new_renderer(window,driver="software",vsync=0)
+        app = Lab(window,Canvas(renderer),
+                  Settings(mode="inventory",scenario="narrow",activities=(0,1,0,0),
+                           inventory_condition="7AB",inventory_seed=11))
+        try:
+            deadline = monotonic()+20
+            while app.finished is None:
+                app.tick()
+                if monotonic()>deadline:
+                    self.fail("Assembly inventory worker did not finish")
+                sleep(.01)
+            self.assertIsNone(app.finished.error)
+            p = app.playback
+            self.assertEqual(len(p.history),1)
+            assembly = p.history[0].assembly
+            assert assembly is not None and assembly.assembly is not None
+            self.assertGreater(len(assembly.members),1)
+            self.assertEqual(p.placements,())
+            app.draw(present=False)
+            self.assertTrue(any("Assembly members" in line for line,_ in app.detail_lines()))
+            self.assertTrue(any("Seats requested" in line for line,_ in app.detail_lines()))
+            app.inspect_size((1,1))
+            deadline = monotonic()+20
+            while app.alternative_job is not None:
+                app.tick()
+                if monotonic()>deadline:
+                    self.fail("Assembly alternative-size inspection did not finish")
+                sleep(.01)
+            self.assertIsNotNone(p.alternative)
+            app.draw(present=False)
+            app.seek(1)
+            self.assertEqual(p.placements,assembly.members)
+            self.assertTrue(any("Stopped:" in line for line,_ in app.detail_lines()))
+            app.draw(present=False)
+            app.seek(0)
+            self.assertEqual(p.placements,())
+            self.assertIsNone(p.alternative)
+            window.size = (1010,680)
+            app.draw(present=False)
+        finally:
+            app.shutdown()

@@ -18,6 +18,9 @@ from tcod import lib
 from tcod.sdl.render import new_renderer
 from tcod.sdl.video import Window, new_window
 
+from furnishing_activities import ACTIVITIES
+from furnishing_inventory import INVENTORY_CONDITIONS, InventorySettings, OfferingDemand, OfferingDecision
+from furnishing_assemblies import ASSEMBLY_PRIMARY, AssemblyKind, AssemblySite
 from furnishing_experiment import Condition, Kind, Layout, Rejection, SYMBOLS
 from furnishing_geometry import RectSite, RejectedPose, SizedOffering, aligned_ends, area_of, size_of, sizes_for
 from furnishing_rectangle_observations import summarize_rectangles
@@ -57,6 +60,7 @@ REJECTION_TEXT = {
     Rejection.FIXED_LANE: "Would occupy the strictly protected lane",
     Rejection.BLOCKS_CIRCULATION: "Would disconnect ordinary circulation endpoints",
     Rejection.INVALID_CIRCULATION_PREFIX: "Starting room already violates circulation requirements",
+    Rejection.NO_ASSEMBLY_SEAT: "No reachable legal new assembly seat",
 }
 
 
@@ -64,7 +68,9 @@ class Lab:
     def __init__(self, window: Window, canvas: Canvas, settings: Settings) -> None:
         self.window = window
         self.canvas = canvas
-        if settings.scenario:
+        if settings.mode == "inventory":
+            settings = replace(settings.recommended(), mode="inventory")
+        elif settings.scenario:
             settings = replace(settings,mode="prescribed")
             if settings.scenario == "B-19-room10":
                 settings = replace(settings,seed=42,floor=1,room_id=10,density=None)
@@ -74,6 +80,11 @@ class Lab:
         self.seed_text = str(settings.seed)
         self.density_text = f"{100 * (settings.density if settings.density is not None else .10):g}"
         self.use_density = settings.density is not None
+        self.inventory_text = {"inventory_seed": str(settings.inventory_seed),
+                               "room": str(settings.room_id or 1),
+                               "budget": f"{100*(settings.density if settings.density is not None else .15):g}",
+                               "spaciousness": f"{settings.spaciousness:g}",
+                               **{a: f"{v:g}" for a,v in zip(ACTIVITIES, settings.activities)}}
         self.playback = Playback()
         self.job: GenerationJob | None = None
         self.finished: GenerationFinished | None = None
@@ -140,6 +151,9 @@ class Lab:
         if mode == "legacy" and (order == "largest" or order == "shuffled" and not self.use_density):
             order = "standard"
         self.settings = replace(self.settings,mode=mode,scenario=None,order=order)
+        if mode == "inventory":
+            self.settings = replace(self.settings.recommended(), mode="inventory", room_id=None)
+            self.overlays.update(("Endpoints","Routes"))
         if mode == "legacy":
             self.settings = replace(self.settings,clearance=False,circulation=False,openness=False,size_policy="original",ordinary_policy="existing",lane_reference=True,use_conflicts=False,intrinsic_size_floor=.25)
         if mode == "prescribed":
@@ -147,7 +161,9 @@ class Lab:
         self.dirty = True
 
     def set_scenario(self, name: str | None) -> None:
-        self.settings = replace(self.settings,scenario=name,room_id=None,mode="prescribed" if name else self.settings.mode)
+        mode = self.settings.mode if self.settings.mode == "inventory" else "prescribed" if name else self.settings.mode
+        self.settings = replace(self.settings,scenario=name,room_id=None,mode=mode)
+        self.inventory_text["room"] = "1"
         if name:
             self.use_density = False
         if name == "B-19-room10":
@@ -229,7 +245,17 @@ class Lab:
         self.stop_focus()
         try:
             seed = parse_seed(self.seed_text)
-            density = float(self.density_text) / 100 if self.use_density else None
+            density = None
+            if self.settings.mode == "inventory":
+                v = self.inventory_text
+                activities = (float(v["cooking"]), float(v["eating"]), float(v["reading"]), float(v["writing"]))
+                spec = InventorySettings(activities, parse_seed(v["inventory_seed"]), self.settings.inventory_condition,
+                                         float(v["budget"])/100, float(v["spaciousness"]))
+                density = spec.density
+                self.settings = replace(self.settings, activities=activities, inventory_seed=spec.seed,
+                                        spaciousness=spec.spaciousness, room_id=int(v["room"]))
+            elif self.use_density:
+                density = float(self.density_text) / 100
             if density is not None and not 0 <= density <= 1:
                 raise ValueError("Density must be between 0 and 100%.")
         except (ValueError, argparse.ArgumentTypeError) as exc:
@@ -273,7 +299,7 @@ class Lab:
             self.job = None
 
     def tick(self) -> bool:
-        previous = (id(self.playback.geometry), len(self.playback.history), self.playback.position,
+        previous = (id(self.playback.geometry), len(self.playback.history), len(self.playback.inventory_history), self.playback.position,
                     self.playback.playing, self.finished)
         if self.job is not None and self.finished is None:
             result = self.job.poll(self.playback)
@@ -303,7 +329,7 @@ class Lab:
                 self.detail_offset = 0
             elif self.finished is not None:
                 self.playback.playing = False
-        current = (id(self.playback.geometry), len(self.playback.history), self.playback.position,
+        current = (id(self.playback.geometry), len(self.playback.history), len(self.playback.inventory_history), self.playback.position,
                    self.playback.playing, self.finished)
         return current != previous or alternative_changed
 
@@ -362,12 +388,16 @@ class Lab:
         geometry = self.playback.geometry
         total = geometry.total if geometry else 0
         count = len(self.playback.history)
+        if self.settings.mode == "inventory":
+            total = count
         cancelling = self.job is not None and self.job.cancelled.is_set() and self.finished is None
         status = (f"Cancelling {count}/{total}" if cancelling else
                   f"Generating {count}/{total}" if self.finished is None else
                   "Generation failed" if self.finished.error else
                   f"Cancelled · {count}/{total}" if self.finished.cancelled else
                   f"Generated {count}/{total} · {self.finished.seconds:.2f}s")
+        if self.settings.mode == "inventory" and self.finished is None:
+            status = f"{'Cancelling' if cancelling else 'Generating'} · {count} placed"
         if not self.revealed and self.finished is not None and not self.finished.error and not self.finished.cancelled:
             status = "Ready for review"
         c.label(status, width - c.text_width(status, 16) - 20, 20, GOLD if self.finished is None else MUTED, 16)
@@ -379,6 +409,9 @@ class Lab:
             self.button((width-230,52,100,34),"Reveal",self.reveal_case,active=True)
             self.button((width-122,52,102,34),"Cancel",self.cancel,enabled=self.finished is None)
             c.label("Inspect the arrangement before revealing its generation settings and decisions.",20,97,MUTED,14)
+            return
+        if self.settings.mode == "inventory":
+            self.inventory_controls(width)
             return
         x, y, h = 20, 64, 32
         def field(label: str, w: int) -> Rect:
@@ -407,7 +440,7 @@ class Lab:
         self.button((x, y, 79, h), "Cancel", self.cancel, enabled=(self.finished is None and not cancelling) or self.alternative_job is not None)
         self.menu_button((20,102,154,25),self.settings.mode.title(),
                          [("Recommended local",self.apply_recommended)]+
-                         [(mode.title(),partial(self.set_mode,mode)) for mode in ("legacy","unit","prescribed","variable")])
+                         [(mode.title(),partial(self.set_mode,mode)) for mode in ("legacy","unit","prescribed","variable","inventory")])
         probe_text = ""
         if self.settings.mode != "legacy":
             self.menu_button((182,102,170,25),self.settings.scenario or "Tower floor",
@@ -444,6 +477,48 @@ class Lab:
                   (probe_text or "Space · play/pause    ← → · step    Wheel · zoom    Right drag · pan")),
                 325 if self.settings.mode != "legacy" else 184, 167 if self.settings.mode != "legacy" else 104,
                 GOLD if self.error or self.dirty else MUTED, 14, max_width=width-(40 if self.settings.mode != "legacy" else 440))
+
+    def inventory_controls(self, width: int) -> None:
+        c = self.canvas
+        v = self.inventory_text
+        def entry(x: int, y: int, w: int, label: str, key: str, enabled: bool = True) -> None:
+            c.label(label, x, y-20, MUTED, 13)
+            self.entry((x,y,w,29), self.seed_text if key == "seed" else v[key], key, enabled=enabled)
+        entry(20,64,120,"Tower seed","seed")
+        c.label("Floor",148,44,MUTED,13)
+        self.menu_button((148,64,66,29), str(self.settings.floor),
+                         [(str(i),partial(self.update_setting,floor=i)) for i in range(1,TOWER_STORIES)])
+        c.label("Room geometry",222,44,MUTED,13)
+        self.menu_button((222,64,150,29), self.settings.scenario or "Tower floor",
+                         [("Tower floor",partial(self.set_scenario,None))]+
+                         [(name,partial(self.set_scenario,name)) for name in SCENARIOS if name != "B-19-room10"])
+        entry(380,64,56,"Room ID","room")
+        entry(444,64,110,"Inventory seed","inventory_seed")
+        c.label("Condition",562,44,MUTED,13)
+        self.menu_button((562,64,80,29), self.settings.inventory_condition,
+                         [(label,partial(self.set_inventory_condition,name)) for name,label in
+                          zip(INVENTORY_CONDITIONS,("6A · activity","6B · induced","6C · STOP",
+                                                    "7A · assemblies","7B · repetition","7AB · combined"))])
+        entry(650,64,84,"Budget %","budget",self.settings.inventory_condition in ("6A","6B"))
+        entry(742,64,96,"Spaciousness","spaciousness",self.settings.inventory_condition not in ("6A","6B"))
+        self.button((846,64,104,29),"Regenerate",self.regenerate,active=self.dirty)
+        self.button((958,64,min(70,width-963),29),"Cancel",self.cancel,enabled=self.finished is None)
+        self.menu_button((20,123,148,29),"Inventory lab",
+                         [(mode.title(),partial(self.set_mode,mode)) for mode in ("legacy","unit","prescribed","variable","inventory")])
+        for i,activity in enumerate(ACTIVITIES):
+            entry(180+i*106,123,98,activity.title(),activity)
+        self.ordinary_menu((610,123,180,29))
+        c.label("Recommended local geometry",800,130,MUTED,14)
+        geometry = self.playback.geometry
+        rooms = ""
+        if geometry:
+            rooms = "Room IDs: " + ", ".join(str(r) for r in sorted(geometry.floor.analysis.rooms))
+        c.label(self.error or ("Settings changed · Regenerate" if self.dirty else rooms),
+                20,166,GOLD if self.error or self.dirty else MUTED,14,max_width=width-40)
+
+    def set_inventory_condition(self, condition: str) -> None:
+        self.settings = replace(self.settings, inventory_condition=condition)
+        self.dirty = True
 
     def ordinary_menu(self, rect: Rect) -> None:
         names = ("Endpoints","Reachable","Routes","Bottlenecks","Use conflicts")
@@ -485,7 +560,8 @@ class Lab:
                  if frame else f"Floor plan · {len(self.playback.placements)} placed")
         if frame and frame.poses:
             a,b = size_of(frame.decision.offering)
-            title = f"{frame.decision.offering.kind.value.title()} {a}×{b} · draw {self.playback.position+1}"
+            name = frame.assembly.selected.value.title() if frame.assembly and frame.assembly.selected else frame.decision.offering.kind.value.title()
+            title = f"{name} {a}×{b} · draw {self.playback.position+1}"
             if self.playback.alternative:
                 title += " · alternative"
         c.label(title if self.revealed else "Floor plan", x + 14, y + 10, TEXT, 22)
@@ -595,7 +671,7 @@ class Lab:
         if self.view is not None:
             self.view.fit()
             geometry = self.playback.geometry
-            if geometry and geometry.settings.room_id is not None and geometry.settings.scenario in (None, "B-19-room10"):
+            if geometry and geometry.settings.mode != "inventory" and geometry.settings.room_id is not None and geometry.settings.scenario in (None, "B-19-room10"):
                 room = geometry.floor.analysis.rooms[geometry.settings.room_id]
                 x,y,w,h = self.view.rect
                 (x0,y0),(x1,y1) = room.bounds
@@ -607,6 +683,9 @@ class Lab:
     def draw_log(self, rect: Rect) -> None:
         c = self.canvas
         x, y, w, h = rect
+        if self.playback.geometry and self.playback.geometry.settings.mode == "inventory":
+            self.draw_inventory_log(rect)
+            return
         c.label("Decision log", x + 14, y + 10, TEXT, 22)
         self.button((x + w - 104, y + 9, 90, 27), "Follow" if self.log_follow else "Follow off",
                     lambda: setattr(self, "log_follow", not self.log_follow), active=self.log_follow)
@@ -646,6 +725,37 @@ class Lab:
         self.detail_rect = (x+12, detail_y+8, w-24, y+h-detail_y-14)
         self.draw_detail(self.detail_rect)
 
+    def draw_inventory_log(self, rect: Rect) -> None:
+        c = self.canvas
+        x,y,w,h = rect
+        p = self.playback
+        choice = p.inventory_current
+        c.label("Inventory lottery",x+14,y+10,TEXT,22)
+        c.label(f"Decision {p.position+1}",x+w-116,y+16,MUTED,14)
+        rows = []
+        if choice:
+            rows = [(d.kind.value, d.probability, KIND_COLORS[ASSEMBLY_PRIMARY[d.kind] if isinstance(d.kind,AssemblyKind) else d.kind], d.exclusion)
+                    for d in choice.demands]
+            if p.geometry and p.geometry.settings.inventory_condition not in ("6A","6B"):
+                rows.append(("STOP",choice.stop_probability,GOLD,None))
+            rows.sort(key=lambda row: -row[1])
+        for i,(label,probability,color,exclusion) in enumerate(rows):
+            yy = y+40+i*19
+            c.label(label.title(),x+14,yy,color,13,max_width=112)
+            c.fill((x+128,yy+3,(w-242)*probability,12),color)
+            c.label(f"{probability:.1%}" if not exclusion else exclusion,x+w-108,yy,MUTED,13,max_width=104)
+        detail_y = y+max(198,43+19*len(rows))
+        if choice:
+            message = choice.reason or (f"Selected {choice.selected.value}" if choice.selected else "")
+            frame = p.actual_current
+            if frame and frame.decision.selected:
+                a,b = size_of(frame.decision.offering)
+                message += f" {a}×{b} at {frame.decision.selected.site.position}"
+            c.label(message,x+14,detail_y,ACCENT,15,max_width=w-28)
+        self.log_rect = (x,y,w,0)
+        self.detail_rect = (x+12,detail_y+22,w-24,y+h-detail_y-30)
+        self.draw_detail(self.detail_rect)
+
     def detail_lines(self) -> list[tuple[str, bool]]:
         p = self.playback
         frame = p.current
@@ -670,7 +780,38 @@ class Lab:
                         add(f"{len(item.occupied)} occupied tiles")
                         add(f"{len(item.reachable)}/{len(item.interaction_positions)} reachable interaction positions")
             return lines
-        if geometry and geometry.settings.mode != "legacy" and frame is None:
+        if geometry and geometry.settings.mode == "inventory":
+            lottery = p.inventory_current
+            realized = p.realized_activities()
+            add("Intended / realized activity", True)
+            if realized:
+                for a, intended, measured in zip(ACTIVITIES, geometry.settings.activities, realized.scores):
+                    add(f"{a.title()} {intended:g} / {measured:.2f}")
+                add(f"Prep stations {realized.cooking_stations} · dining seats {realized.dining_seats}")
+                add(f"Reading seats {realized.reading_seats} · writing seats {realized.writing_seats}")
+                add(f"Shared seats {realized.shared_seats} · usable {realized.ordinarily_usable}/{len(p.placements)}")
+            if lottery:
+                add(f"Occupied {lottery.occupied} · budget {lottery.budget if lottery.budget is not None else 'none'}")
+                add(f"STOP weight {lottery.stop_weight:.3g} · kind q {lottery.quantile:.4f}")
+                if lottery.reason:
+                    add(f"Stopped: {lottery.reason}",True)
+                if isinstance(lottery,OfferingDecision) and lottery.assembly:
+                    info = lottery.assembly
+                    add("Assembly members",True)
+                    add(f"Seats requested {info.requested} · potential {info.potential} · achieved {info.achieved}")
+                    add(f"Primary poses {info.primary_poses} · chair attempts {info.chair_attempts}")
+                    add(f"Rejected chair candidates {info.rejected_chair_candidates}")
+                    if info.shortfall:
+                        add(info.shortfall)
+                    for member in lottery.members:
+                        add(f"{member.offering.kind.value} #{member.offering.id} at {member.site.position}")
+                add("Offering demand: activity contributions C/E/R/W",True)
+                for demand in sorted(lottery.demands,key=lambda d:-d.probability):
+                    add(f"{demand.kind.value}  {demand.probability:.1%} · {demand.exclusion or 'feasible'}")
+                    add(f"  {' / '.join(f'{v:.2g}' for v in demand.contributions)} + {demand.induced:.2g} − {demand.satisfied:.2g}")
+                    repeat = demand.repetition if isinstance(demand,OfferingDemand) else 1.
+                    add(f"  count {demand.count} × {repeat:g} · / {demand.divisor:g} → weight {demand.weight:.3g}")
+        if geometry and geometry.settings.mode not in ("legacy","inventory") and frame is None:
             layout = Layout(p.placements,tuple(item.decision for item in p.history[:p.position]))
             summary = summarize_rectangles(geometry.floor,layout,geometry.budget,
                                            protect_lane=geometry.settings.ordinary_policy!="adaptive")
@@ -686,7 +827,7 @@ class Lab:
             add(f"Geometric omissions: {sum(item.decision.selected is None for item in p.history[:p.position])} objects · {missed} tiles")
             add(f"Table capacity {summary.shared_capacity} distinct seats · {summary.distinct_table_chairs} chairs")
             add(f"Aligned shelf runs: {sum(len(run.identities)>1 for run in summary.runs)}")
-        elif geometry and geometry.budget is not None:
+        elif geometry and geometry.settings.mode != "inventory" and geometry.budget is not None:
             add(f"Tile budget {geometry.budget} · offered {geometry.offered_area} · unused {geometry.budget-geometry.offered_area}")
             if geometry.budget_stop:
                 add(f"Next {geometry.budget_stop.kind.value} needs {area_of(geometry.budget_stop)} tiles")
@@ -694,6 +835,8 @@ class Lab:
             d = frame.decision
             add(f"Draw {p.position+1} · {d.draw.offering.kind.value} #{d.draw.offering.id}", True)
             add(f"{d.candidate_count} legal · total weight {d.total_weight:.5g} · q {d.draw.quantile:.4f}")
+            if isinstance(d.selected,AssemblySite):
+                add(f"Assembly seating factor {d.selected.seating_factor:.3f} · {d.selected.potential}/{d.selected.requested} potential/requested")
             if frame.poses:
                 w,h = size_of(d.offering)
                 add(f"{w}×{h} · {frame.anchor_count} distinct anchors")
@@ -808,6 +951,8 @@ class Lab:
                 else:
                     score = p.explain(point,orientation)
                     assert score is not None
+                    if isinstance(score,AssemblySite):
+                        add(f"Assembly seating ×{score.seating_factor:.3g} · {score.potential} potential / {score.requested} requested")
                     if isinstance(score.site,RectSite):
                         add(f"Legal · {len(score.site.available)} reachable positions of {len(score.site.interactions)}")
                         if score.site.pose.back:
@@ -895,7 +1040,8 @@ class Lab:
     def draw_detail(self, rect: Rect) -> None:
         c = self.canvas
         x, y, w, h = rect
-        c.label("Tile inspector" + (" · pinned" if self.selected is not None else ""), x+2, y, TEXT, 18)
+        title = "Demand & tile inspector" if self.playback.inventory_history and self.revealed else "Tile inspector"
+        c.label(title + (" · pinned" if self.selected is not None else ""), x+2, y, TEXT, 18)
         if self.selected is not None:
             self.button((x+w-62, y, 62, 23), "Unpin", self.unpin)
         lines = self.detail_lines()
@@ -938,6 +1084,8 @@ class Lab:
                          [(f"{speed:g}×", partial(setattr, self, "speed", speed)) for speed in (.25,.5,1,2,4,8)])
         geometry = self.playback.geometry
         total = geometry.total if geometry else 0
+        if geometry and geometry.settings.mode == "inventory":
+            total = len(self.playback.history)
         current = self.playback.position
         generated = len(self.playback.history)
         count_label = f"{current}/{total} committed"
@@ -958,7 +1106,7 @@ class Lab:
             return
         left, _, w, _ = self.timeline
         ratio = max(0.0, min(1.0, (x-left)/w))
-        self.seek(round(ratio*self.playback.geometry.total))
+        self.seek(round(ratio*(len(self.playback.history) if self.playback.geometry.settings.mode == "inventory" else self.playback.geometry.total)))
 
     def draw_menu(self, width: int, height: int) -> None:
         if self.menu is None:
@@ -1055,6 +1203,9 @@ class Lab:
         elif self.focus == "density":
             value = "".join(ch for ch in text if ch.isascii() and (ch.isdigit() or ch == "."))
             self.density_text = (("" if self.replace_text else self.density_text) + value)[:8]
+        elif self.focus in self.inventory_text:
+            value = "".join(ch for ch in text if ch.isascii() and (ch.isdigit() or ch == "."))
+            self.inventory_text[self.focus] = (("" if self.replace_text else self.inventory_text[self.focus]) + value)[:12]
         self.replace_text = False
         self.dirty = True
 
@@ -1067,10 +1218,12 @@ class Lab:
             return
         if self.focus:
             if key == events.KeySym.BACKSPACE or key == events.KeySym.DELETE:
-                value = self.seed_text if self.focus == "seed" else self.density_text
+                value = self.seed_text if self.focus == "seed" else self.inventory_text.get(self.focus,self.density_text)
                 value = "" if self.replace_text or key == events.KeySym.DELETE else value[:-1]
                 if self.focus == "seed":
                     self.seed_text = value
+                elif self.focus in self.inventory_text:
+                    self.inventory_text[self.focus] = value
                 else:
                     self.density_text = value
                 self.replace_text = False
@@ -1106,7 +1259,7 @@ def main() -> None:
     parser.add_argument("--condition", type=Condition, choices=list(Condition), default=Condition.SPATIAL)
     parser.add_argument("--density", type=float, help="target fraction of interior cells")
     parser.add_argument("--order", choices=("standard","reverse","shuffled","largest"), default="standard")
-    parser.add_argument("--mode", choices=("legacy","unit","prescribed","variable"), default="legacy")
+    parser.add_argument("--mode", choices=("legacy","unit","prescribed","variable","inventory"), default="legacy")
     parser.add_argument("--scenario", choices=SCENARIOS)
     parser.add_argument("--room", type=int, help="restrict new experiment candidates to a measured room")
     parser.add_argument("--sizes", help="prescribed sizes by identity, e.g. 3:2x8,6:1x6")
@@ -1125,6 +1278,10 @@ def main() -> None:
                         help="ordinary chair-free circulation legality")
     parser.add_argument("--no-lane-reference",action="store_true",help="omit original lane from soft preferences")
     parser.add_argument("--use-conflicts",action="store_true",help="enable the additional single-user conflict factor")
+    parser.add_argument("--inventory-seed", type=parse_seed, default=11)
+    parser.add_argument("--activities", type=float, nargs=4, metavar=("COOK","EAT","READ","WRITE"), default=(1,0,0,0))
+    parser.add_argument("--inventory-condition", choices=INVENTORY_CONDITIONS, default="6A")
+    parser.add_argument("--spaciousness", type=float, default=1.)
     parser.add_argument("--case", help="reproduce a recorded experiment-three, four or five case")
     args = parser.parse_args()
     if args.density is not None and not 0 <= args.density <= 1:
@@ -1146,7 +1303,7 @@ def main() -> None:
                 sizes.append((int(identity), (w,h)))
         except ValueError:
             parser.error("Sizes use ID:WxH, e.g. 3:2x8,6:1x6.")
-    mode = "prescribed" if args.scenario or args.sizes else args.mode
+    mode = "prescribed" if args.mode != "inventory" and (args.scenario or args.sizes) else args.mode
     if mode == "legacy" and (args.clearance or args.circulation or args.openness or args.size_policy != "original" or args.ordinary_policy != "existing"):
         mode = "variable" if args.density is not None else "prescribed"
     table_sizes: tuple[tuple[int, int], ...] = ()
@@ -1159,21 +1316,28 @@ def main() -> None:
             parser.error("Table sizes must be distinct supported WxH shapes.")
     settings = Settings(args.seed,args.floor,args.condition,args.density,args.order,mode,args.scenario,args.room,tuple(sizes),not args.no_table_edges,args.alignment,
                         clearance=args.clearance,circulation=args.circulation,openness=args.openness,size_policy=args.size_policy,table_sizes=table_sizes,
-                        ordinary_policy=args.ordinary_policy,lane_reference=not args.no_lane_reference,use_conflicts=args.use_conflicts)
+                        ordinary_policy=args.ordinary_policy,lane_reference=not args.no_lane_reference,use_conflicts=args.use_conflicts,
+                        activities=tuple(args.activities), inventory_seed=args.inventory_seed,
+                        inventory_condition=args.inventory_condition, spaciousness=args.spaciousness)
     if args.recommended:
         settings = settings.recommended()
+    if mode == "inventory":
+        settings = replace(settings.recommended(), mode="inventory")
     if args.size_floor is not None:
         settings = replace(settings,intrinsic_size_floor=args.size_floor)
     if args.case:
         code = args.case.upper()
-        filename = ("furnishing-experiment-5-R-cases.json" if code.startswith("E5-R") else
-                    f"furnishing-experiment-{5 if code.startswith('E5-') else 4 if code.startswith('E4-') else 3}-cases.json")
+        filename = ("furnishing-experiment-6-strength-cases.json" if code.startswith("E6-S") else
+                    "furnishing-experiment-5-R-cases.json" if code.startswith("E5-R") else
+                    f"furnishing-experiment-{7 if code.startswith('E7-') else 6 if code.startswith('E6-') else 5 if code.startswith('E5-') else 4 if code.startswith('E4-') else 3}-cases.json")
         path = Path(__file__).resolve().parent / "docs" / filename
         try:
             record = json.loads(path.read_text())[args.case.upper()]
             record["condition"] = Condition(record["condition"])
             record["sizes"] = tuple((identity,tuple(size)) for identity,size in record.get("sizes",[]))
             record["table_sizes"] = tuple(tuple(size) for size in record.get("table_sizes",[]))
+            if "activities" in record:
+                record["activities"] = tuple(record["activities"])
             settings = replace(Settings(**record),blind_label=None if code.startswith("E5-R") else code)
         except (OSError, ValueError, KeyError) as exc:
             parser.error(f"Cannot load blind case {args.case}: {exc}")

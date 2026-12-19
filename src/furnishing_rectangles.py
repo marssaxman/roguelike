@@ -249,13 +249,14 @@ def evaluate_poses(floor: ExperimentFloor, offering: Offering, placed: Sequence[
     return candidates, matches
 
 
-def size_summary(size: tuple[int, int], prior: float, candidates: Sequence[WeightedSite]) -> SizeChoice:
+def size_summary(size: tuple[int, int], prior: float, candidates: Sequence[WeightedSite],
+                 quality_factor: Callable[[WeightedSite], float] = lambda _: 1.) -> SizeChoice:
     anchors: dict[Position, float] = {}
     total = sum(candidate.weight for candidate in candidates)
     expected = 0.0
     maximum = 0.0
     for candidate in candidates:
-        quality = candidate.space.total_factor if candidate.space else 1.0
+        quality = (candidate.space.total_factor if candidate.space else 1.0) * quality_factor(candidate)
         point = candidate.site.position
         anchors[point] = max(anchors.get(point, 0.0), quality)
         maximum = max(maximum, quality)

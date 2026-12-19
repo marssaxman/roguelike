@@ -176,3 +176,66 @@ placement states, viewport picking after zoom/pan/resize, layer selection,
 log and timeline navigation, and background cancellation and restart.
 Graphical exercise uses SDL's software renderer with headless and
 offscreen windows. See the review screenshots above.
+
+## Experiment six — activity inventory
+
+Choose **Inventory** from the layout mode menu, or launch with:
+
+```sh
+venv/bin/python tower_lab.py --mode inventory --seed 42 --floor 9 --room 1 --inventory-seed 11 --inventory-condition 6C --activities 0 0 0 1
+venv/bin/python tower_lab.py --mode inventory --scenario l-shaped --inventory-condition 6B --density .15 --activities 0 0 1 .8
+venv/bin/python tower_lab.py --case E6-021
+```
+
+Select the tower floor and type its room ID, or choose a controlled empty
+fixture. The available room IDs appear below the controls after preparing
+geometry. Enter independent cooking, eating, reading and writing intensities,
+and an inventory seed for reproducible variation. Specify 6A (activity
+demand), 6B (activity plus local furnishing-induced demand) or 6C (the same
+demand with a probabilistic STOP). Budget is a percentage for 6A/6B.
+Spaciousness controls the STOP weight in 6C. Each regeneration uses the
+reviewed experiment-five placement configuration throughout.
+
+Playback shows the pre-placement lottery in the ranked bars on the right.
+The selected kind's size and position appear below the bars. The map's
+heatmap is conditional on the selected offering and its dimensions.
+Scroll the demand and tile inspector to see the initial activity
+contributions (cooking/eating/reading/writing), induced demand and
+satisfaction, repetition divisor, feasibility status and effective
+weight. Intended intensities and independently realized scores are
+displayed together with distinct seating and preparation capacities.
+Arrow keys and timeline commit one placement at a time. At End, the
+terminal trace reports the occupied area, remaining demand and reason
+for stopping.
+
+The existing orientation fields, alternative-size inspection, tile
+explanations, overlays and circulation diagnostics are available. The
+inventory lottery uses short-circuit legality probes, and only the chosen
+kind undergoes the complete geometry-sensitive size and pose evaluation.
+Blind case replay conceals intentions until Reveal.
+
+See the [first blind review](furnishing-experiment-6-blind.md) and
+[experiment-six design](furnishing-experiment-6-design.md).
+
+## Experiment seven — functional assemblies
+
+Inventory mode adds **7A · assemblies**, **7B · repetition** and
+**7AB · combined** alongside the existing **6C · STOP** control. Try:
+
+```sh
+venv/bin/python tower_lab.py --mode inventory --scenario narrow --inventory-seed 11 --inventory-condition 7AB --activities 0 1 0 0
+venv/bin/python tower_lab.py --case E7-040
+```
+
+The probability panel ranks inventory offerings, so a dining set or writing
+station can appear as one alternative. Physical member symbols remain
+ordinary tables, desks and chairs. On an assembly draw the primary pose
+heatmap and size alternatives are conditioned on potential seating.
+The Selected overlay marks the actual primary and chair member footprints.
+Scroll the inspector for requested, individually feasible and achieved
+seating, construction effort and member identities. The repetition divisor
+uses the acquired offering count and its coefficient. Left/Right and the
+timeline commit or remove the whole group together, and the separate
+realized activities update with the committed physical arrangement.
+Select End to inspect final access and STOP. The four review galleries
+and replay aliases are linked from the [experiment-seven blind guide](furnishing-experiment-7-blind.md).

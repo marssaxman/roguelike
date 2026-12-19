@@ -1,6 +1,7 @@
 """Independent generation process and incremental publication for Tower Lab."""
 
 from furnishing_experiment import Placement
+from furnishing_inventory import InventoryDecision
 
 from multiprocessing import get_context
 from multiprocessing.connection import Connection
@@ -13,7 +14,7 @@ from tower_lab_model import GenerationFinished, Geometry, ObservedDecision, Play
 def _generate(settings: Settings, output: Connection, cancelled: Event) -> None:
     start = perf_counter()
     try:
-        result = run_generation(settings, output.send, output.send, cancelled.is_set)
+        result = run_generation(settings, output.send, output.send, cancelled.is_set, output.send)
         output.send(GenerationFinished(perf_counter() - start, result is None))
     except (BrokenPipeError, EOFError):
         # The viewer discarded this generation.
@@ -41,12 +42,14 @@ class GenerationJob:
         deadline = perf_counter() + .008
         while self.input.poll():
             try:
-                message: Geometry | ObservedDecision | GenerationFinished = self.input.recv()
+                message: Geometry | ObservedDecision | InventoryDecision | GenerationFinished = self.input.recv()
             except EOFError:
                 return GenerationFinished(0.0, self.cancelled.is_set(),
                                           None if self.cancelled.is_set() else "Generation worker exited unexpectedly.")
             if isinstance(message, Geometry):
                 playback.geometry = message
+            elif isinstance(message, InventoryDecision):
+                playback.inventory_history.append(message)
             elif isinstance(message, ObservedDecision):
                 for array in (message.sites, message.values, message.rejected, message.orientation, message.pose_rejected, message.space_values, message.use_values):
                     if array is not None:

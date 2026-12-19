@@ -431,6 +431,13 @@ def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
             for point in required_tiles(site):
                 fx,fy,fw,fh = view.tile_rect(point)
                 canvas.outline((fx+fw*.2,fy+fh*.2,fw*.6,fh*.6),GOLD)
+    if actual_frame and actual_frame.assembly and "Selected" in overlays:
+        for member in actual_frame.assembly.members[1:]:
+            px,py,w,h = view.tile_rect(member.site.position)
+            canvas.outline((px+2,py+2,max(1,w-4),max(1,h-4)),GOLD)
+            if cell >= 14:
+                canvas.label(SYMBOLS[member.offering.kind],px+w/2,py+h/2-cell*.35,
+                             GOLD,max(10,int(cell*.58)),center=True)
     for point in probe:
         px,py,w,h = view.tile_rect(point)
         canvas.fill((px+w*.35,py+h*.35,max(2,w*.3),max(2,h*.3)),ACCENT)
