@@ -94,6 +94,88 @@ Tower Lab already lets us replay furnishing decisions. A future inhabitant view 
 
 Keep an illustrative route distinct from the paths that remain possible. Show what an inhabitant knew at the time. The best debugging discovery would be finding that the apparently foolish decision was entirely reasonable.
 
+## Who is Bob this time?
+
+Malcolm knows things about Bob that the rest of us don't. Those
+things are canon. Everything he hasn't decided yet is potentially
+a source of procedural variation.
+
+Perhaps one incarnation of Bob entertains lavishly. Another is an
+enthusiastic amateur astronomer. A third appears to be operating a
+private university. A fourth employs an inexplicable number of cooks.
+
+We needn't explicitly generate these descriptions. A tower with an
+unusually high demand for reading and writing, a modest demand for
+entertaining and remarkably little provision for sleeping might
+suggest a private university to the burglar exploring it. The
+generator need never have heard of a university.
+
+Just as we discover that a room is a library by observing what ended
+up in it, we might discover who Bob is by observing the house he built.
+
+### The same problem at several scales
+
+The investigation of local furnishing suggests a possible hierarchy
+of generation.
+
+| Scale | Receives | Distributes |
+|---|---|---|
+| Tower | Household needs, interests and resources | Activities among floors |
+| Floor | Intended activities | Activities among rooms |
+| Room | Intended activities | Furnishings among tiles |
+
+At each scale we encounter questions of concentration, competition,
+capacity, proximity and diversity. The same stochastic mechanisms
+might prove useful at several scales, operating on different spatial
+representations and responding to different preferences.
+
+Begin with the simplest plausible distribution at each scale.
+Random allocation among floors deserves the same consideration as
+random allocation among rooms. Introduce additional knowledge where
+it produces an improvement we can recognize.
+
+Some generation parameters might themselves be sampled once for the
+entire tower. The relative abundance of activities, the degree to
+which they concentrate, the tendency to separate public and private
+life, the extravagance of the furnishings and the size of the
+household might all contribute to a distinctive character that
+persists across floors.
+
+Preserve explicit story requirements, particularly the arrangement
+of Bob's lair. Leave Malcolm room to establish further inconvenient
+facts about Bob at any time.
+
+### Coherence and variety
+
+A successful generator should produce convincing individual rooms,
+convincing relationships between rooms, and genuinely different
+households across games.
+
+These ambitions can conflict. If the largest accessible room always
+becomes a dining hall, the most secluded room always becomes a study
+and every kitchen has precisely the relationship to the dining hall
+that an architect would recommend, we may produce increasingly
+convincing houses while making the game increasingly predictable.
+
+Consider variety at several scales.
+
+- Does the same intended activity produce different physical arrangements?
+- Do neighboring rooms have distinct characters?
+- Do different floors feel like different parts of the household?
+- Does a new burglary reveal a genuinely different household?
+
+Distinguish the contribution of the architecture from the contribution
+of the household by generating several households in the same building
+and several buildings for the same household.
+
+Some consistency is valuable. An experienced burglar should develop
+useful intuitions about Bob's house. A particularly observant burglar
+might develop more specific intuitions about this particular Bob
+during the course of a single game.
+
+By the third floor, you have found eleven harpsichords. You have
+begun to suspect something about Bob.
+
 ## Malcolm's ending
 
 Malcolm liked the tower presentation and imagined using it between levels, then replaying the burglar's actual route through the castle at the end. Imagine watching the ascent and return journey, including the ridiculous detour to recover one silver tray.
