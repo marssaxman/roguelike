@@ -56,3 +56,7 @@ Compare density, empty space and physical capacities descriptively across method
 Independently audit every saved room and full floor. Cold replay is preselected as all forty first-allocation-seed primary floors and all twenty furnishing replications. Replay may be expanded to more floors if convenient. Test conservation, exact preservation of original allocation behavior, V1 engine equivalence outside the continuity correction, and gallery correspondence/separation. Keep results and mappings under reveal; human room and floor review is required before comparing subjective preferences.
 
 Human review is pending. No condition is selected on quantitative evidence.
+
+## Future household context
+
+A later population generator might adapt the household to the physically realized opportunities, giving scholars and wizards reasons to inhabit writing and reading facilities or cooks, guests and entertainers reasons to congregate near preparation and eating facilities. The general independent measurements preserve the evidence for that possibility. Population, personalities, schedules and behavioral feedback remain separate future investigations.

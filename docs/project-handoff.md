@@ -6,6 +6,16 @@ Mars and Malcolm are making a turn-based roguelike about burglarizing Bob's magn
 
 **Resume with the distribution of activities across one floor.** We can give an individual room a mixture of intended activities and let it furnish itself. So far we've supplied those mixtures by hand. The next question is how the architecture and the needs of the household might produce them.
 
+## Activity lab review pending
+
+The second activity-distribution experiment is recorded on `activity-lab`.
+The local engine now preserves complete mechanical continuity of unoccupied
+floor, and the experimental vocabulary includes sleeping, bathing, lounging
+and storage. Read the [experiment two review instructions](../experiments/activity-2/README.md)
+and complete both blind reviews before opening its reveal. The first
+experiment remains reproducible at `1053111`. The allocation mechanisms
+continue to use no semantic or architectural role information.
+
 ## Where we left the work
 
 The `furnishing` branch contains the consolidated local furnishing
