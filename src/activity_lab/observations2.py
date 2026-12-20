@@ -7,6 +7,7 @@ from statistics import mean
 from typing import Any
 
 from activity_lab.experiment import ACTIVITIES, canonical, fingerprint
+from activity_lab.allocation import Allocation
 from activity_lab.experiment2 import (
     Case2, Vocabulary, allocate_case, cache_key2, case_from_record, local_seed, local_vector,
     restore_item, total_demand,
@@ -149,12 +150,13 @@ def arrangement_comparison(entries: Sequence[tuple[tuple[Any,...],tuple[Any,...]
     return {"geometry_pairs":pairs,"exact_duplicates":duplicates,"near_tile_kind_pairs":near,"both_empty":empty}
 
 
-def audit_case(floor: FurnishingFloor, record: Mapping[str,Any]) -> dict[str,Any]:
-    case = case_from_record(record)
+def audit_case(floor: FurnishingFloor, record: Mapping[str,Any], *, case: Case2 | None = None,
+               allocation: Allocation[int,str] | None = None) -> dict[str,Any]:
+    case = case if case is not None else case_from_record(record)
     areas = {rid:len(r.tiles) for rid,r in sorted(floor.analysis.rooms.items())}
     if fingerprint(floor)!=record["floor_fingerprint"]:
         raise AssertionError("Measured architecture fingerprint differs.")
-    allocation = allocate_case(areas,case)
+    allocation = allocation if allocation is not None else allocate_case(areas,case)
     if canonical(allocation.draws)!=record["draws"] or canonical(allocation.quantities)!=record["quantities"]:
         raise AssertionError("Allocation draw evidence differs.")
     totals = total_demand(areas,case.vocabulary)
@@ -304,8 +306,9 @@ def exposure(floor: FurnishingFloor, record: Mapping[str,Any], centrality: Mappi
             "private_mean_betweenness":average([centrality[r] for r in private])}
 
 
-def measure_case(floor: FurnishingFloor, record: Mapping[str,Any], centrality: Mapping[int,float]) -> dict[str,Any]:
-    audit = audit_case(floor,record)
+def measure_case(floor: FurnishingFloor, record: Mapping[str,Any], centrality: Mapping[int,float], *,
+                 audit: Mapping[str,Any] | None = None) -> dict[str,Any]:
+    audit = audit if audit is not None else audit_case(floor,record)
     areas = {r:len(room.tiles) for r,room in sorted(floor.analysis.rooms.items())}
     rows = record["rooms"]
     placed = {r:tuple(restore_item(p) for p in rows[str(r)]["placements"]) for r in areas}
@@ -313,7 +316,7 @@ def measure_case(floor: FurnishingFloor, record: Mapping[str,Any], centrality: M
     full = [tuple(float(inv[k]) for k in Kind) for inv in inventories.values()]
     common = [tuple(float(inv[k]) for k in ORIGINAL_KINDS) for inv in inventories.values()]
     scores = [rows[str(r)]["realized"]["scores"] for r in areas]
-    allowed = len(ORIGINAL_KINDS) if case_from_record(record).vocabulary is Vocabulary.V1 else len(Kind)
+    allowed = len(ORIGINAL_KINDS) if record["case"]["vocabulary"] == Vocabulary.V1.value else len(Kind)
     room_signatures = [(relative_geometry(floor,r),*relative_placements(floor,r,placed[r])) for r in areas]
     capacities = [sum(rows[str(r)]["realized"][f] for r in areas) for f in CAPACITY_FIELDS]
     def demand(r: int,i: int) -> float:
