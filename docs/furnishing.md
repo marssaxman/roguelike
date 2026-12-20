@@ -1,5 +1,11 @@
 # Furnishing the Tower
 
+The room-local mechanism selected in the completed furnishing research
+is described in [Local furnishing](local-furnishing.md). The next
+investigation concerns [activity distribution](activity-furnishing.md)
+across the floor. This original design note describes the broader
+direction of the furnishing system.
+
 ## Intent
 
 Bob lives in a magnificent, extravagantly furnished ten-story castle. It is not a dungeon disguised by decorative tiles: it is Bob's home, a place where people live and work, where wealth has accumulated, and where a burglar is emphatically not supposed to be.

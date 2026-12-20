@@ -87,6 +87,28 @@ venv/bin/python plan_demo.py --seed 42 --floor 9
 venv/bin/python plan_demo.py --seed 42 --floor 1 --room 14
 ```
 
+### Tower Lab
+
+The interactive debugger exercises the selected room-local furnishing
+engine on measured tower floors and small development rooms. It uses
+the activity vector and room seed supplied by the caller.
+
+```sh
+venv/bin/python tower_lab.py --seed 42 --floor 9 --room 1 --activities 1 .8 0 0
+venv/bin/python tower_lab.py --scenario narrow --inventory-seed 29 --activities 0 1 0 0
+```
+
+See [Tower Lab](tower-lab.md) for controls, observation and replay, and
+[Local furnishing](local-furnishing.md) for the technical reference and
+public Python interface. [Project handoff](project-handoff.md) records
+the next investigation.
+
+The annotated local Git tag `local-furnishing-research` identifies the
+completed experimental branch at `fe16e1e`. Historical reports, galleries,
+case manifests and replay tools live in that archived checkout.
+
+### Geometry audit
+
 To audit the geometry across seeds 1–100, run
 `PYTHONPATH=src venv/bin/python -m maze.audit`. Pass `--seed 42` to inspect
 one tower. [Audit measurements](playtesting.md#headless-generator-audit)
