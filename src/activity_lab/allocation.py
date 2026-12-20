@@ -3,7 +3,7 @@
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
-from math import fsum, isfinite
+from math import fsum, isclose, isfinite
 from typing import Generic, TypeVar
 
 from numpy.random import Generator
@@ -124,6 +124,10 @@ def allocate(areas: Mapping[Room, int], totals: Mapping[Activity, float], condit
         for activity, amount, quantile in incremental_sequence(tuple(totals.values()), parameters.q, rng):
             assign(activity, amount, quantile)
 
+    for index, total in enumerate(totals.values()):
+        assigned = fsum(row[index] for row in values)
+        if not isclose(assigned, total, rel_tol=1e-12, abs_tol=1e-12):
+            raise ArithmeticError("Allocated intensity differs from the supplied activity total.")
     return Allocation({room: dict(zip(activities, values[i])) for i, room in enumerate(rooms)},
                       {a: len(amounts[i]) for i, a in enumerate(activities)},
                       {a: tuple(amounts[i]) for i, a in enumerate(activities)})

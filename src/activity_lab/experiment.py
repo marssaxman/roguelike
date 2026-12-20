@@ -5,10 +5,13 @@ from dataclasses import asdict, dataclass
 from enum import Enum, IntEnum
 from hashlib import sha256
 from math import exp, fsum, log, sqrt
+from pathlib import Path
+import sys
 import json
 from time import perf_counter
 from typing import Any, cast
 
+import numpy as np
 from numpy.random import Generator, default_rng
 
 from activity_lab.allocation import Allocation, Condition, Parameters, allocate
@@ -26,7 +29,7 @@ PRIMARY = ((42, 8), (42, 7))
 ROOM_SAMPLE = ((42, 8, 2), (42, 8, 5), (42, 8, 6), (42, 7, 4), (42, 7, 12))
 ALLOCATION_SEED = 20261220
 PRESENTATION_SEED = 916307
-ENGINE_REVISION = "7b0d745"
+ENGINE_REVISION = "7b0d745cf81475c475d2692e61cf1c18c107ced1"
 PARAMETERS = Parameters()
 
 
@@ -110,8 +113,24 @@ def fingerprint(floor: FurnishingFloor) -> str:
     return sha256(json_bytes(asdict(floor))).hexdigest()
 
 
+def engine_fingerprint() -> str:
+    """Include the actual engine source and relevant numeric environment."""
+    source = Path(__file__).resolve().parents[1] / "furnishing"
+    digest = sha256()
+    for path in sorted(source.glob("*.py")):
+        digest.update(path.name.encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+ENGINE_FINGERPRINT = engine_fingerprint()
+ENVIRONMENT = {"python": ".".join(map(str, sys.version_info[:3])), "numpy": np.__version__}
+CACHE_SCHEMA = 1
+
+
 def cache_key(floor_hash: str, room: int, activities: ActivityVector, seed: int) -> str:
-    return sha256(json_bytes([ENGINE_REVISION, GENERATOR_REVISION, floor_hash, room, activities, seed, 1.])).hexdigest()
+    return sha256(json_bytes([CACHE_SCHEMA, ENGINE_REVISION, ENGINE_FINGERPRINT, ENVIRONMENT,
+                              GENERATOR_REVISION, floor_hash, room, activities, seed, 1.])).hexdigest()
 
 
 def placement_record(p: Placement) -> dict[str, Any]:
@@ -161,7 +180,7 @@ def intended_metrics(areas: Mapping[int, int], result: Allocation[int, str]) -> 
     quantities = [q for a in ACTIVITIES for q in result.quantities[a]]
     densities = [l/a for l,a in zip(loads,area_values)]
     density_mean = mean(densities)
-    return {
+    metrics = {
         "empty_fraction": 1 - len(occupied) / len(rows),
         "activities_per_occupied_room": mean([float(sum(x>0 for x in row.values())) for row in occupied]),
         "mean_room_intensity": load_mean,
@@ -178,3 +197,14 @@ def intended_metrics(areas: Mapping[int, int], result: Allocation[int, str]) -> 
         "mean_quantity": mean(quantities),
         "largest_quantity": max(quantities, default=0.),
     }
+
+    for activity in ACTIVITIES:
+        shares = [row[activity] for row in rows]
+        h = entropy(shares)
+        quantities_for_activity = result.quantities[activity]
+        metrics[f"{activity}_entropy"] = h/log(len(rows)) if totals[activity] and len(rows)>1 else 0.
+        metrics[f"{activity}_effective_rooms"] = exp(h) if totals[activity] else 0.
+        metrics[f"{activity}_draw_count"] = float(result.draws[activity])
+        metrics[f"{activity}_mean_quantity"] = mean(quantities_for_activity)
+        metrics[f"{activity}_largest_quantity"] = max(quantities_for_activity, default=0.)
+    return metrics

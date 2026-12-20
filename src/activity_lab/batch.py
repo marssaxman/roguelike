@@ -9,7 +9,7 @@ import json
 
 from activity_lab.allocation import Condition
 from activity_lab.experiment import (
-    ALLOCATION_SEED, DENSITY, ENGINE_REVISION, MIX, PARAMETERS, PRIMARY, ROOM_SAMPLE,
+    DENSITY, ENGINE_REVISION, ENGINE_FINGERPRINT, ENVIRONMENT, CACHE_SCHEMA, MIX, PARAMETERS, PRIMARY, ROOM_SAMPLE,
     Case, architecture, allocate_floor, cache_key, demands, fingerprint, generate_room, room_seed,
     vector, canonical, json_bytes,
 )
@@ -51,22 +51,23 @@ def build_records(cases: list[Case], cache: Path, workers: int = 4) -> dict[str,
     with ProcessPoolExecutor(max_workers=workers) as pool:
         futures = {pool.submit(generate_room, *args): key for key, args in pending.items()}
         for future in as_completed(futures):
-            key = futures[future]
+            identity = futures[future]
             result = future.result()
             # Atomic per-room writes allow restarting a stopped run.
-            path = cache / (key+".json")
-            temporary = cache / (key+".tmp")
+            path = cache / (identity+".json")
+            temporary = cache / (identity+".tmp")
             temporary.write_bytes(json_bytes(result))
             temporary.replace(path)
-            cached[key] = result
+            cached[identity] = result
             completed += 1
             if completed % 5 == 0 or completed == len(pending):
                 print(f"Completed {completed}/{len(pending)} unique room inputs; {perf_counter()-start:.1f}s elapsed", flush=True)
     for record in records.values():
         for room in record["rooms"].values():
             room.update(cached[room["cache_key"]])
-    return {"engine_revision": ENGINE_REVISION, "generator_revision": GENERATOR_REVISION,
+    return {"engine_revision": ENGINE_REVISION, "engine_fingerprint": ENGINE_FINGERPRINT, "environment": ENVIRONMENT,
+            "cache_schema": CACHE_SCHEMA, "generator_revision": GENERATOR_REVISION,
             "parameters": asdict(PARAMETERS), "density": DENSITY, "mixture": MIX,
-            "allocation_seed": ALLOCATION_SEED, "room_sample": ROOM_SAMPLE, "cases": records,
+            "allocation_seeds": sorted({case.allocation_seed for case in cases}), "primary_room_sample": ROOM_SAMPLE, "cases": records,
             "timing": {"unique_rooms": len(work), "cached_rooms": len(work)-len(pending),
                        "wall_seconds": perf_counter()-start, "workers": workers}}
