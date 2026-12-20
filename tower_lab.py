@@ -498,7 +498,10 @@ class Lab:
         self.menu_button((562,64,80,29), self.settings.inventory_condition,
                          [(label,partial(self.set_inventory_condition,name)) for name,label in
                           zip(INVENTORY_CONDITIONS,("6A · activity","6B · induced","6C · STOP",
-                                                    "7A · assemblies","7B · repetition","7AB · combined"))])
+                                                    "7A · assemblies","7B · repetition","7AB · combined",
+                                                    "7AB-E0 · eating table demand removed",
+                                                    "7AB-W0 · writing table demand removed",
+                                                    "7AB-EW0 · both removed"))])
         entry(650,64,84,"Budget %","budget",self.settings.inventory_condition in ("6A","6B"))
         entry(742,64,96,"Spaciousness","spaciousness",self.settings.inventory_condition not in ("6A","6B"))
         self.button((846,64,104,29),"Regenerate",self.regenerate,active=self.dirty)
@@ -1327,7 +1330,8 @@ def main() -> None:
         settings = replace(settings,intrinsic_size_floor=args.size_floor)
     if args.case:
         code = args.case.upper()
-        filename = ("furnishing-experiment-6-strength-cases.json" if code.startswith("E6-S") else
+        filename = ("furnishing-experiment-7-matrix-cases.json" if code.startswith("E7-M") else
+                    "furnishing-experiment-6-strength-cases.json" if code.startswith("E6-S") else
                     "furnishing-experiment-5-R-cases.json" if code.startswith("E5-R") else
                     f"furnishing-experiment-{7 if code.startswith('E7-') else 6 if code.startswith('E6-') else 5 if code.startswith('E5-') else 4 if code.startswith('E4-') else 3}-cases.json")
         path = Path(__file__).resolve().parent / "docs" / filename

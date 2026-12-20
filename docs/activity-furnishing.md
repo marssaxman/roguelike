@@ -2,6 +2,8 @@
 
 *Design proposal for Tower of Bob, following [Emergence](emergence.md) and [Emergent inventory](emergent-inventory.md). The affinity experiments support local spatial preferences. Independent room generation and activity measurement remain hypotheses to test.*
 
+The local furnishing experiments are complete. See [the selected working configuration](local-furnishing.md) for the accepted room-local mechanism and independent opportunity assessment. The following is the earlier design exploration.
+
 The generator has intentions. The inhabitants have observations.
 
 Suppose we want a dozen people to be able to eat together near the kitchen. The floor planner finds a promising space. Once we account for the doors, the path to the stairs and the shape of the table, the room ends up seating eight. Across the passage, a perfectly serviceable little table seats another four.

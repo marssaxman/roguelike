@@ -128,3 +128,38 @@ five-percentage-point occupancy band for a density-aware comparison.
 [Tower Lab](../.tickets/rog-36bs.md) ·
 [Evaluation](../.tickets/rog-gx0u.md) ·
 [Joint review](../.tickets/rog-y50g.md).
+
+## Final review diagnostic (predeclared)
+
+The joint review selects 7AB as the mechanism for subsequent development.
+Compare four matrices, preserving every other coefficient and the
+independent evaluator. The E and W suffixes identify removal of direct
+worktable demand from eating and writing, respectively.
+
+| Replay condition | Eating → Worktable | Writing → Worktable | Eating row multiplier | Writing row multiplier |
+| --- | ---: | ---: | ---: | ---: |
+| 7AB | 1 | 1 | 8/7 | 10/9 |
+| 7AB-E0 | 0 | 1 | 8/6 | 10/9 |
+| 7AB-W0 | 1 | 0 | 8/7 | 10/8 |
+| 7AB-EW0 | 0 | 0 | 8/6 | 10/8 |
+
+Cooking and reading retain their original rows and normalization.
+The variants alter only the unscaled activity-derived contribution, so
+independent worktables remain feasible through other existing demands.
+No geometry or acquisition prohibition is introduced.
+
+Replay all 30 inputs of the recorded 7AB cohort using each matrix,
+including all 22 representative inputs and eight strength inputs.
+The 120 results include the exact current-matrix replays as a control;
+all other experiment-seven settings and recorded cases remain separate.
+Compare representative and strength cohorts separately. Use the prior
+large unseated table criterion (independent worktable area at least 12
+tiles and no ordinarily accessible dining seat), count tables and
+affected rooms. Measure per-activity mean support among positive
+intentions, zero-score positive rooms, distinct dining and writing seats,
+zero-intent score ≥.5, and diversity across paired seeds. Each layout
+can contain useful uses beside intended ones; examine the nine requested
+cases side by side, including any unchanged reference or successful
+arrangements, and keep the complete quantitative evidence for all inputs.
+Select the simplest reasonable matrix after reviewing the results;
+retain the current one if findings remain genuinely ambiguous.

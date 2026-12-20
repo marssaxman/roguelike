@@ -37,4 +37,4 @@ and [quantitative results](furnishing-experiment-7-results.md). The
 [initial design](furnishing-experiment-7-design.md) records all coefficients
 and the predeclared sample.
 
-The joint subjective assessment and selection of mechanisms remain open.
+The [joint review and final matrix sensitivity](furnishing-experiment-7-results.md#final-joint-review-and-matrix-sensitivity) are complete. See the [selected local furnishing reference](local-furnishing.md).

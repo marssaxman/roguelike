@@ -1,13 +1,13 @@
 # Third furnishing experiment — revealed measurements
 
-[Blind review cases](furnishing-experiment-3-blind.md) are ready for Mars's
-subjective review. This file contains condition identities and descriptive
-measurements. The accompanying [case manifest](furnishing-experiment-3-cases.json)
+[Blind review cases](furnishing-experiment-3-blind.md) retain the original
+experimental arrangements. This file contains condition identities and
+descriptive measurements. The accompanying [case manifest](furnishing-experiment-3-cases.json)
 reproduces each case; [numeric evidence](furnishing-experiment-3-evidence.jsonl)
 retains settings, offering identities, dimensions, quantiles, positions,
 per-draw candidate counts and probability opportunities, skips, occupancy
 by room, capacities, shelf runs and directional nearest relations.
-Subjective assessments remain pending.
+The [final investigation closure](#final-investigation-closure) records the later reviewed spatial configuration.
 
 ## Design and controls
 
@@ -254,3 +254,13 @@ while using the generated history.
 shows a rejected horizontal table pose alongside the actual selected
 vertical pose. The inspector reports 66 legal poses across 54 anchors
 and identifies the offending cell for the inspected orientation.
+
+
+## Final investigation closure
+
+The later subjective reviews of experiments four and five accepted rectangular
+geometry, geometry-sensitive sizes, table-edge affinities and shelf alignment.
+Experiment seven's final review carries these forward in the
+[local furnishing reference](local-furnishing.md). The earlier experiment-three
+evaluation and epic are closed with that completed local investigation.
+The recorded controls, original size policies and blind cases remain available.

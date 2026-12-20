@@ -2,6 +2,8 @@
 
 *Design exploration for Tower of Bob. Companion to [Emergence](emergence.md) and [Furnishing](furnishing.md). These are hypotheses for the furnishing lab. The current fixed-inventory experiments remain useful controls.*
 
+The local furnishing experiments are complete. See [the selected working configuration](local-furnishing.md) for the accepted room-local mechanism and independent opportunity assessment. The following is the earlier design exploration.
+
 Imagine two people furnishing identical apartments on the same budget. One gradually surrounds a reading chair with books, a lamp, a little table and several stacks of things awaiting attention. The other spends most of the money on one extraordinary chair and keeps the view from it clear all the way to the window.
 
 Both have finished furnishing the room. How would our generator know?

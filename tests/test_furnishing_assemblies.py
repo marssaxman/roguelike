@@ -142,3 +142,33 @@ class AssemblyTests(TestCase):
         audit = summarize_circulation(g.floor,first)
         self.assertFalse(audit["mechanical_missing"])
         self.assertFalse(audit["ordinary_missing"])
+
+    def test_worktable_matrix_sensitivity_keeps_row_totals_and_induction(self) -> None:
+        g,_ = prepare_experiment(Settings(mode="inventory",scenario="cramped"))
+        variants = (("7AB",1,1),("7AB-E0",0,1),("7AB-W0",1,0),("7AB-EW0",0,0))
+        vectors = ((1.,0.,0.,0.),(0.,1.,0.,0.),(0.,0.,1.,0.),(0.,0.,0.,1.))
+        for condition,eating,writing in variants:
+            for i,vector in enumerate(vectors):
+                baseline = decision_weights(g.floor,1,(),InventorySettings(vector,condition="7AB"),0,lambda:None)
+                choice = decision_weights(g.floor,1,(),InventorySettings(vector,condition=condition),0,lambda:None)
+                self.assertAlmostEqual(sum(d.initial for d in choice.demands),sum(d.initial for d in baseline.demands))
+                table = next(d for d in choice.demands if d.kind is Kind.WORKTABLE)
+                expected = (40/11,eating*8/(6+eating),0.,writing*10/(8+writing))
+                self.assertAlmostEqual(table.initial,expected[i])
+                if i in (0,2):
+                    self.assertEqual(choice,baseline)
+        # Removing both direct affinities must not disable worktables for mixed
+        # cooking demand or unmet preparation demand induced by an existing range.
+        mixed = decision_weights(g.floor,1,(),InventorySettings((1,1,0,1),condition="7AB-EW0"),
+                                 0,lambda:None)
+        table = next(d for d in mixed.demands if d.kind is Kind.WORKTABLE)
+        self.assertGreater(table.probability,0.)
+        item = SizedOffering(1,Kind.RANGE)
+        source = next(site for site in legal_rectangular_sites(g.floor,item,(),room_id=1,circulation=POLICY)
+                      if assess_activities(g.floor,1,(Placement(item,site),)).affordances.uses[1].standing)
+        induced = decision_weights(g.floor,1,(Placement(item,source),),
+                                   InventorySettings((0,1,0,0),condition="7AB-EW0"),1,lambda:None)
+        table = next(d for d in induced.demands if d.kind is Kind.WORKTABLE)
+        self.assertEqual(table.initial,0.)
+        self.assertEqual(table.induced-table.satisfied,3.)
+        self.assertGreater(table.probability,0.)

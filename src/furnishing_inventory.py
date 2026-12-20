@@ -30,15 +30,30 @@ ASSEMBLY_MATRIX: dict[str, dict[OfferingKind, float]] = {
     "reading": {AssemblyKind.WRITING_STATION: 1, Kind.BOOKCASE: 4, Kind.CHAIR: 3},
     "writing": {Kind.WORKTABLE: 1, Kind.CUPBOARD: 1, AssemblyKind.WRITING_STATION: 5, Kind.BOOKCASE: 2},
 }
-ROW_SCALE = {name: sum(MATRIX[name].values())/sum(row.values()) for name,row in ASSEMBLY_MATRIX.items()}
+WORKTABLE_REMOVALS = {
+    "7AB-E0": ("eating",),
+    "7AB-W0": ("writing",),
+    "7AB-EW0": ("eating", "writing"),
+}
+ASSEMBLY_MATRICES = {
+    "7A": ASSEMBLY_MATRIX,
+    "7AB": ASSEMBLY_MATRIX,
+    **{condition: {name: {**row, Kind.WORKTABLE: 0.} if name in removed else row
+                   for name, row in ASSEMBLY_MATRIX.items()}
+       for condition, removed in WORKTABLE_REMOVALS.items()},
+}
+ROW_SCALES = {
+    condition: {name: sum(MATRIX[name].values())/sum(row.values()) for name,row in matrix.items()}
+    for condition,matrix in ASSEMBLY_MATRICES.items()
+}
 REPETITION: dict[OfferingKind, float] = {
     Kind.RANGE: 5., Kind.DESK: 3., AssemblyKind.WRITING_STATION: 3.,
     AssemblyKind.DINING_SET: 2.5, Kind.WORKTABLE: 1.5, Kind.CUPBOARD: 1.5,
     Kind.BOOKCASE: .5, Kind.CHAIR: 1.,
 }
-INVENTORY_CONDITIONS = ("6A", "6B", "6C", "7A", "7B", "7AB")
-ASSEMBLY_CONDITIONS = ("7A", "7AB")
-DIFFERENTIATED_CONDITIONS = ("7B", "7AB")
+INVENTORY_CONDITIONS = ("6A", "6B", "6C", "7A", "7B", "7AB", *WORKTABLE_REMOVALS)
+ASSEMBLY_CONDITIONS = tuple(ASSEMBLY_MATRICES)
+DIFFERENTIATED_CONDITIONS = ("7B", "7AB", *WORKTABLE_REMOVALS)
 POLICY = CirculationRules("adaptive", True, False)
 SAFETY_DRAWS = 128
 
@@ -172,7 +187,7 @@ def decision_weights(floor: ExperimentFloor, room_id: int, placed: Sequence[Plac
     kinds: Sequence[OfferingKind] = ASSEMBLY_OFFERINGS if assemblies else tuple(Kind)
     for kind in kinds:
         if assemblies:
-            contributions = tuple(a * ASSEMBLY_MATRIX[name].get(kind, 0) * ROW_SCALE[name]
+            contributions = tuple(a * ASSEMBLY_MATRICES[settings.condition][name].get(kind, 0) * ROW_SCALES[settings.condition][name]
                                   for a,name in zip(settings.activities,ACTIVITIES))
         else:
             assert isinstance(kind,Kind)

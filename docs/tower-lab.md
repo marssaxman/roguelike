@@ -239,3 +239,17 @@ timeline commit or remove the whole group together, and the separate
 realized activities update with the committed physical arrangement.
 Select End to inspect final access and STOP. The four review galleries
 and replay aliases are linked from the [experiment-seven blind guide](furnishing-experiment-7-blind.md).
+
+### Final working configuration
+
+Use **7AB-E0** in inventory mode for the selected local furnishing
+mechanism. It retains writing's independent worktable contribution and
+removes the direct eating contribution. The final matrix sensitivity
+variants **7AB-W0** and **7AB-EW0** are selectable in the same condition
+menu, alongside historical 7AB. See [the working design](local-furnishing.md)
+and [the final side-by-side matrix comparison](furnishing-experiment-7-matrix-contact.html).
+
+```sh
+venv/bin/python tower_lab.py --mode inventory --scenario narrow --inventory-condition 7AB-E0 --inventory-seed 29 --activities 0 1 0 0
+venv/bin/python tower_lab.py --case E7-M059-E0
+```
