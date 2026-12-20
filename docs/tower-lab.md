@@ -134,3 +134,17 @@ The experimental conditions, blind reviews and case-ID replay machinery
 are retained at the local Git tag `local-furnishing-research`. Its
 [archived Tower Lab guide](https://github.com/marssaxman/roguelike/blob/fe16e1ea5fe1793ee8b656e9836c46cdcfa5014b/docs/tower-lab.md)
 documents the historical interface.
+
+## Floor activity experiments
+
+The [activity distribution experiment](../experiments/activity-1/README.md)
+has a dedicated self-contained HTML floor inspector. The
+`activity_experiment.py preview` command accepts the tower seed, ordinary
+floor, allocation condition and allocation seed. It displays intended
+activity fields and each room's vector. With `--furnish`, the same
+inspector generates the local furnishings once and exposes realized
+activity layers. Switching layers uses the saved results.
+
+The experiment's separate reveal provides exact room IDs, activity
+vectors and local seeds for replaying individual acquisitions in Tower
+Lab. Open that material after completing the two blind reviews.

@@ -45,6 +45,22 @@ A broad opening between rooms that retain distinct identities raises a further q
 
 Preserve the silhouette of the ten-story ziggurat. An overhanging wing might be a wonderful deliberate extravagance. Check the ordinary nested footprints first.
 
+## Bring daylight into the tower
+
+The architectural analysis already distinguishes exterior walls. The nested
+ziggurat footprint also offers ceiling areas with no floor immediately above
+them. Those areas could accommodate skylights as well as windows in exterior
+walls.
+
+An activity might prefer natural light. Rooms deep inside the building
+could rely on lamps. Daylight spilling through openings and the changing
+illumination from lamps could eventually affect visibility, stealth and
+inhabitants' choices. A burglar might light or extinguish a lamp and a
+resident might notice the change or reverse it.
+
+These possibilities belong to future work on architecture, activity
+distribution and perception.
+
 ## A room affords different things to different people
 
 In Mars's household, one person's nightstand is an eating facility. The other person's most emphatically is not.
