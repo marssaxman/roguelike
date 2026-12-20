@@ -4,9 +4,9 @@ from unittest import TestCase
 
 from activity_lab.experiment import architecture
 from furnishing import AssemblyKind, InventorySettings, Kind, Placement, Pose, RectSite, SizedOffering, furnish_room
-from furnishing.assemblies import build_assembly
+from furnishing.assemblies import build_assembly, evaluate_assembly_poses
 from furnishing.circulation import endpoints, ordinary_network
-from furnishing.geometry import RoomAccess, RejectedPose, occupied_tiles
+from furnishing.geometry import RoomAccess, RejectedPose, PoseRejections, occupied_tiles
 from furnishing.model import Rejection, Site, _walk
 from test_furnishing_geometry import fixture
 
@@ -29,6 +29,11 @@ class FloorContinuityTests(TestCase):
         self.assertEqual(clear-reached.keys(),frozenset((19,y) for y in range(26,32)))
         self.assertEqual(state.inspect(Kind.WORKTABLE,(18,23),Pose(2,3)),
                          RejectedPose(Rejection.ISOLATES_FLOOR,(19,26)))
+        rejected: PoseRejections = {}
+        poses = evaluate_assembly_poses(floor,5,SizedOffering(2,Kind.WORKTABLE,(2,3)),placed,1.,.5,rejected)
+        self.assertEqual(rejected[(18,23),Pose(2,3)],Rejection.ISOLATES_FLOOR)
+        self.assertFalse(any(p.site.position==(18,23) and isinstance(p.site,RectSite) and
+                             p.site.pose==Pose(2,3) for p in poses))
         legal = state.inspect(Kind.WORKTABLE,(17,21),Pose(1,2))
         self.assertIsInstance(legal,RectSite)
         assert isinstance(legal,RectSite)

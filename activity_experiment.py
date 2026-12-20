@@ -14,7 +14,7 @@ from activity_lab.allocation import Condition
 from activity_lab.batch import build_records, primary_cases
 from activity_lab.calibration import calibrate
 from activity_lab.experiment import (
-    ALLOCATION_SEED, Case, allocate_floor, architecture, json_bytes, room_seed, vector,
+    ALLOCATION_SEED, ENGINE_FINGERPRINT, Case, allocate_floor, architecture, json_bytes, room_seed, vector,
 )
 from activity_lab.observations import measure
 from activity_lab.presentation import geometry_cache, write_blind_assets
@@ -169,6 +169,11 @@ def main() -> None:
     preview_parser.add_argument("--furnish",action="store_true")
     preview_parser.add_argument("--workers",type=int,default=4)
     args = parser.parse_args()
+    recorded = REVEAL / "primary.json"
+    if recorded.exists() and read(recorded)["engine_fingerprint"] != ENGINE_FINGERPRINT:
+        parser.error("Experiment one uses the archived engine at 1053111. "
+                     "Run its original CLI from that revision; see "
+                     "experiments/activity-2/reveal/continuity.md for exact replay instructions.")
     if hasattr(args,"workers") and not 1 <= args.workers <= 8:
         parser.error("Workers must be between 1 and 8.")
     REVEAL.mkdir(parents=True,exist_ok=True)

@@ -3,7 +3,8 @@ from unittest import TestCase
 from activity_lab.vocabulary import assess_expanded
 from furnishing import Kind, InventorySettings, Placement, Pose, RectSite, Site, SizedOffering, furnish_room
 from furnishing.experimental import EXTRA_KINDS
-from furnishing.geometry import BedPose, RoomAccess, poses_for, sizes_for
+from furnishing.geometry import BedPose, RejectedPose, RoomAccess, poses_for, sizes_for
+from furnishing.model import Rejection
 from test_furnishing_geometry import fixture
 
 
@@ -61,6 +62,39 @@ class ExpandedVocabularyTests(TestCase):
         self.assertEqual(result["bathing_facilities"],2)
         self.assertEqual(result["comfortable_seats"],4)
         self.assertEqual(result["storage_facilities"],1)
+        state = RoomAccess(floor,room,items)
+        self.assertEqual(state.free,state.reached)
+        self.assertTrue(state.ordinary.network.connected)
+
+    def test_wall_support_and_bed_head_preference(self) -> None:
+        from furnishing.placement import rectangular_architecture
+        floor = fixture(11,9)
+        room = floor.analysis.rooms[1]
+        state = RoomAccess(floor,room,())
+        self.assertEqual(state.inspect(Kind.WASHSTAND,(5,5),Pose()),
+                         RejectedPose(Rejection.NEEDS_WALL,(5,5)))
+        unsupported = state.inspect(Kind.SETTEE,(4,5),Pose(2,1,"north"))
+        self.assertIsInstance(unsupported,RejectedPose)
+        assert isinstance(unsupported,RejectedPose)
+        self.assertEqual(unsupported.reason,Rejection.NEEDS_WALL)
+        bed = BedPose(1,2,"north")
+        against = state.inspect(Kind.BED,(4,1),bed)
+        interior = state.inspect(Kind.BED,(4,4),bed)
+        assert isinstance(against,RectSite) and isinstance(interior,RectSite)
+        self.assertEqual(dict(rectangular_architecture(floor,Kind.BED,against))["head against wall"],2.)
+        self.assertEqual(dict(rectangular_architecture(floor,Kind.BED,interior))["head against wall"],1.)
+
+    def test_mechanically_passable_chair_reduces_comfortable_frontage(self) -> None:
+        floor = fixture(11,9)
+        room = floor.analysis.rooms[1]
+        settee = RoomAccess(floor,room,()).inspect(Kind.SETTEE,(3,9),Pose(3,1,"south"))
+        assert isinstance(settee,RectSite)
+        p = Placement(SizedOffering(1,Kind.SETTEE,(1,3)),settee)
+        chair = RoomAccess(floor,room,(p,)).inspect(Kind.CHAIR,(4,8),Pose())
+        assert isinstance(chair,Site)
+        items = (p,Placement(SizedOffering(2,Kind.CHAIR),chair))
+        self.assertEqual(assess_expanded(floor,1,(p,))["comfortable_seats"],3)
+        self.assertEqual(assess_expanded(floor,1,items)["comfortable_seats"],2)
         state = RoomAccess(floor,room,items)
         self.assertEqual(state.free,state.reached)
         self.assertTrue(state.ordinary.network.connected)

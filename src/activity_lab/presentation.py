@@ -19,6 +19,8 @@ from activity_lab.experiment import (
 )
 from activity_lab.observations import CAPACITY_FIELDS
 from furnishing import Kind, Placement, Pose, RectSite
+from furnishing.experimental import EXTRA_KINDS
+from furnishing.geometry import BedPose
 from floor_analysis import SIDES
 from maze.basemap import Position, Tile
 from tower_lab_view import BG, KIND_COLORS, SYMBOLS, TEXT, WALL
@@ -121,9 +123,11 @@ def map_image(geometry: Architecture, placements: Sequence[Placement], room_id: 
 
         # A clear edge indicates the working/front face, matching Tower Lab's notation.
         normal = None
-        if pose.back:
+        if isinstance(pose,BedPose):
+            normal = next((dx,dy) for side,dx,dy in SIDES if side == pose.back)
+        elif pose.back:
             normal = next((-dx,-dy) for side,dx,dy in SIDES if side == pose.back)
-        elif p.offering.kind in (Kind.DESK,Kind.CUPBOARD,Kind.RANGE):
+        elif p.offering.kind in (Kind.DESK,Kind.CUPBOARD,Kind.RANGE,Kind.WASHSTAND,Kind.ARMCHAIR,Kind.BEDSIDE_STAND):
             normal = (site.working_face[0]-site.position[0],site.working_face[1]-site.position[1])
         if normal:
             if normal == (0,-1):
@@ -134,7 +138,7 @@ def map_image(geometry: Architecture, placements: Sequence[Placement], room_id: 
                 edge = (x+5,y+5,x+5,y2-5)
             else:
                 edge = (x2-5,y+5,x2-5,y2-5)
-            draw.line(edge,fill=TEXT,width=3)
+            draw.line(edge,fill=TEXT,width=5 if isinstance(pose,BedPose) else 3)
 
     if annotate:
         for rid, room in rooms.items():
@@ -191,20 +195,24 @@ zoom.addEventListener('input',resizeMaps);
 </script>"""
 
 
-def legend() -> str:
+def legend(expanded: bool = False) -> str:
     parts = []
     for kind in Kind:
+        if kind in EXTRA_KINDS and not expanded:
+            continue
         color = '#%02x%02x%02x' % KIND_COLORS[kind]
         parts.append(f'<span><b class="swatch" style="color:{color}">{SYMBOLS[kind]}</b>{escape(kind.value.title())}</span>')
     parts.extend(('<span>+ door</span>','<span>· passage</span>','<span>A arrival</span>','<span>U upward stair</span>',
                   '<span>White edge · working face or shelf front</span>'))
+    if expanded:
+        parts.append("<span>Thick white bed edge · head</span>")
     return '<div class="legend">' + ''.join(parts) + '</div>'
 
 
-def page(title: str, intro: str, body: str) -> str:
+def page(title: str, intro: str, body: str, *, expanded: bool = False) -> str:
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" '
             f'content="width=device-width, initial-scale=1"><title>{escape(title)}</title><style>{CSS}</style></head>'
-            f'<body><header><h1>{escape(title)}</h1>{intro}</header>{legend()}{ZOOM}{body}{SCRIPT}</body></html>\n')
+            f'<body><header><h1>{escape(title)}</h1>{intro}</header>{legend(expanded)}{ZOOM}{body}{SCRIPT}</body></html>\n')
 
 
 def rng_for(substream: int) -> Generator:
