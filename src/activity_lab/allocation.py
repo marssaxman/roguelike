@@ -1,6 +1,6 @@
 """Six semantic-free allocation mechanisms for the first floor experiment."""
 
-from collections.abc import Hashable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from math import fsum, isclose, isfinite
@@ -80,7 +80,8 @@ def incremental_sequence(totals: Sequence[float], q: float, rng: Generator) -> t
 
 
 def allocate(areas: Mapping[Room, int], totals: Mapping[Activity, float], condition: Condition,
-             parameters: Parameters, rng: Generator) -> Allocation[Room, Activity]:
+             parameters: Parameters, rng: Generator, *,
+             stick_fraction: Callable[[float], float] | None = None) -> Allocation[Room, Activity]:
     """Use caller-supplied stable room and activity order; identities are opaque.
 
     Restart the same RNG for matched A–E allocations. F uses its own stream.
@@ -92,6 +93,8 @@ def allocate(areas: Mapping[Room, int], totals: Mapping[Activity, float], condit
         raise ValueError("Activity demands must be finite and nonnegative.")
     if not areas and any(totals.values()):
         raise ValueError("Positive demand requires at least one room.")
+    if stick_fraction is not None and condition is not Condition.F:
+        raise ValueError("A stick fraction transform requires stick-breaking allocation.")
     rooms, activities = tuple(areas), tuple(totals)
     values = [[0. for _ in activities] for _ in rooms]
     loads = [0. for _ in rooms]
@@ -111,7 +114,10 @@ def allocate(areas: Mapping[Room, int], totals: Mapping[Activity, float], condit
             for _ in range(127):
                 if remaining <= parameters.q / 2:
                     break
-                fraction = float(rng.random())
+                quantile = float(rng.random())
+                fraction = stick_fraction(quantile) if stick_fraction else quantile
+                if not 0 <= fraction < 1:
+                    raise ValueError("Invalid stick fraction.")
                 if fraction == 0:
                     continue
                 amount = remaining * fraction
