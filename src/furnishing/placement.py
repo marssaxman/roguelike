@@ -10,7 +10,7 @@ from furnishing.model import (
     SpatialInfluence, WeightedSite, Influence, WALL_KINDS,
 )
 from furnishing.geometry import (
-    PoseRejections, RectSite, RoomAccess, SizedOffering, aligned_ends, interaction_tiles,
+    BedPose, DIRECTIONS, PoseRejections, RectSite, RoomAccess, SizedOffering, aligned_ends, interaction_tiles,
     legal_rectangular_sites, nearby_steps, occupied_tiles, size_of, sizes_for, walkable_after,
 )
 from furnishing.space import RoomSpace
@@ -24,6 +24,8 @@ AFFINITIES: Mapping[Kind, Mapping[Kind, float]] = {
     Kind.BOOKCASE: {Kind.DESK: 4.0, Kind.BOOKCASE: 1.5, Kind.RANGE: 0.2},
     Kind.DESK: {Kind.BOOKCASE: 4.0, Kind.RANGE: 0.2},
     Kind.CHAIR: {Kind.DESK: 6.0, Kind.WORKTABLE: 6.0},
+    Kind.BEDSIDE_STAND: {Kind.BED: 3.0},
+    Kind.BED: {Kind.BEDSIDE_STAND: 2.0},
 }
 
 
@@ -119,7 +121,12 @@ def rectangular_architecture(floor: FurnishingFloor, kind: Kind, site: Site) -> 
     room = floor.analysis.rooms[site.room_id]
     perimeter = footprint_perimeter(site)
     factors = [("base", 1.0)]
-    if site.pose.back:
+    if isinstance(site.pose, BedPose):
+        dx,dy = DIRECTIONS[site.pose.back]
+        head = {p for p in site.occupied if (p[0]+dx,p[1]+dy) not in site.occupied}
+        support = {p for run in room.wall_runs if run.side == site.pose.back for p in run.tiles}
+        factors.append(("head against wall", 2.0 if head <= support else 1.0))
+    elif site.pose.back:
         length = max(len(run.tiles) for run in room.wall_runs
                      if run.side == site.pose.back and site.occupied.issubset(run.tiles))
         factors.append(("wall run length", 1 + .25 * min(4, length - 1)))

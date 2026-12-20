@@ -16,6 +16,14 @@ class Kind(str, Enum):
     BOOKCASE = "bookcase"
     DESK = "desk"
     CHAIR = "chair"
+    # Additional physical kinds used only by the expanded activity-lab vocabulary.
+    BED = "bed"
+    BEDSIDE_STAND = "bedside stand"
+    BATHTUB = "bathtub"
+    WASHSTAND = "washstand"
+    SETTEE = "settee"
+    ARMCHAIR = "armchair"
+    CHEST = "chest"
 
 
 class Rejection(IntEnum):
@@ -37,7 +45,7 @@ class Rejection(IntEnum):
     ISOLATES_FLOOR = 17
 
 
-WALL_KINDS = frozenset((Kind.RANGE, Kind.CUPBOARD, Kind.BOOKCASE))
+WALL_KINDS = frozenset((Kind.RANGE, Kind.CUPBOARD, Kind.BOOKCASE, Kind.WASHSTAND))
 
 
 @dataclass(frozen=True)

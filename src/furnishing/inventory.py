@@ -7,9 +7,10 @@ from math import isfinite
 from numpy.random import default_rng
 
 from furnishing.activities import ACTIVITIES, ActivityVector, room_affordances
+from furnishing.experimental import EXTRA_ACTIVITIES, EXTRA_KINDS, EXTRA_MATRIX, EXTRA_ROW_TOTALS, EXTRA_REPETITION, ExpandedActivityVector
 from furnishing.assemblies import AssemblyConstruction, AssemblyKind, OfferingKind, build_assembly, feasible_assembly
 from furnishing.model import Decision, Draw, FurnishingFloor, Kind, Layout, Placement, Site
-from furnishing.geometry import RoomAccess, SizedOffering, area_of, poses_for, sizes_for
+from furnishing.geometry import RoomAccess, SizedOffering, area_of, poses_for, sizes_for, wall_backed
 from furnishing.placement import RectObserver, place_offering
 
 OFFERING_KINDS: tuple[OfferingKind, ...] = (
@@ -24,26 +25,30 @@ MATRIX: dict[str, dict[OfferingKind, float]] = {
 }
 # Keep the original activity-row totals, including the eating row's
 # redistribution to dining sets. Multiplication order is intentional.
-ROW_TOTALS = dict(zip(ACTIVITIES, (10, 8, 7, 10)))
+for name, row in EXTRA_MATRIX.items():
+    MATRIX[name] = {kind: value for kind, value in row.items()}
+ROW_TOTALS = {**dict(zip(ACTIVITIES, (10, 8, 7, 10))), **EXTRA_ROW_TOTALS}
 ROW_SCALES = {name: ROW_TOTALS[name] / sum(row.values()) for name, row in MATRIX.items()}
 REPETITION: dict[OfferingKind, float] = {
     Kind.RANGE: 5., Kind.DESK: 3., AssemblyKind.WRITING_STATION: 3.,
     AssemblyKind.DINING_SET: 2.5, Kind.WORKTABLE: 1.5, Kind.CUPBOARD: 1.5,
     Kind.BOOKCASE: .5, Kind.CHAIR: 1.,
 }
+for extra_kind, repetition in EXTRA_REPETITION.items():
+    REPETITION[extra_kind] = repetition
 SAFETY_DRAWS = 128
 
 
 @dataclass(frozen=True)
 class InventorySettings:
-    activities: ActivityVector = (1, 0, 0, 0)
+    activities: ActivityVector | ExpandedActivityVector = (1, 0, 0, 0)
     seed: int = 11
     spaciousness: float = 1.
 
     def __post_init__(self) -> None:
-        if len(self.activities) != 4 or any(not isfinite(a) or a < 0 for a in self.activities):
-            raise ValueError("Four finite nonnegative activity intensities are required.")
-        if not isfinite(sum(a * ROW_TOTALS[name] for a,name in zip(self.activities,ACTIVITIES))):
+        if len(self.activities) not in (4, 8) or any(not isfinite(a) or a < 0 for a in self.activities):
+            raise ValueError("Four or eight finite nonnegative activity intensities are required.")
+        if not isfinite(sum(a * ROW_TOTALS[name] for a,name in zip(self.activities,ACTIVITIES + EXTRA_ACTIVITIES))):
             raise ValueError("Activity demand exceeds numeric range.")
         if not isfinite(self.spaciousness) or self.spaciousness < 0 or self.seed < 0:
             raise ValueError("Invalid inventory seed or spaciousness.")
@@ -93,7 +98,7 @@ def feasible(state: RoomAccess, kind: Kind, checkpoint: Callable[[], None]) -> b
     for size in sizes_for(kind):
         checkpoint()
         for pose in poses_for(SizedOffering(0, kind, size)):
-            anchors = state.supported_anchors(pose) if pose.back else state.room.tiles
+            anchors = state.supported_anchors(pose) if wall_backed(pose) else state.room.tiles
             for anchor in sorted(anchors - state.occupied.keys()):
                 if isinstance(state.inspect(kind, anchor, pose), Site):
                     return True
@@ -134,9 +139,15 @@ def decision_weights(floor: FurnishingFloor, room_id: int, placed: Sequence[Plac
     counts: Counter[OfferingKind] = acquisitions if acquisitions is not None else Counter(p.offering.kind for p in placed)
     state = RoomAccess(floor, room, placed)
     demands: list[OfferingDemand] = []
-    for kind in OFFERING_KINDS:
+    expanded = len(settings.activities) == 8 and any(settings.activities[4:])
+    kinds = (*OFFERING_KINDS, *EXTRA_KINDS) if expanded else OFFERING_KINDS
+    # Keep the old catalog and summation order for a vector containing only
+    # original intentions, even if represented with four trailing zeroes.
+    activities = settings.activities if expanded else settings.activities[:4]
+    names = ACTIVITIES + EXTRA_ACTIVITIES if expanded else ACTIVITIES
+    for kind in kinds:
         contributions = tuple(a * MATRIX[name].get(kind, 0) * ROW_SCALES[name]
-                              for a, name in zip(settings.activities, ACTIVITIES))
+                              for a, name in zip(activities, names))
         induced = min(8., gross[kind]) if isinstance(kind,Kind) else 0.
         unmet = min(8., residual[kind]) if isinstance(kind,Kind) else 0.
         repetition = REPETITION[kind]

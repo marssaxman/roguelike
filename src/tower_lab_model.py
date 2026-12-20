@@ -187,7 +187,7 @@ class ObservedDecision:
 
     def site_at(self, index: int) -> Site:
         room, x, y, fx, fy = map(int, self.sites[index])
-        if self.orientation is not None and self.decision.offering.kind in (Kind.WORKTABLE, Kind.BOOKCASE):
+        if self.orientation is not None and self.decision.offering.kind in (Kind.WORKTABLE, Kind.BOOKCASE, Kind.BED, Kind.BATHTUB, Kind.SETTEE, Kind.CHEST):
             return RectSite(room, (x,y), (fx,fy), self.poses[int(self.orientation[index])])
         return Site(room, (x, y), (fx, fy))
 

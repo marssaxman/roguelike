@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from itertools import product
 
+from furnishing.experimental import EXTRA_SIZES
 from furnishing.circulation import RoomCirculation, endpoints
 from floor_analysis import RoomAnalysis, SIDES
 from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Rejection, Site, WALL_KINDS, _walk, _wall_faces
@@ -31,7 +32,7 @@ def sizes_for(kind: Kind) -> tuple[tuple[int, int], ...]:
         return TABLE_SIZES
     if kind is Kind.BOOKCASE:
         return SHELF_SIZES
-    return ((1, 1),)
+    return EXTRA_SIZES.get(kind, ((1, 1),))
 
 
 def size_of(offering: Offering) -> tuple[int, int]:
@@ -77,11 +78,28 @@ class Pose:
         return frozenset((x+dx,y+dy) for dx,dy in self.front_offsets)
 
 
+@dataclass(frozen=True, order=True)
+class BedPose(Pose):
+    """The back denotes the head of a bed, with access at either side or foot."""
+
+    @cached_property
+    def front_offsets(self) -> frozenset[Position]:
+        dx, dy = DIRECTIONS[self.back]
+        head = frozenset((x+dx, y+dy) for x,y in self.offsets) - self.offsets
+        return self.perimeter_offsets - head
+
+
+def wall_backed(pose: Pose) -> bool:
+    return bool(pose.back) and not isinstance(pose, BedPose)
+
+
 def poses_for(offering: Offering) -> tuple[Pose, ...]:
     w,h = size_of(offering)
-    if offering.kind is Kind.BOOKCASE:
+    if offering.kind is Kind.BED:
+        return tuple(BedPose(w,h,side) if dy else BedPose(h,w,side) for side,_,dy in SIDES)
+    if offering.kind in (Kind.BOOKCASE, Kind.SETTEE):
         return tuple(Pose(h,w,side) if dy else Pose(w,h,side) for side,_,dy in SIDES)
-    if offering.kind is Kind.WORKTABLE:
+    if offering.kind in (Kind.WORKTABLE, Kind.BATHTUB, Kind.CHEST):
         return tuple(Pose(x,y) for x,y in sorted({(w,h),(h,w)}))
     return (Pose(),)
 
@@ -111,12 +129,12 @@ def interaction_tiles(site: Site) -> frozenset[Position]:
 
 def required_tiles(site: Site) -> frozenset[Position]:
     if isinstance(site, RectSite):
-        return site.interactions if site.pose.back else frozenset()
+        return site.interactions if wall_backed(site.pose) else frozenset()
     return frozenset((site.working_face,))
 
 
 def is_flexible_table(site: Site) -> bool:
-    return isinstance(site, RectSite) and not site.pose.back
+    return isinstance(site, RectSite) and not wall_backed(site.pose)
 
 
 def aligned_ends(first: Site, second: Site) -> bool:
@@ -124,7 +142,7 @@ def aligned_ends(first: Site, second: Site) -> bool:
     if not isinstance(first, RectSite) or not isinstance(second, RectSite):
         return False
     back = first.pose.back
-    if not back or back != second.pose.back or first.room_id != second.room_id:
+    if not wall_backed(first.pose) or not wall_backed(second.pose) or back != second.pose.back or first.room_id != second.room_id:
         return False
     ax,ay = first.position
     bx,by = second.position
@@ -218,13 +236,13 @@ class RoomAccess:
         if faces:
             point = min(faces)
             return RejectedPose(Rejection.WORKING_FACE, point, self.faces[point])
-        if pose.back:
+        if wall_backed(pose):
             if anchor not in self.supported_anchors(pose):
                 dx,dy = DIRECTIONS[pose.back]
                 unsupported = [p for p in footprint if (p[0]-dx,p[1]-dy) not in self.wall_faces.get(p,set())]
                 return RejectedPose(Rejection.NEEDS_WALL, min(unsupported, default=anchor))
             possible = pose.interactions(anchor)
-        elif kind is Kind.WORKTABLE:
+        elif kind in (Kind.WORKTABLE, Kind.BED, Kind.BATHTUB, Kind.CHEST):
             possible = pose.interactions(anchor) - self.floor.landings
         elif kind in WALL_KINDS:
             possible = frozenset(self.wall_faces.get(anchor, ()))
@@ -233,7 +251,7 @@ class RoomAccess:
         else:
             possible = pose.interactions(anchor)
         remaining = self.free - footprint
-        if pose.back and not possible.issubset(remaining):
+        if wall_backed(pose) and not possible.issubset(remaining):
             return RejectedPose(Rejection.NO_FREE_FACE, min(possible-remaining))
         if not possible & remaining:
             return RejectedPose(Rejection.NO_FREE_FACE, min(possible, default=anchor))
@@ -247,7 +265,7 @@ class RoomAccess:
             if not positions & reached:
                 return RejectedPose(Rejection.BLOCKS_ACCESS, furnishing=identity)
         available = possible & reached
-        if pose.back and available != possible:
+        if wall_backed(pose) and available != possible:
             return RejectedPose(Rejection.UNREACHABLE_FACE, min(possible-available))
         if not available:
             return RejectedPose(Rejection.UNREACHABLE_FACE, min(possible, default=anchor))
@@ -261,7 +279,7 @@ class RoomAccess:
         # still leave an inaccessible pocket of otherwise walkable floor.
         if len(reached) != len(remaining):
             return RejectedPose(Rejection.ISOLATES_FLOOR, min(remaining - reached))
-        if kind in (Kind.WORKTABLE, Kind.BOOKCASE):
+        if kind in (Kind.WORKTABLE, Kind.BOOKCASE, Kind.BED, Kind.BATHTUB, Kind.SETTEE, Kind.CHEST):
             return RectSite(self.room.id, anchor, min(available), pose, frozenset(available))
         return Site(self.room.id, anchor, min(available))
 
@@ -289,7 +307,7 @@ def legal_rectangular_sites(floor: FurnishingFloor, offering: Offering, placed: 
             for pose in poses:
                 # Supported wall windows sharply reduce shelf enumeration when no
                 # rejection grid is requested.
-                if rejected is None and pose.back and anchor not in state.supported_anchors(pose):
+                if rejected is None and wall_backed(pose) and anchor not in state.supported_anchors(pose):
                     continue
                 result = state.inspect(offering.kind, anchor, pose)
                 if isinstance(result, RejectedPose):
