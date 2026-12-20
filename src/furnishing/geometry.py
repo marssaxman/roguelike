@@ -198,7 +198,7 @@ class RoomAccess:
         landing = footprint & self.floor.landings
         if landing:
             return RejectedPose(Rejection.LANDING, min(landing))
-        if self.root is None or not self.required.issubset(self.reached):
+        if self.root is None or not self.required.issubset(self.reached) or len(self.reached) != len(self.free):
             return RejectedPose(Rejection.UNREACHABLE_ROOM)
         if self.ordinary.invalid:
             return RejectedPose(Rejection.INVALID_CIRCULATION_PREFIX, min(self.ordinary.invalid))
@@ -256,6 +256,11 @@ class RoomAccess:
         missing = self.ordinary.missing_after(footprint, mechanical)
         if missing:
             return RejectedPose(Rejection.BLOCKS_CIRCULATION, min(missing))
+        # The mechanical flood already covers every traversable tile,
+        # including chairs. A successful ordinary endpoint check can
+        # still leave an inaccessible pocket of otherwise walkable floor.
+        if len(reached) != len(remaining):
+            return RejectedPose(Rejection.ISOLATES_FLOOR, min(remaining - reached))
         if kind in (Kind.WORKTABLE, Kind.BOOKCASE):
             return RectSite(self.room.id, anchor, min(available), pose, frozenset(available))
         return Site(self.room.id, anchor, min(available))

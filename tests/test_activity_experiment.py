@@ -7,11 +7,12 @@ from pathlib import Path
 from unittest import TestCase
 from typing import Any, ClassVar
 import json
+from hashlib import sha256
 
 from PIL import Image
 
 from activity_lab.allocation import Condition
-from activity_lab.experiment import Architecture, Case, allocate_floor, architecture, cache_key, fingerprint, generate_room, room_seed, vector
+from activity_lab.experiment import Architecture, Case, allocate_floor, architecture, json_bytes, fingerprint, generate_room, room_seed, vector
 from activity_lab.observations import check_case
 from activity_lab.presentation import presentation_order, physical_signature, placements_for
 
@@ -75,7 +76,12 @@ class ActivityExperimentTests(TestCase):
             self.assertEqual(audit["local_failures"],[])
             self.assertEqual(audit["floor_missing_endpoints"],[])
             for rid,room in record["rooms"].items():
-                key = cache_key(fingerprint(floor),int(rid),tuple(room["intended"]),room["room_seed"])
+                # This is a historical record; its source digest belongs to the
+                # pre-continuity engine and must not depend on today's checkout.
+                key = sha256(json_bytes([self.primary["cache_schema"], self.primary["engine_revision"],
+                                        self.primary["engine_fingerprint"], self.primary["environment"],
+                                        self.primary["generator_revision"], fingerprint(floor), int(rid),
+                                        room["intended"], room["room_seed"], 1.])).hexdigest()
                 self.assertEqual(key,room["cache_key"])
                 result = room["placements"],room["realized"]
                 if key in identical:

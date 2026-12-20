@@ -56,6 +56,7 @@ REJECTION_TEXT = {
     Rejection.BLOCKS_CIRCULATION: "Would disconnect ordinary circulation endpoints",
     Rejection.INVALID_CIRCULATION_PREFIX: "Starting room already violates circulation requirements",
     Rejection.NO_ASSEMBLY_SEAT: "No reachable legal new assembly seat",
+    Rejection.ISOLATES_FLOOR: "Would isolate otherwise walkable interior floor",
 }
 
 

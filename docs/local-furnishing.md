@@ -456,3 +456,13 @@ omitted; the active candidate fields and selected scores were compared.
 The regular tests retain the narrow four-seat dining set and the library
 with two incidental dining seats, alongside geometry, demand, circulation,
 room independence and replay tests.
+
+## Activity-lab continuity correction
+
+Experiment two adds a complete mechanical interior-continuity invariant
+to the room legality check. The existing mechanical flood must reach
+every remaining walkable tile, with ordinary chairs mechanically
+traversable. Required architectural endpoints must also remain connected
+through the chair-free ordinary network. The additional rejection can
+change size and pose lotteries; experiment-one reproduction uses its
+historical commit. See the [correction record](../experiments/activity-2/reveal/continuity.md).
