@@ -4,6 +4,8 @@ from statistics import mean, median
 from typing import Any
 
 from activity_lab.observations import opportunities, walk
+from activity_lab.allocation import Allocation
+from activity_lab.experiment2 import Case2
 from activity_lab.observations2 import measure_case, audit_case, graph_component
 from activity_lab.experiment3 import case_from, graph_input, plan_case
 from activity_lab.planning3 import GraphAnalysis, RoomGraph, RELATIONSHIPS
@@ -26,13 +28,18 @@ def trace(end: Position, previous: Mapping[Position,Position]) -> list[Position]
 
 
 def independent(floor: FurnishingFloor, record: dict[str,Any], graph: RoomGraph, analysis: GraphAnalysis,
-                diagnostic: bool = False) -> dict[str,Any]:
-    case = case_from(record)
-    allocation,evidence,_ = plan_case(graph,analysis,case)
-    from activity_lab.experiment import canonical
-    if canonical(evidence)!=record['plan']:
-        raise AssertionError('Planning evidence differs on replay')
-    audit = audit_case(floor,record,case=case.base,allocation=allocation)
+                diagnostic: bool = False, *,
+                verified_allocation: tuple[Case2,Allocation[int,str]] | None = None) -> dict[str,Any]:
+    if verified_allocation is None:
+        case = case_from(record)
+        allocation,evidence,_ = plan_case(graph,analysis,case)
+        from activity_lab.experiment import canonical
+        if canonical(evidence)!=record['plan']:
+            raise AssertionError('Planning evidence differs on replay')
+        local_case = case.base
+    else:
+        local_case,allocation = verified_allocation
+    audit = audit_case(floor,record,case=local_case,allocation=allocation)
     if any(audit[k] for k in ('local_failures','isolated_unoccupied','floor_isolated_unoccupied','floor_missing_endpoints')):
         raise AssertionError('Continuity audit failed')
     # Use the original independent measurements and across-seed comparison.
