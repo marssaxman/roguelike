@@ -1,15 +1,14 @@
 # Tower of Bob — project handoff
 
-*20 December 2026 · After consolidation of the local furnishing subsystem*
+*December 2026 · Production furnishing engine consolidation*
 
 Mars and Malcolm are making a turn-based roguelike about burglarizing Bob's magnificent ten-story castle, stealing his life savings and getting back out. The original game already has a playable round trip. Keep Malcolm's jokes, Bob's objections and the pleasure of getting away with something. The Amulet of Yendor currently stands in for the life savings. Malcolm gets a say in what Bob's finances actually consist of.
 
-**Resume with the distribution of activities across one floor.** We can give an individual room a mixture of intended activities and let it furnish itself. So far we've supplied those mixtures by hand. The next question is how the architecture and the needs of the household might produce them.
+**Resume with production furnishing performance and gameplay integration.** The selected room-local engine and H2 floor activity planner are callable production components. The legacy game generator is still active. Review the [production engine](furnishing-engine.md), [equivalence checks](furnishing-verification.md) and [performance findings](furnishing-performance.md) before optimizing or connecting the new physical records to gameplay.
 
 ## Where we left the work
 
-The `furnishing` branch contains the consolidated local furnishing
-engine and Tower Lab. The completed research is archived on
+The `furnished-tower` working tree consolidates the eight-activity production engine and Tower Lab. Four activity-distribution experiments selected H2, the exposure-weighted sequential immediate-adjacency lottery; the full research record remains in the activity-lab reference. The earlier `furnishing` branch contained the consolidated local furnishing engine. The completed research is archived on
 `furnishing-lab`, at the annotated tag `local-furnishing-research`
 (`fe16e1e`). The full sensitivity cohort and additional targeted inputs
 matched exactly during consolidation. Production integration remains a
@@ -28,12 +27,12 @@ For background, see [emergence](emergence.md), [emergent inventory](emergent-inv
 
 | Stage | Input | Output |
 | --- | --- | --- |
-| Floor planner, next | Measured architecture, room connections and household intentions | Independent intensities for cooking, eating, reading and writing in each room |
-| Local generator, selected | Room geometry, architectural constraints, four intensities and a room-local seed | Physical objects, their placement history and a stopping decision |
+| Floor planner, selected | Measured architecture and room connections | Independent intensities for eight activities in each room |
+| Local generator, selected | Room geometry, architectural constraints, eight intensities and a room-local seed | Final physical objects, assembly membership and a stopping decision |
 | Independent evaluator, working | Finished geometry and accessible furnishings | Usable opportunities, capacities and provisional activity scores |
 | Inhabitants, future | Actual opportunities, changing resources, personal motivations and knowledge | Choices a burglar can observe and interfere with |
 
-The four intensities need not sum to one. A strong desire for dining says nothing precise about how many diners to seat. Keep explicit population requirements separate. A descriptive room name can come after observation. Preserve deliberate story requirements such as Bob's lair.
+The eight intensities need not sum to one. A strong desire for dining says nothing precise about how many diners to seat. Keep explicit population requirements separate. A descriptive room name can come after observation. Preserve deliberate story requirements such as Bob's lair.
 
 Direct furniture affinities end at the room boundary. A kitchen can encourage dining across a door through the floor planner. A range cannot pull a worktable through that door during local placement. Given identical local inputs, furnishing a distant room first should make no difference here.
 
@@ -53,21 +52,9 @@ venv/bin/python tower_lab.py --scenario narrow --inventory-seed 29 --activities 
 
 [Experiment five](https://github.com/marssaxman/roguelike/blob/fe16e1ea5fe1793ee8b656e9836c46cdcfa5014b/docs/furnishing-experiment-5-results.md) settled circulation. [Experiment six](https://github.com/marssaxman/roguelike/blob/fe16e1ea5fe1793ee8b656e9836c46cdcfa5014b/docs/furnishing-experiment-6-results.md) established the inventory loop. [Experiment seven's final review](https://github.com/marssaxman/roguelike/blob/fe16e1ea5fe1793ee8b656e9836c46cdcfa5014b/docs/furnishing-experiment-7-results.md#final-joint-review-and-matrix-sensitivity) records the matrix decision. The archived checkout retains case-ID replay. In particular, E7-059 and E7-M059-E0 are different runs.
 
-## A proposed first floor experiment
+## Next engineering milestone
 
-This is a starting question for discussion. No level-scale algorithm has been selected.
-
-**Can a handful of preferences produce recognizable neighborhoods while leaving room for surprises?** Try putting supper within carrying distance of the kitchen and quiet work away from the busiest traffic. Allow a single room to support both cooking and eating, separate rooms to share the work, and some rooms to remain almost empty.
-
-1. Start with measured architecture from `FloorAnalysis`. Inspect room area, approaches, connections, through routes and seclusion. Check which observations already exist. Avoid importing recipe-derived room assignments into the experiment.
-2. Supply modest floor-wide activity totals by hand. Hold those totals and geometry fixed. Compare architecture alone with one additional relationship, such as eating near cooking. Use traversable connections to measure carrying distance. Two adjacent rooms may require a long walk.
-3. Inspect the intended fields in Tower Lab before generating furniture. Then furnish independently using stable room seeds and compare realized opportunities with intentions. Keep the local generator fixed so we can tell which stage produced a surprise.
-4. Start with a small upper floor and a more varied lower-floor neighborhood. Include a route where a cook might pass through a door to reach diners. Check the assembled floor for ordinary connectivity and measure actual walking distances between usable positions.
-5. Review anonymous maps before reading the intentions. Record where we think someone would cook, eat or work, where a guard might go for supper, and what the burglar could exploit. Keep counterexamples alongside successes.
-
-Treat an empty passage, an eccentric study or an unexpected lunch spot as potentially good results. Investigate systematic failures such as every meal requiring a trip through a private office. Resist repairing every mismatch between intention and outcome.
-
-**Watch cost early.** The archived local study reported a median observed generation time of 0.38 seconds and a maximum of 34.19 seconds for one spacious hall. Those are lab measurements. Time representative floors before choosing a production strategy. Previewing activity fields separately should make iteration cheaper.
+The production planner, final physical records and independent evaluator are ready for integration. Measure and improve the cost of generation using the verified reference cohort before connecting physical objects to the existing game. Keep the legacy gameplay generator active until furniture placement, movement and rendering integration are deliberately addressed. Preserve exact selection semantics when optimizing. Population derived from realized affordances, household schedules and tower-wide distribution remain later investigations.
 
 ## How we work together
 

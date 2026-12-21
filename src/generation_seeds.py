@@ -20,6 +20,9 @@ class Stream(IntEnum):
     POPULATION = 3
     DECORATION = 4
     SIMULATION = 5
+    ACTIVITY_CONCENTRATIONS = 7
+    ROOM_FURNISHING = 8
+    ACTIVITY_ORDER = 310
 
 
 def choose_seed(seed: int | None) -> int:
@@ -59,9 +62,12 @@ class GenerationSeeds:
     def label(self) -> str:
         return f"Tower seed {self.seed}"
 
-    def rng(self, stream: Stream, *, floor: int = 0) -> Generator:
-        """Start a stream for one pass. Floor zero identifies a run-wide stream."""
-        sequence = SeedSequence([stream, floor, self.seed])
+    def rng(self, stream: Stream, *, floor: int = 0, key: tuple[int, ...] = ()) -> Generator:
+        """Start a stream for one pass; an optional key identifies stable substreams.
+
+        Floor zero identifies a run-wide stream. Existing unkeyed streams are unchanged.
+        """
+        sequence = SeedSequence([stream, floor, self.seed, *key])
         if stream is Stream.DECORATION and self.decoration_variant:
             floor_seed = [int(word) for word in sequence.generate_state(4)]
             sequence = SeedSequence([self.decoration_variant, *floor_seed])

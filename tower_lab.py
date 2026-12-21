@@ -17,7 +17,7 @@ from tcod import lib
 from tcod.sdl.render import new_renderer
 from tcod.sdl.video import Window, new_window
 
-from furnishing.activities import ACTIVITIES
+from furnishing.activities import ACTIVITIES, activity_vector
 from furnishing.inventory import InventorySettings
 from furnishing.assemblies import ASSEMBLY_PRIMARY, AssemblyKind, AssemblySite
 from furnishing.model import Kind, Rejection
@@ -56,6 +56,7 @@ REJECTION_TEXT = {
     Rejection.BLOCKS_CIRCULATION: "Would disconnect ordinary circulation endpoints",
     Rejection.INVALID_CIRCULATION_PREFIX: "Starting room already violates circulation requirements",
     Rejection.NO_ASSEMBLY_SEAT: "No reachable legal new assembly seat",
+    Rejection.ISOLATES_FLOOR: "Would isolate otherwise walkable interior floor",
 }
 
 
@@ -68,7 +69,7 @@ class Lab:
         self.inventory_text = {"inventory_seed": str(settings.inventory_seed),
                                "room": str(settings.room_id) if settings.room_id is not None else "",
                                "spaciousness": f"{settings.spaciousness:g}",
-                               **{a: f"{v:g}" for a,v in zip(ACTIVITIES, settings.activities)}}
+                               **{a: f"{v:g}" for a,v in zip(ACTIVITIES, activity_vector(settings.activities))}}
         self.playback = Playback()
         self.job: GenerationJob | None = None
         self.finished: GenerationFinished | None = None
@@ -106,13 +107,18 @@ class Lab:
         self.replace_text = True
         lib.SDL_StartTextInput(self.window.p)
 
+    def toggle_planned(self) -> None:
+        self.settings = replace(self.settings, planned=not self.settings.planned)
+        self.dirty = True
+        self.regenerate()
+
     def update_setting(self, *, floor: int) -> None:
         self.settings = replace(self.settings, floor=floor, room_id=None, scenario=None)
         self.inventory_text["room"] = ""
         self.dirty = True
 
     def set_scenario(self, name: str | None) -> None:
-        self.settings = replace(self.settings, scenario=name, room_id=None)
+        self.settings = replace(self.settings, scenario=name, room_id=None, planned=self.settings.planned and name is None)
         self.inventory_text["room"] = ""
         self.dirty = True
 
@@ -145,7 +151,8 @@ class Lab:
         try:
             seed = parse_seed(self.seed_text)
             v = self.inventory_text
-            activities = (float(v["cooking"]), float(v["eating"]), float(v["reading"]), float(v["writing"]))
+            activities = (float(v["cooking"]), float(v["eating"]), float(v["reading"]), float(v["writing"]),
+                          float(v["sleeping"]), float(v["bathing"]), float(v["lounging"]), float(v["storage"]))
             spec = InventorySettings(activities, parse_seed(v["inventory_seed"]), float(v["spaciousness"]))
             self.settings = replace(self.settings, activities=activities, inventory_seed=spec.seed,
                                     spaciousness=spec.spaciousness, room_id=int(v["room"]) if v["room"] else None)
@@ -280,36 +287,47 @@ class Lab:
         v = self.inventory_text
         def entry(x: int, y: int, w: int, label: str, key: str, enabled: bool = True) -> None:
             c.label(label, x, y-20, MUTED, 13)
-            self.entry((x,y,w,29), self.seed_text if key == "seed" else v[key], key, enabled=enabled)
+            geometry = self.playback.geometry
+            if self.settings.planned and geometry and key in ACTIVITIES:
+                value = f"{activity_vector(geometry.settings.activities)[ACTIVITIES.index(key)]:.3g}"
+            elif self.settings.planned and geometry and key == "inventory_seed":
+                value = str(geometry.settings.inventory_seed)
+            elif self.settings.planned and geometry and key == "spaciousness":
+                value = f"{geometry.settings.spaciousness:g}"
+            else:
+                value = self.seed_text if key == "seed" else v[key]
+            self.entry((x,y,w,29), value, key, enabled=enabled)
         entry(20,64,120,"Tower seed","seed")
         c.label("Floor",148,44,MUTED,13)
         self.menu_button((148,64,66,29), str(self.settings.floor),
-                         [(str(i),partial(self.update_setting,floor=i)) for i in range(1,TOWER_STORIES)])
+                         [(str(i),partial(self.update_setting,floor=i)) for i in range(1,TOWER_STORIES+1)])
         c.label("Room geometry",222,44,MUTED,13)
         self.menu_button((222,64,150,29), self.settings.scenario or "Tower floor",
                          [("Tower floor",partial(self.set_scenario,None))]+
                          [(name,partial(self.set_scenario,name)) for name in SCENARIOS])
         entry(380,64,56,"Room ID","room")
-        entry(444,64,110,"Inventory seed","inventory_seed")
-        entry(562,64,96,"Spaciousness","spaciousness")
+        entry(444,64,110,"Inventory seed","inventory_seed",enabled=not self.settings.planned)
+        entry(562,64,96,"Spaciousness","spaciousness",enabled=not self.settings.planned)
         self.button((666,64,84,29),"Random",self.randomize)
         self.button((758,64,104,29),"Regenerate",self.regenerate,active=self.dirty)
         self.button((870,64,90,29),"Cancel",self.cancel,enabled=self.finished is None)
-        self.button((20,123,148,29),"Fit whole floor",self.fit_floor)
         for i,activity in enumerate(ACTIVITIES):
-            entry(180+i*106,123,98,activity.title(),activity)
-        self.ordinary_menu((610,123,180,29))
+            entry(20+i*106,123,98,activity.title(),activity,enabled=not self.settings.planned)
+        self.button((20,165,148,29),"Fit whole floor",self.fit_floor)
+        self.button((180,165,180,29),"Planned demand" if self.settings.planned else "Manual demand",self.toggle_planned,
+                    enabled=self.settings.scenario is None)
+        self.ordinary_menu((370,165,180,29))
         geometry = self.playback.geometry
         if geometry:
             probes = [("Clear probe", partial(setattr, self, "probe", None))]
             probes += [(f"{kind.value} {size[0]}×{size[1]}", partial(self.run_probe, kind, size))
                        for kind in Kind for size in sizes_for(kind)]
-            self.menu_button((798,123,162,29), "Probe legal poses", probes)
+            self.menu_button((560,165,162,29), "Probe legal poses", probes)
         rooms = ""
         if geometry:
             rooms = f"Selected room {geometry.settings.room_id} · Room IDs: " + ", ".join(str(r) for r in sorted(geometry.floor.analysis.rooms))
         c.label(self.error or ("Settings changed · Regenerate" if self.dirty else rooms),
-                20,166,GOLD if self.error or self.dirty else MUTED,14,max_width=width-40)
+                20,202,GOLD if self.error or self.dirty else MUTED,14,max_width=width-40)
 
     def ordinary_menu(self, rect: Rect) -> None:
         names = ("Endpoints","Reachable","Routes","Bottlenecks","Use conflicts")
@@ -323,7 +341,7 @@ class Lab:
         self.buttons.clear()
         c.fill((0, 0, width, height), BG)
         self.controls(width)
-        top, bottom = 190, height - 78
+        top, bottom = 226, height - 78
         right_width = max(340, min(440, width // 3))
         map_rect = (16, top, width - right_width - 40, bottom - top)
         side = (width - right_width - 16, top, right_width, bottom - top)
@@ -495,10 +513,12 @@ class Lab:
             realized = p.realized_activities()
             add("Intended / realized activity", True)
             if realized:
-                for a, intended, measured in zip(ACTIVITIES, geometry.settings.activities, realized.scores):
+                for a, intended, measured in zip(ACTIVITIES, activity_vector(geometry.settings.activities), realized.scores):
                     add(f"{a.title()} {intended:g} / {measured:.2f}")
                 add(f"Prep stations {realized.cooking_stations} · dining seats {realized.dining_seats}")
                 add(f"Reading seats {realized.reading_seats} · writing seats {realized.writing_seats}")
+                add(f"Sleeping places {realized.sleeping_places} · bathing facilities {realized.bathing_facilities}")
+                add(f"Comfortable seats {realized.comfortable_seats} · storage {realized.storage_facilities}")
                 add(f"Shared seats {realized.shared_seats} · usable {realized.ordinarily_usable}/{len(p.placements)}")
             if lottery:
                 add(f"Occupied {lottery.occupied}")
@@ -515,7 +535,7 @@ class Lab:
                         add(info.shortfall)
                     for member in lottery.members:
                         add(f"{member.offering.kind.value} #{member.offering.id} at {member.site.position}")
-                add("Offering demand: activity contributions C/E/R/W",True)
+                add("Offering demand: activity contributions",True)
                 for demand in sorted(lottery.demands,key=lambda d:-d.probability):
                     add(f"{demand.kind.value}  {demand.probability:.1%} · {demand.exclusion or 'feasible'}")
                     add(f"  {' / '.join(f'{v:.2g}' for v in demand.contributions)} + {demand.induced:.2g} − {demand.satisfied:.2g}")
@@ -891,18 +911,20 @@ class Lab:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=parse_seed, default=42)
-    parser.add_argument("--floor", type=int, choices=range(1,TOWER_STORIES), default=9)
+    parser.add_argument("--floor", type=int, choices=range(1,TOWER_STORIES+1), default=9)
     parser.add_argument("--scenario", choices=SCENARIOS)
     parser.add_argument("--room", type=int, help="room ID (defaults to the first room)")
     parser.add_argument("--screenshot", type=Path, help="capture and exit after generation")
     parser.add_argument("--decision", type=int, default=8, help="one-based acquisition for screenshot")
     parser.add_argument("--inventory-seed", type=parse_seed, default=11)
-    parser.add_argument("--activities", type=float, nargs=4, metavar=("COOK","EAT","READ","WRITE"), default=(1,0,0,0))
+    parser.add_argument("--activities", type=float, nargs="+", metavar="INTENSITY", default=(1,0,0,0),
+                        help="Four or eight intensities in cooking, eating, reading, writing, sleeping, bathing, lounging, storage order")
+    parser.add_argument("--planned", action="store_true", help="Inspect the production activity plan and room seed")
     parser.add_argument("--spaciousness", type=float, default=1.)
     args = parser.parse_args()
     settings = Settings(seed=args.seed, floor=args.floor, scenario=args.scenario, room_id=args.room,
                         activities=tuple(args.activities), inventory_seed=args.inventory_seed,
-                        spaciousness=args.spaciousness)
+                        spaciousness=args.spaciousness, planned=args.planned and not args.scenario)
     try:
         settings.inventory_settings
     except ValueError as exc:

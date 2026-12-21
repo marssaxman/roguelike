@@ -16,6 +16,13 @@ class Kind(str, Enum):
     BOOKCASE = "bookcase"
     DESK = "desk"
     CHAIR = "chair"
+    BED = "bed"
+    BEDSIDE_STAND = "bedside stand"
+    BATHTUB = "bathtub"
+    WASHSTAND = "washstand"
+    SETTEE = "settee"
+    ARMCHAIR = "armchair"
+    CHEST = "chest"
 
 
 class Rejection(IntEnum):
@@ -34,9 +41,10 @@ class Rejection(IntEnum):
     BLOCKS_CIRCULATION = 14
     INVALID_CIRCULATION_PREFIX = 15
     NO_ASSEMBLY_SEAT = 16
+    ISOLATES_FLOOR = 17
 
 
-WALL_KINDS = frozenset((Kind.RANGE, Kind.CUPBOARD, Kind.BOOKCASE))
+WALL_KINDS = frozenset((Kind.RANGE, Kind.CUPBOARD, Kind.BOOKCASE, Kind.WASHSTAND))
 
 
 @dataclass(frozen=True)
@@ -188,9 +196,8 @@ def _walk(
 
 def prepare_floor(analysis: FloorAnalysis) -> FurnishingFloor:
     """Reserve one tile-wide approach between landings on the measured room route."""
-    if analysis.destination is None:
-        raise ValueError("Preparing a furnishing floor requires an upward landing.")
-    landings = frozenset((analysis.arrival, analysis.destination))
+    landings = (frozenset((analysis.arrival, analysis.destination)) if analysis.destination is not None
+                else frozenset((analysis.arrival,)))
     approaches = frozenset(edge.approach for room in analysis.rooms.values() for edge in room.openings)
     walkable = frozenset(tile for room in analysis.rooms.values() for tile in room.tiles) | frozenset(
         edge.position for room in analysis.rooms.values() for edge in room.openings if edge.neighbor is not None
@@ -199,8 +206,14 @@ def prepare_floor(analysis: FloorAnalysis) -> FurnishingFloor:
     route_tiles = set(tile for room_id in route for tile in analysis.rooms[room_id].tiles)
     for first, second in zip(route, route[1:]):
         route_tiles.update(edge.position for edge in analysis.rooms[first].openings if edge.neighbor == second)
-    _, previous = _walk(analysis.arrival, frozenset(route_tiles))
-    lane = [analysis.destination]
+    distances, previous = _walk(analysis.arrival, frozenset(route_tiles))
+    target = analysis.destination
+    if target is None:
+        # The summit has no upward landing. Use the measured farthest room
+        # for exposure and a soft route to its nearest reachable interior tile.
+        target = min(analysis.rooms[analysis.destination_room].tiles & distances.keys(),
+                     key=lambda point:(distances[point],point))
+    lane = [target]
     while lane[-1] != analysis.arrival:
         if lane[-1] not in previous:
             raise ValueError("The measured stair route has no cardinal tile path.")

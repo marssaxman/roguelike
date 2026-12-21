@@ -2,7 +2,7 @@
 
 *Design proposal for Tower of Bob, following [Emergence](emergence.md) and [Emergent inventory](emergent-inventory.md). It explores the connection between floor-scale intentions and room-scale furnishing.*
 
-The local furnishing experiments are complete. See [the selected working configuration](local-furnishing.md) for the accepted room-local mechanism and independent opportunity assessment. The following is the earlier design exploration. The illustrative matrix and fixed-budget trial below document the reasoning that led to the current probabilistic generator. Level-scale activity distribution remains the next investigation.
+The local furnishing experiments are complete. See [the selected working configuration](local-furnishing.md) for the accepted room-local mechanism and independent opportunity assessment. The following is the earlier design exploration. The illustrative matrix and fixed-budget trial below document the reasoning that led to the current probabilistic generator. The level-scale investigation has now selected the immediate-adjacency exposure-weighted lottery. See the [production furnishing engine](furnishing-engine.md) for the implemented floor planner and expanded catalogue.
 
 The generator has intentions. The inhabitants have observations.
 

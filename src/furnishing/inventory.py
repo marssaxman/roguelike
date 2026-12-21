@@ -6,43 +6,51 @@ from dataclasses import dataclass, replace
 from math import isfinite
 from numpy.random import default_rng
 
-from furnishing.activities import ACTIVITIES, ActivityVector, room_affordances
+from furnishing.activities import ACTIVITIES, ActivityDemand, room_affordances
 from furnishing.assemblies import AssemblyConstruction, AssemblyKind, OfferingKind, build_assembly, feasible_assembly
 from furnishing.model import Decision, Draw, FurnishingFloor, Kind, Layout, Placement, Site
-from furnishing.geometry import RoomAccess, SizedOffering, area_of, poses_for, sizes_for
+from furnishing.geometry import RoomAccess, SizedOffering, area_of, poses_for, sizes_for, wall_backed
 from furnishing.placement import RectObserver, place_offering
 
 OFFERING_KINDS: tuple[OfferingKind, ...] = (
     Kind.RANGE, Kind.WORKTABLE, AssemblyKind.DINING_SET, Kind.CUPBOARD,
     AssemblyKind.WRITING_STATION, Kind.BOOKCASE, Kind.CHAIR,
+    Kind.BED, Kind.BEDSIDE_STAND, Kind.BATHTUB, Kind.WASHSTAND,
+    Kind.SETTEE, Kind.ARMCHAIR, Kind.CHEST,
 )
 MATRIX: dict[str, dict[OfferingKind, float]] = {
     "cooking": {Kind.RANGE: 5, Kind.WORKTABLE: 4, Kind.CUPBOARD: 2},
     "eating": {Kind.WORKTABLE: 0., AssemblyKind.DINING_SET: 5, Kind.CUPBOARD: 1},
     "reading": {AssemblyKind.WRITING_STATION: 1, Kind.BOOKCASE: 4, Kind.CHAIR: 3},
     "writing": {Kind.WORKTABLE: 1, Kind.CUPBOARD: 1, AssemblyKind.WRITING_STATION: 5, Kind.BOOKCASE: 2},
+    "sleeping": {Kind.BED: 5, Kind.BEDSIDE_STAND: 2, Kind.CUPBOARD: 1, Kind.CHAIR: 1, Kind.CHEST: 1},
+    "bathing": {Kind.BATHTUB: 5, Kind.WASHSTAND: 3, Kind.CUPBOARD: 1, Kind.CHAIR: 1},
+    "lounging": {Kind.SETTEE: 4, Kind.ARMCHAIR: 4, Kind.WORKTABLE: 1, Kind.BOOKCASE: 1},
+    "storage": {Kind.CHEST: 5, Kind.CUPBOARD: 3, Kind.BOOKCASE: 2},
 }
 # Keep the original activity-row totals, including the eating row's
 # redistribution to dining sets. Multiplication order is intentional.
-ROW_TOTALS = dict(zip(ACTIVITIES, (10, 8, 7, 10)))
+ROW_TOTALS = dict(zip(ACTIVITIES, (10, 8, 7, 10, 10, 8, 8, 8)))
 ROW_SCALES = {name: ROW_TOTALS[name] / sum(row.values()) for name, row in MATRIX.items()}
 REPETITION: dict[OfferingKind, float] = {
     Kind.RANGE: 5., Kind.DESK: 3., AssemblyKind.WRITING_STATION: 3.,
     AssemblyKind.DINING_SET: 2.5, Kind.WORKTABLE: 1.5, Kind.CUPBOARD: 1.5,
     Kind.BOOKCASE: .5, Kind.CHAIR: 1.,
+    Kind.BED: 3., Kind.BEDSIDE_STAND: 1.5, Kind.BATHTUB: 5., Kind.WASHSTAND: 3.,
+    Kind.SETTEE: 2., Kind.ARMCHAIR: 1.5, Kind.CHEST: 1.,
 }
 SAFETY_DRAWS = 128
 
 
 @dataclass(frozen=True)
 class InventorySettings:
-    activities: ActivityVector = (1, 0, 0, 0)
+    activities: ActivityDemand = (1, 0, 0, 0)
     seed: int = 11
     spaciousness: float = 1.
 
     def __post_init__(self) -> None:
-        if len(self.activities) != 4 or any(not isfinite(a) or a < 0 for a in self.activities):
-            raise ValueError("Four finite nonnegative activity intensities are required.")
+        if len(self.activities) not in (4, 8) or any(not isfinite(a) or a < 0 for a in self.activities):
+            raise ValueError("Four or eight finite nonnegative activity intensities are required.")
         if not isfinite(sum(a * ROW_TOTALS[name] for a,name in zip(self.activities,ACTIVITIES))):
             raise ValueError("Activity demand exceeds numeric range.")
         if not isfinite(self.spaciousness) or self.spaciousness < 0 or self.seed < 0:
@@ -93,7 +101,7 @@ def feasible(state: RoomAccess, kind: Kind, checkpoint: Callable[[], None]) -> b
     for size in sizes_for(kind):
         checkpoint()
         for pose in poses_for(SizedOffering(0, kind, size)):
-            anchors = state.supported_anchors(pose) if pose.back else state.room.tiles
+            anchors = state.supported_anchors(pose) if wall_backed(pose) else state.room.tiles
             for anchor in sorted(anchors - state.occupied.keys()):
                 if isinstance(state.inspect(kind, anchor, pose), Site):
                     return True
@@ -134,9 +142,15 @@ def decision_weights(floor: FurnishingFloor, room_id: int, placed: Sequence[Plac
     counts: Counter[OfferingKind] = acquisitions if acquisitions is not None else Counter(p.offering.kind for p in placed)
     state = RoomAccess(floor, room, placed)
     demands: list[OfferingDemand] = []
-    for kind in OFFERING_KINDS:
+    # A zero suffix cannot induce the new physical kinds. Preserve the
+    # established four-activity lottery and summation order in that case.
+    active_count = 8 if any(settings.activities[4:]) else 4
+    kinds = OFFERING_KINDS if active_count == 8 else OFFERING_KINDS[:7]
+    activities = settings.activities[:active_count]
+    names = ACTIVITIES[:active_count]
+    for kind in kinds:
         contributions = tuple(a * MATRIX[name].get(kind, 0) * ROW_SCALES[name]
-                              for a, name in zip(settings.activities, ACTIVITIES))
+                              for a, name in zip(activities, names))
         induced = min(8., gross[kind]) if isinstance(kind,Kind) else 0.
         unmet = min(8., residual[kind]) if isinstance(kind,Kind) else 0.
         repetition = REPETITION[kind]
@@ -177,14 +191,16 @@ def furnish_room(floor: FurnishingFloor, room_id: int, settings: InventorySettin
                        observer: Callable[[InventoryDecision], None] | None = None,
                        placement_observer: RectObserver | None = None,
                        checkpoint: Callable[[], None] = lambda: None,
-                       initial: Sequence[Placement] = ()) -> tuple[Layout, InventoryDecision]:
+                       initial: Sequence[Placement] = (),
+                       retain_decisions: bool = True) -> tuple[Layout, InventoryDecision]:
     """Generate one room from its own seed and activities.
 
     Initial placements in this room are retained and count as individual
     acquisitions. Other rooms' objects are ignored. The inventory observer
     receives each acquisition and the terminal decision. A placement observer
     receives legal primary poses and rejection reasons at each acquisition.
-    The returned layout includes each physical assembly member's decision.
+    By default the returned layout includes each physical assembly member's
+    decision. Disable retain_decisions to keep only the committed placements.
     """
     floor = local_floor(floor, room_id)
     placed = [p for p in initial if p.site.room_id == room_id]
@@ -226,5 +242,6 @@ def furnish_room(floor: FurnishingFloor, room_id: int, settings: InventorySettin
             raise RuntimeError("Feasibility probe disagreed with placement legality.")
         acquisitions[kind] += 1
         placed = list(step.placements)
-        decisions.extend(step.decisions)
+        if retain_decisions:
+            decisions.extend(step.decisions)
     raise AssertionError("Inventory safety termination failed.")

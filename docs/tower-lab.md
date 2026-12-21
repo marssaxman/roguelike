@@ -11,17 +11,15 @@ From the repository root, use the development environment.
 ```sh
 venv/bin/python tower_lab.py
 venv/bin/python tower_lab.py --seed 42 --floor 9 --room 1 --activities 1 .8 0 0
+venv/bin/python tower_lab.py --seed 42 --floor 8 --room 5 --planned
 venv/bin/python tower_lab.py --scenario narrow --inventory-seed 29 --activities 0 1 0 0
 venv/bin/python tower_lab.py --scenario l-shaped --inventory-seed 29 --activities 0 0 1 .8
 ```
 
-The last two examples reproduce the selected narrow dining set and
-reference-table library. The four activity intensities are cooking,
-eating, reading and writing, in that order. Each is independent and
-nonnegative. Spaciousness defaults to one.
+The last two examples exercise the narrow dining set and reference-table library. The eight activity intensities are cooking, eating, reading, writing, sleeping, bathing, lounging and storage, in that order. Four values are accepted as shorthand for zero trailing intensities. Each is independent and nonnegative. Spaciousness defaults to one. The `--planned` option or Planned demand control uses the production floor planner and the room-local production seed, with spaciousness one. Manual mode retains explicit inventory seed and demand controls.
 
 The tower seed controls the architecture. Select a floor from 1 through
-9, or choose a small room scenario. Each room has a measured room ID.
+10, or choose a small room scenario. Each room has a measured room ID.
 Enter a room ID or leave the entry blank to inspect the first room on
 the floor. Inventory seed controls the room's furnishings. Each room
 is generated independently, with the surrounding architecture visible.

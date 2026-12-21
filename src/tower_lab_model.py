@@ -23,7 +23,8 @@ from furnishing.placement import evaluate_poses, rectangular_matches, rectangula
 from furnishing.space import RoomSpace
 from furnishing.circulation import OrdinaryNetwork, endpoints, ordinary_network
 from furnishing.use import OrdinaryUse, ordinary_use, room_uses
-from furnishing.activities import ActivityVector, RealizedActivities, assess_activities
+from furnishing.activities import ActivityDemand, RealizedActivities, assess_activities
+from furnishing import allocate_activities, room_seed
 from furnishing.inventory import InventoryDecision, InventorySettings, furnish_room, local_floor
 from furnishing.assemblies import assembly_site, evaluate_assembly_poses, potential_seats, requested_seats
 from tower_lab_scenarios import scenario
@@ -58,8 +59,9 @@ class Settings:
     scenario: str | None = None
     room_id: int | None = None
     inventory_seed: int = 11
-    activities: ActivityVector = (1, 0, 0, 0)
+    activities: ActivityDemand = (1, 0, 0, 0)
     spaciousness: float = 1.
+    planned: bool = False
 
     @property
     def inventory_settings(self) -> InventorySettings:
@@ -187,7 +189,7 @@ class ObservedDecision:
 
     def site_at(self, index: int) -> Site:
         room, x, y, fx, fy = map(int, self.sites[index])
-        if self.orientation is not None and self.decision.offering.kind in (Kind.WORKTABLE, Kind.BOOKCASE):
+        if self.orientation is not None and self.decision.offering.kind in (Kind.WORKTABLE, Kind.BOOKCASE, Kind.BED, Kind.BATHTUB, Kind.SETTEE, Kind.CHEST):
             return RectSite(room, (x,y), (fx,fy), self.poses[int(self.orientation[index])])
         return Site(room, (x, y), (fx, fy))
 
@@ -442,6 +444,10 @@ def prepare_geometry(settings: Settings) -> Geometry:
     rid = settings.room_id if settings.room_id is not None else min(floor.analysis.rooms)
     if rid not in floor.analysis.rooms:
         raise ValueError(f"Room {rid} is absent from this floor.")
+    if settings.planned and not settings.scenario:
+        seeds = GenerationSeeds(settings.seed)
+        activities = allocate_activities(floor.analysis,seeds,settings.floor)[rid]
+        settings = replace(settings, activities=activities, inventory_seed=room_seed(seeds,settings.floor,rid), spaciousness=1.)
     return Geometry(base, floor, exterior, replace(settings, room_id=rid))
 
 

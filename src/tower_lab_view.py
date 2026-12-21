@@ -38,12 +38,18 @@ KIND_COLORS: dict[Kind, Color] = {
     Kind.RANGE: (249, 172, 106), Kind.WORKTABLE: (238, 201, 125),
     Kind.CUPBOARD: (169, 220, 174), Kind.BOOKCASE: (124, 192, 241),
     Kind.DESK: (204, 180, 243), Kind.CHAIR: (226, 234, 242),
+    Kind.BED: (234, 146, 179), Kind.BEDSIDE_STAND: (212, 164, 151),
+    Kind.BATHTUB: (111, 222, 216), Kind.WASHSTAND: (169, 224, 238),
+    Kind.SETTEE: (241, 154, 213), Kind.ARMCHAIR: (206, 135, 207),
+    Kind.CHEST: (200, 166, 107),
 }
 
 
 SYMBOLS = {
     Kind.RANGE: "R", Kind.WORKTABLE: "T", Kind.CUPBOARD: "C",
     Kind.BOOKCASE: "B", Kind.DESK: "D", Kind.CHAIR: "h",
+    Kind.BED: "Z", Kind.BEDSIDE_STAND: "N", Kind.BATHTUB: "V",
+    Kind.WASHSTAND: "W", Kind.SETTEE: "S", Kind.ARMCHAIR: "a", Kind.CHEST: "X",
 }
 
 
@@ -289,7 +295,10 @@ def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
         canvas.fill(body, BG if cell >= 8 else color)
         canvas.outline(body,color)
         if pose.back:
-            front_edge(body,pose,TEXT)
+            if item.offering.kind is Kind.BED:
+                backing_edge(body,pose,TEXT)
+            else:
+                front_edge(body,pose,TEXT)
             if "Faces" in overlays:
                 backing_edge(body,pose,GOLD)
         symbol = SYMBOLS[item.offering.kind]
@@ -374,7 +383,7 @@ def draw_floor(canvas: Canvas, playback: Playback, view: Viewport, layer: Layer,
             front_edge((px,py,w,h),pose,TEXT)
             backing_edge((px,py,w,h),pose,GOLD if not isinstance(result,RejectedPose) else color)
             for face in pose.interactions(anchor):
-                if current.decision.draw.offering.kind not in (Kind.WORKTABLE,Kind.BOOKCASE):
+                if current.decision.draw.offering.kind not in (Kind.WORKTABLE,Kind.BOOKCASE,Kind.BED,Kind.BATHTUB,Kind.SETTEE,Kind.CHEST):
                     break
                 fx,fy,fw,fh = view.tile_rect(face)
                 reachable = isinstance(result,RectSite) and face in result.available

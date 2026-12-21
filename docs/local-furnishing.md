@@ -11,6 +11,8 @@ The archived condition was named **7AB-E0**. The annotated local Git tag
 `local-furnishing-research` identifies this completed investigation at
 `fe16e1e`, including all historical conditions and replay data.
 
+The subsequent activity-lab investigation expanded the production catalogue and corrected mechanical floor continuity. The [production furnishing engine](furnishing-engine.md) describes the selected floor planner and unified interfaces.
+
 The room decides what to acquire, where to put it and when to stop. The
 world's inhabitants will be able to use the opportunities that actually
 result. Intentions are preferences. An occasional incomplete or
@@ -21,18 +23,16 @@ unexpectedly multipurpose room is desirable.
 Start with measured room-owned interior tiles, wall runs, openings,
 architectural landing and opening-approach tiles, room degree and the
 original shortest architectural route (lane). Supply the room ID and
-an intended vector of cooking, eating, reading and writing intensities.
+an intended vector of cooking, eating, reading, writing, sleeping, bathing, lounging and storage intensities, in that order.
 Each activity has an independent finite nonnegative intensity. The
-current tests supply these vectors manually. A room-local inventory seed
+floor planner supplies these vectors; tests can supply them manually. A room-local inventory seed
 governs all random choices; default spaciousness is 1.
 
 The floor analysis is produced by `floor_analysis.analyze_floor` and
 `furnishing.prepare_floor`. The local generator uses the
 selected room's tile graph and physical placements only, retaining its
 architectural context. It returns separate physical placements and
-acquisition/placement observations. Level-scale distribution of
-intentions, household capacity targets and production game integration
-are future development.
+acquisition/placement observations when requested. The production floor planner supplies intentions. Household capacity targets and game integration remain future development.
 
 ## 2. Offering kinds and physical objects
 
@@ -52,6 +52,13 @@ placements.
 | Writing station | One 1×1 desk and one chair |
 | Bookcase | One wall-backed shelf, thickness one and variable length |
 | Chair | One 1×1 independent chair |
+| Bed | One 1×2 or 2×3 bed with a head orientation |
+| Bedside stand | One 1×1 cabinet |
+| Bathtub | One 1×2 or 1×3 tub |
+| Washstand | One 1×1 wall-backed basin |
+| Settee | One 1×2 or 1×3 wall-backed seat |
+| Armchair | One 1×1 comfortable seat |
+| Chest | One 1×1 or 1×2 chest |
 
 A table and a desk may serve several activities. A chair can serve a table,
 desk and reading opportunity at different times. Each distinct physical
@@ -72,10 +79,19 @@ intensities.
 
 For offering j, the initial demand is
 `D[j] = sum(activity[i] * row_multiplier[i] * matrix[i,j])`.
-Row totals are 10, 8, 7 and 10 respectively. The eating row directs its
+Row totals for the four rows above are 10, 8, 7 and 10 respectively. The four additional rows are below; all omitted entries are zero. The eating row directs its
 table demand to dining sets. Independent worktables retain cooking
 and writing contributions and can acquire seating or serve other
 purposes. The historical sensitivity matrices are available at the research tag.
+
+| Activity | Nonzero additional contributions | Normalized total |
+| --- | --- | ---: |
+| Sleeping | Bed 5, bedside stand 2, cupboard 1, chair 1, chest 1 | 10 |
+| Bathing | Bathtub 5, washstand 3, cupboard 1, chair 1 | 8 |
+| Lounging | Settee 4, armchair 4, worktable 1, bookcase 1 | 8 |
+| Storage | Chest 5, cupboard 3, bookcase 2 | 8 |
+
+Bathing, lounging and storage each have total 10 before normalization (multiplier 8/10). Keep the original acquisition order followed by the seven additional physical kinds. The first four activity inputs, supplied alone or with zero trailing intensities, retain the established lottery order.
 
 ## 4. Induced demand, satisfaction and repetition
 
@@ -113,6 +129,13 @@ no independent chair acquisition count.
 | Cupboard | 1.5 |
 | Bookcase | .5 |
 | Chair | 1 |
+| Bed | 3 |
+| Bedside stand | 1.5 |
+| Bathtub | 5 |
+| Washstand | 3 |
+| Settee | 2 |
+| Armchair | 1.5 |
+| Chest | 1 |
 
 All counts begin at zero for an empty room. The coefficients express
 different diminishing returns and permit exceptional abundance. Sizes
@@ -142,10 +165,12 @@ Use the following ordered size catalogs with uniform intrinsic priors.
 - Tables (independent and dining-set primary): 1×1, 1×2, 1×3, 1×4,
   1×6, 1×8, 2×3, 2×4, 2×6, 2×8.
 - Bookcases: 1×1, 1×2, 1×3, 1×4, 1×6, 1×8 with wall-aligned back.
+- Beds: 1×2 and 2×3; all cardinal head orientations, access from sides or foot.
+- Bathtubs and settees: 1×2 and 1×3; tubs flexible, settees wall-backed.
+- Chests: 1×1 and 1×2, flexible orientations.
 - Other physical objects are 1×1.
 
-Enumerate nonduplicate horizontal/vertical table orientations and supported
-bookcase orientations. For each feasible size, take the maximum spatial
+Enumerate nonduplicate flexible rectangle orientations, supported bookcase and settee orientations, and all cardinal bed heads. For each feasible size, take the maximum spatial
 quality over orientations at each anchor and average the best three
 distinct anchors (or all available anchors if fewer). Spatial quality
 is the selected spatial-clearance and circulation product, additionally
@@ -168,7 +193,7 @@ For assembly primary poses multiply in the seating capacity factor.
 Architectural factors include 1 + .25 × (interior neighboring cells − 1)
 for one-tile objects except chairs. For rectangular objects use four times
 the room-interior perimeter fraction in place of neighbor count. Wall-backed
-objects receive 1 + .25 × min(4, supporting wall-run length − 1).
+rectangular objects receive 1 + .25 × min(4, supporting wall-run length − 1). Beds get a factor of 2 when their head is against a supporting wall, otherwise 1.
 Bookcases and desks prefer lower room degree (factor
 `1/(1+.3*max(0, degree-1))`) and receive .7 if their perimeter/neighbors
 touch the original lane. Chairs receive .25 on the original lane or
@@ -187,6 +212,8 @@ kind use its strongest proximity only.
 | Bookcase | Desk ×4, bookcase ×1.5, range ×.2 |
 | Desk | Bookcase ×4, range ×.2 |
 | Chair | Desk ×6, worktable ×6 |
+| Bedside stand | Bed ×3 |
+| Bed | Bedside stand ×2 |
 
 Fine spatial multipliers use the strongest applicable match per target
 kind: chair on a desk's canonical working face ×40, chair on a table
@@ -259,18 +286,10 @@ including chairs, and increment only the chosen offering's count.
 ## 8. Adaptive circulation and interaction accessibility
 
 Footprints lie wholly within the attributed room, never overlap physical
-objects or cover architectural endpoints. Ranges and cupboards require
-wall support and a working face; a shelf requires an uninterrupted
-supporting wall run and every front cell reachable. Desks have one
-canonical working face and need no wall support. Tables have flexible
-perimeters with at least one mechanically reachable nonlanding position
-at all times. Choose a canonical face deterministically when needed.
+objects or cover architectural endpoints. Ranges, cupboards and washstands require wall support and a working face. Shelves and settees require an uninterrupted supporting wall run and every front cell reachable. Desks, bedside stands and armchairs have one canonical working face and need no wall support. Tables, tubs and chests have flexible perimeters. Beds exclude the head edge from their flexible access. All flexible objects retain at least one mechanically reachable nonlanding interaction position. Choose a canonical face deterministically when needed.
 
 Mechanical reachability uses the room tiles minus all nonchair occupied
-tiles. Preserve architectural endpoints and required working faces of
-ranges, cupboards, desks, chairs and bookcase frontage, plus at least
-one reachable perimeter position per table. Chairs remain passable
-for this mechanical graph but occupy physical tiles.
+tiles. Every remaining mechanically walkable room tile must stay reachable, including pockets away from ordinary endpoints. Preserve architectural endpoints and required working faces of fixed objects, every required wall-backed frontage tile, and at least one reachable interaction position for every flexible object. Chairs remain passable for this mechanical graph but occupy physical tiles. The all-interior-tile continuity correction was selected in activity experiment two.
 
 Ordinary circulation uses the room tiles minus **all** occupied tiles,
 including chairs. Every architectural endpoint (approach or landing in
@@ -330,12 +349,14 @@ For comparison scores use saturation `x/(1+x)` with x equal to cooking
 paired ranges + .25 accessible ranges, distinct dining seats, distinct
 reading seats + .25 accessible bookcases, and distinct writing seats +
 .25 accessible desks. Preserve the actual measured capacities and positions.
-The scalar scores are descriptive and have different units from intended
+Sleeping, bathing, lounging and storage are evaluated independently from actual accessible furniture as described in the [production reference](furnishing-engine.md). The scalar scores are descriptive and have different units from intended
 intensity. A shared chair counts once within each capacity and may appear
 in several kinds of opportunity; simultaneous allocation is a separate
 future concern.
 
 ## 11. Determinism and entry points
+
+For the full production floor interface and stream derivation see [Production furnishing engine](furnishing-engine.md).
 
 The public interface accepts a `FloorAnalysis` from the architectural
 generator, via `prepare_floor`. This derives the ordinary opening and
@@ -356,8 +377,7 @@ realized = assess_activities(floor, room_id, layout.placements)
 Here `base_map` is an architectural `BaseMap` and `room_id` identifies
 a room in the measured floor. Set `exterior_door` to its position on the
 ground floor or `None` on an upper floor. The selected generator
-requires an upward destination when deriving the lane. The summit's
-special architecture is outside this preparation path.
+uses an upward destination on ordinary floors. At the summit, the lane targets the nearest reachable tile in the measured farthest room, without reserving an invented upward landing.
 
 The returned `Layout` contains individual physical placements in order,
 including each assembly member, and their physical placement decisions.
