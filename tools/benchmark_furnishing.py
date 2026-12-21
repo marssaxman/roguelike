@@ -31,12 +31,15 @@ from maze.create import TOWER_BOX_SIZE, TOWER_SHAPE, TOWER_STORIES, tower
 SAMPLE = (6,42,109,17,53,83,131,257,701,20261220)
 
 
-def one_tower(seed: int, *, assess: bool = False, check: bool = True, report: bool = True) -> dict[str,Any]:
+def one_tower(seed: int, *, assess: bool = False, check: bool = True, report: bool = True, fingerprint: bool = False, reverse_order: bool = False) -> dict[str,Any]:
     start = perf_counter(); seeds = GenerationSeeds(seed)
     base = tower(TOWER_SHAPE,TOWER_STORIES,TOWER_BOX_SIZE,seeds.rng(Stream.GEOMETRY))
     architecture_seconds = perf_counter()-start
-    floors = []; results = []; room_times = []
-    for level,basemap in enumerate(base.levels,1):
+    floors = []; results: list[dict[str,Any]] = []; room_times = []
+    floor_order = list(enumerate(base.levels,1))
+    if reverse_order:
+        floor_order.reverse()
+    for level,basemap in floor_order:
         begin = perf_counter()
         analysis = analyze_floor(basemap,exterior_door=base.exterior_door if level==1 else None)
         floor = prepare_floor(analysis)
@@ -48,14 +51,16 @@ def one_tower(seed: int, *, assess: bool = False, check: bool = True, report: bo
         def time_room(local: float, physical: float) -> None:
             nonlocal search,construction
             search+=local;construction+=physical
-        for rid,vector in assignments.items():
+        room_order = sorted(assignments,reverse=True) if reverse_order else list(assignments)
+        for rid in room_order:
+            vector = assignments[rid]
             previous_search,previous_construction=search,construction
             local_seed=room_seed(seeds,level,rid)
             rooms[rid]=furnish_assigned_room(floor,rid,vector,local_seed,timing=time_room)
             room_times.append({'floor':level,'id':rid,'area':len(analysis.rooms[rid].tiles),'seed':local_seed,
                                'intended':vector,'furnishing_seconds':search-previous_search,
                                'record_seconds':construction-previous_construction,'objects':len(rooms[rid].placements)})
-        t=perf_counter(); furnished=FurnishedFloor(floor,rooms);construction+=perf_counter()-t
+        t=perf_counter(); furnished=FurnishedFloor(floor,dict(sorted(rooms.items())) if reverse_order else rooms);construction+=perf_counter()-t
         floors.append(furnished)
         results.append({'floor':level,'seconds':perf_counter()-begin,'analysis':architectural_analysis_seconds,
                         'exposure':exposure_seconds,'allocation':allocation_seconds,'local':search,'record':construction,
@@ -63,12 +68,16 @@ def one_tower(seed: int, *, assess: bool = False, check: bool = True, report: bo
         if report:
             print(f'  seed {seed}, floor {level}: {results[-1]["seconds"]:.2f}s ({len(rooms)} rooms)',flush=True)
     elapsed = perf_counter()-start
+    if reverse_order:
+        floors.reverse()
+        results.reverse()
     # These independent checks and optional final evaluations are outside generation timing.
     evaluation_seconds=0.;audit_seconds=0.
-    if assess:
+    evaluated = []
+    if assess or fingerprint:
         t=perf_counter()
         for floor_record in floors:
-            for rid in floor_record.rooms: floor_record.assess_room(rid)
+            evaluated.append({rid:floor_record.assess_room(rid) for rid in floor_record.rooms})
         evaluation_seconds=perf_counter()-t
     if check:
         t=perf_counter()
@@ -78,6 +87,13 @@ def one_tower(seed: int, *, assess: bool = False, check: bool = True, report: bo
         items=floor_record.placements
         stats.update({'objects':len(items),'occupied':sum(len(occupied_tiles(p.site)) for p in items),
                       'empty':sum(not r.placements for r in floor_record.rooms.values())})
+    if fingerprint:
+        from dataclasses import asdict
+        from verify_furnishing import digest
+        for index, (floor_record, stats) in enumerate(zip(floors,results)):
+            stats['architecture_hash'] = digest(asdict(floor_record.architecture))
+            stats['room_hashes'] = {str(rid):digest([asdict(room),asdict(evaluated[index][rid])])
+                                    for rid,room in floor_record.rooms.items()}
     data={'seed':seed,'generation_seconds':elapsed,'architecture_seconds':architecture_seconds,'assessment_seconds':evaluation_seconds,
           'audit_seconds':audit_seconds,'peak_rss_kib':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
           'floors':results,'rooms':room_times}
@@ -129,6 +145,8 @@ def main() -> None:
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seeds',type=int,nargs='+',default=list(SAMPLE));parser.add_argument('--assess',action='store_true')
     parser.add_argument('--output',type=Path,default=Path('/tmp/furnishing-benchmark.json'))
+    parser.add_argument('--fingerprint',action='store_true',help='Record exact physical/affordance hashes outside timing')
+    parser.add_argument('--reverse-order',action='store_true',help='Generate floors and rooms in reverse order')
     parser.add_argument('--profile-tower',type=int);parser.add_argument('--profile-room-from',type=Path)
     parser.add_argument('--count-floods-from',type=Path)
     args=parser.parse_args()
@@ -142,7 +160,7 @@ def main() -> None:
     result: dict[str,Any]={'environment':{'python':platform.python_version(),'numpy':np.__version__,'platform':platform.platform(),
                            'numeric_threads':1,'assess':args.assess},'towers':[]}
     for seed in args.seeds:
-        result['towers'].append(one_tower(seed,assess=args.assess))
+        result['towers'].append(one_tower(seed,assess=args.assess,fingerprint=args.fingerprint,reverse_order=args.reverse_order))
         args.output.write_text(json.dumps(result,indent=2))
 
 

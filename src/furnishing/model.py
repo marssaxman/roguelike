@@ -3,6 +3,7 @@
 from collections import deque
 from dataclasses import dataclass
 from enum import Enum, IntEnum
+from functools import cached_property
 from math import pow, prod
 
 from floor_analysis import FloorAnalysis, RoomAnalysis, SIDES
@@ -58,6 +59,29 @@ class Site:
     room_id: int
     position: Position
     working_face: Position  # For a passable chair, this is the seat itself.
+
+    # These caches belong to an immutable site, not to the room or candidate
+    # history. RectSite supplies its own multi-tile occupied/interaction sets.
+    @cached_property
+    def occupied(self) -> frozenset[Position]:
+        return frozenset((self.position,))
+
+    @cached_property
+    def interactions(self) -> frozenset[Position]:
+        return frozenset((self.working_face,))
+
+    @cached_property
+    def perimeter(self) -> frozenset[Position]:
+        return frozenset((x+dx,y+dy) for x,y in self.occupied for _,dx,dy in SIDES) - self.occupied
+
+    @cached_property
+    def interaction_slots(self) -> tuple[tuple[Position,Position], ...]:
+        return tuple((p,(dx,dy)) for p in sorted(self.interactions) for _,dx,dy in SIDES
+                     if (p[0]-dx,p[1]-dy) in self.occupied)
+
+    @cached_property
+    def clearance_slots(self) -> tuple[tuple[Position,Position], ...]:
+        return tuple((p,(p[0]+dx,p[1]+dy)) for p,(dx,dy) in self.interaction_slots)
 
 
 @dataclass(frozen=True)
@@ -142,7 +166,7 @@ class WeightedSite:
     def coarse_weight(self) -> float:
         return self.architectural_weight * prod((influence.factor for influence in self.influences), start=1.0)
 
-    @property
+    @cached_property
     def spatial_weight(self) -> float:
         return self.coarse_weight * prod((influence.multiplier for influence in self.spatial_influences), start=1.0)
 

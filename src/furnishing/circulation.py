@@ -2,8 +2,10 @@
 
 from collections.abc import Set
 from dataclasses import dataclass
+from functools import cached_property
 
 from floor_analysis import RoomAnalysis
+from furnishing.connectivity import RoomBits
 from furnishing.model import FurnishingFloor, _walk
 from maze.basemap import Position
 
@@ -27,6 +29,26 @@ class OrdinaryNetwork:
     def missing(self) -> frozenset[Position]:
         return self.endpoints - self.reached
 
+    # This mapping and the endpoint masks belong to one immutable clear
+    # network. Actual shortest-path witnesses are still computed by BFS.
+    @cached_property
+    def bits(self) -> RoomBits:
+        return RoomBits(self.clear)
+
+    @cached_property
+    def root_bit(self) -> int:
+        return self.bits.bits.get(min(self.endpoints),0) if self.endpoints else 0
+
+    @cached_property
+    def required_mask(self) -> int:
+        return self.bits.encode(self.endpoints & self.clear)
+
+    def remaining_mask(self, footprint: Set[Position]) -> int:
+        return self.bits.all_mask & ~self.bits.encode(footprint & self.clear)
+
+    def reached_after(self, footprint: Set[Position]) -> frozenset[Position]:
+        return self.bits.decode(self.bits.component(self.remaining_mask(footprint),self.root_bit))
+
     def critical(self, point: Position) -> bool:
         """Would one occupant at a clear tile sever a necessary connection?"""
         if not self.connected or point not in self.reached:
@@ -35,8 +57,9 @@ class OrdinaryNetwork:
             return True
         if len(self.endpoints) < 2 or point not in self.witness:
             return False
-        reached, _ = _walk(min(self.endpoints), self.clear - {point})
-        return not self.endpoints.issubset(reached)
+        remaining = self.bits.all_mask & ~self.bits.bits[point]
+        reached = self.bits.component(remaining,self.root_bit,targets=self.required_mask)
+        return reached & self.required_mask != self.required_mask
 
 
 def ordinary_network(required: frozenset[Position], clear: frozenset[Position]) -> OrdinaryNetwork:
@@ -80,5 +103,8 @@ class RoomCirculation:
             return frozenset()
         if mechanical_reached is not None:
             return required - mechanical_reached
-        reached, _ = _walk(min(required), self.network.clear - footprint)
-        return required - reached.keys()
+        network = self.network
+        reached = network.bits.component(network.remaining_mask(footprint),network.root_bit,
+                                         targets=network.required_mask)
+        missing = network.required_mask & ~reached
+        return network.bits.decode(missing) if missing else frozenset()

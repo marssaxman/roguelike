@@ -6,7 +6,8 @@ from enum import Enum
 from math import ceil
 from numpy.random import default_rng
 
-from furnishing.circulation import endpoints, ordinary_network
+from furnishing.circulation import endpoints
+from furnishing.connectivity import RoomBits
 from furnishing.model import (
     Decision, Draw, FurnishingFloor, Kind, Layout, Placement,
     Rejection, Site, WeightedSite,
@@ -62,25 +63,54 @@ def requested_seats(site: Site, eating: float, quantile: float) -> int:
     return min(10, max(1, ceil(perimeter*(.35+.2*eating/(.5+eating)+.2*quantile))))
 
 
+class SeatAccess:
+    """Ordinary prefix masks shared across hypothetical assembly surfaces.
+
+    Potential seating needs a reachable component and endpoint survival,
+    rather than shortest distances or a particular circulation witness.
+    Chairs are excluded from the ordinary clear mask.
+    """
+
+    def __init__(self, floor: FurnishingFloor, room_id: int, occupied: frozenset[Position]) -> None:
+        room = floor.analysis.rooms[room_id]
+        self.tiles = room.tiles
+        self.bits = RoomBits(room.tiles)
+        self.required = endpoints(floor,room)
+        self.root_bit = self.bits.bits[min(self.required)] if self.required else 0
+        self.required_mask = self.bits.encode(self.required)
+        self.clear_mask = self.bits.encode(room.tiles - occupied)
+
+    def potential(self, site: Site) -> frozenset[Position]:
+        remaining = self.clear_mask & ~self.bits.encode(occupied_tiles(site) & self.tiles)
+        reached = self.bits.component(remaining,self.root_bit)
+        seats = frozenset(p for p in interaction_tiles(site)-self.required
+                          if self.bits.bits.get(p,0) & reached)
+        if len(self.required)<2 or reached & self.required_mask != self.required_mask:
+            # Match OrdinaryNetwork.critical for disconnected prefixes.
+            return seats
+        return frozenset(p for p in seats
+                         if self.bits.component(remaining & ~self.bits.bits[p],self.root_bit,
+                                                targets=self.required_mask) & self.required_mask
+                         == self.required_mask)
+
+
 def potential_seats(floor: FurnishingFloor, room_id: int, site: Site,
-                    occupied: frozenset[Position]) -> frozenset[Position]:
-    room = floor.analysis.rooms[room_id]
-    network = ordinary_network(endpoints(floor, room), room.tiles - occupied - occupied_tiles(site))
-    # A candidate in the reached component has a predecessor on a path to an endpoint.
-    # Removing the candidate still leaves that predecessor as an ordinary approach.
-    return frozenset(p for p in interaction_tiles(site) & network.reached - network.endpoints
-                     if not network.critical(p))
+                    occupied: frozenset[Position], access: SeatAccess | None = None) -> frozenset[Position]:
+    # A non-endpoint seat in the reached component has an ordinary approach
+    # (its predecessor). Its removal must also preserve required connections.
+    return (access or SeatAccess(floor,room_id,occupied)).potential(site)
 
 
 def feasible_assembly(state: RoomAccess, kind: AssemblyKind, checkpoint: Callable[[], None]) -> bool:
     primary = ASSEMBLY_PRIMARY[kind]
     occupied = frozenset(state.occupied)
+    access = SeatAccess(state.floor,state.room.id,occupied)
     for size in sizes_for(primary):
         checkpoint()
         for pose in poses_for(SizedOffering(0,primary,size)):
             for anchor in sorted(state.room.tiles - state.occupied.keys()):
                 site = state.inspect(primary,anchor,pose)
-                if isinstance(site,Site) and potential_seats(state.floor,state.room.id,site,occupied):
+                if isinstance(site,Site) and potential_seats(state.floor,state.room.id,site,occupied,access):
                     return True
     return False
 
@@ -94,16 +124,21 @@ def assembly_site(score: WeightedSite, potential: int, requested: int) -> Assemb
 def evaluate_assembly_poses(floor: FurnishingFloor, room_id: int, item: SizedOffering,
                             placed: Sequence[Placement], eating: float, seat_quantile: float,
                             rejected: PoseRejections | None = None,
-                            checkpoint: Callable[[], None] = lambda: None) -> list[AssemblySite]:
+                            checkpoint: Callable[[], None] = lambda: None, *,
+                            contexts: dict[int, RoomSpace] | None = None,
+                            access_contexts: dict[int, RoomAccess] | None = None,
+                            seat_access: SeatAccess | None = None) -> list[AssemblySite]:
     candidates = evaluate_poses(floor,item,placed,room_id=room_id,
-                                 rejected=rejected,checkpoint=checkpoint)
+                                 rejected=rejected,checkpoint=checkpoint,contexts=contexts,
+                                 access_contexts=access_contexts)
     occupied = frozenset(p for member in placed for p in occupied_tiles(member.site))
+    access = seat_access or SeatAccess(floor,room_id,occupied)
     result = []
     for index, candidate in enumerate(candidates):
         if index % 100 == 0:
             checkpoint()
         site = candidate.site
-        seats = potential_seats(floor,room_id,site,occupied)
+        seats = potential_seats(floor,room_id,site,occupied,access)
         if seats:
             result.append(assembly_site(candidate,len(seats),requested_seats(site,eating,seat_quantile)))
         elif rejected is not None:
@@ -128,11 +163,17 @@ def build_assembly(floor: FurnishingFloor, room_id: int, kind: AssemblyKind,
     nominal = SizedOffering(identity,primary,catalog[int(size_q*len(catalog))],size_q)
     evaluated: list[tuple[SizedOffering,list[AssemblySite],PoseRejections]] = []
     summaries = []
+    contexts: dict[int,RoomSpace] = {}
+    access_contexts: dict[int,RoomAccess] = {}
+    occupied = frozenset(p for member in placed for p in occupied_tiles(member.site))
+    access = SeatAccess(floor,room_id,occupied)
     for size in catalog:
         item = SizedOffering(identity,primary,size,size_q)
         rejected: PoseRejections = {}
         candidates = evaluate_assembly_poses(floor,room_id,item,placed,eating,seat_q,
-                                             rejected if observed else None,checkpoint)
+                                             rejected if observed else None,checkpoint,
+                                             contexts=contexts,access_contexts=access_contexts,
+                                             seat_access=access)
         evaluated.append((item,candidates,rejected))
         summaries.append(size_summary(size,1/len(catalog),candidates,assembly_quality))
     weights = size_weights(summaries)
@@ -173,13 +214,13 @@ def build_assembly(floor: FurnishingFloor, room_id: int, kind: AssemblyKind,
             if not isinstance(result,Site):
                 rejected_count += 1
                 continue
-            after = ordinary_network(network.endpoints,network.clear-{point})
-            if not all(chair_approachable(p,after.reached) for p in (*members,point)):
+            reached = network.reached_after({point})
+            if not all(chair_approachable(p,reached) for p in (*members,point)):
                 rejected_count += 1
                 continue
             matches = rectangular_matches(Kind.CHAIR,result,provisional,walkable_after(floor,provisional))
-            score = rectangular_score(floor,Kind.CHAIR,result,provisional,matches)
-            seats.append(replace(score,space=space.score(Placement(chair,result),state.candidate_reached)))
+            factors = space.score(Placement(chair,result),state.candidate_reached)
+            seats.append(rectangular_score(floor,Kind.CHAIR,result,provisional,matches,factors))
         if not seats:
             break
         quantile = float(default_rng([seed,index,5,member_index]).random())

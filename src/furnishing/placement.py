@@ -7,14 +7,14 @@ from statistics import mean
 from floor_analysis import FloorAnalysis, SIDES
 from furnishing.model import (
     Decision, Draw, FurnishingFloor, Kind, Layout, Offering, Placement, Site, SizeChoice,
-    SpatialInfluence, WeightedSite, Influence, WALL_KINDS,
+    SpatialInfluence, WeightedSite, Influence, WALL_KINDS, SpaceFactors,
 )
 from furnishing.geometry import (
     BedPose, DIRECTIONS, PoseRejections, RectSite, RoomAccess, SizedOffering, aligned_ends, interaction_tiles,
     legal_rectangular_sites, nearby_steps, occupied_tiles, size_of, sizes_for, walkable_after,
 )
 from furnishing.space import RoomSpace
-from furnishing.circulation import RoomCirculation
+from furnishing.connectivity import RoomBits
 from maze.basemap import Position
 
 AFFINITIES: Mapping[Kind, Mapping[Kind, float]] = {
@@ -108,11 +108,7 @@ def _select(candidates: Sequence[WeightedSite], draw: Draw) -> Decision:
 
 
 def footprint_perimeter(site: Site) -> frozenset[Position]:
-    if isinstance(site, RectSite):
-        x,y = site.position
-        return frozenset((x+dx,y+dy) for dx,dy in site.pose.perimeter_offsets)
-    x,y = site.position
-    return frozenset((x+dx,y+dy) for _,dx,dy in SIDES)
+    return site.perimeter
 
 
 def rectangular_architecture(floor: FurnishingFloor, kind: Kind, site: Site) -> tuple[tuple[str, float], ...]:
@@ -154,7 +150,7 @@ def footprint_proximity(analysis: FloorAnalysis, first: Site, second: Site) -> f
 
 
 def rectangular_matches(kind: Kind, site: Site, placed: Sequence[Placement],
-                        walkable: frozenset[Position], ) -> tuple[SpatialInfluence, ...]:
+                        walkable: frozenset[Position], bits: RoomBits | None = None) -> tuple[SpatialInfluence, ...]:
     matches = []
     if kind is Kind.CHAIR:
         for item in placed:
@@ -168,7 +164,13 @@ def rectangular_matches(kind: Kind, site: Site, placed: Sequence[Placement],
         ranges = [item for item in placed if item.offering.kind is Kind.RANGE]
         if ranges:
             starts = tuple(site.available) if isinstance(site, RectSite) else (site.working_face,)
-            distances = nearby_steps(starts, walkable - occupied_tiles(site))
+            if bits is None:
+                distances = nearby_steps(starts,walkable-occupied_tiles(site))
+            else:
+                remaining = bits.all_mask & ~bits.encode(occupied_tiles(site) & walkable)
+                sources = bits.encode(p for p in starts if p in walkable)
+                distances = bits.distances_to(remaining,sources,
+                                              (item.site.working_face for item in ranges),5)
             for item in ranges:
                 steps = distances.get(item.site.working_face)
                 if steps is not None:
@@ -182,12 +184,12 @@ def rectangular_matches(kind: Kind, site: Site, placed: Sequence[Placement],
 
 
 def rectangular_score(floor: FurnishingFloor, kind: Kind, site: Site, placed: Sequence[Placement],
-                      matches: Sequence[SpatialInfluence]) -> WeightedSite:
+                      matches: Sequence[SpatialInfluence], space: SpaceFactors | None = None) -> WeightedSite:
     return WeightedSite(site, rectangular_architecture(floor, kind, site),
                         affinity_influences(floor.analysis, kind, site, placed,
                                             AFFINITIES,
                                             site_proximity=footprint_proximity),
-                        strongest_spatial(matches))
+                        strongest_spatial(matches),space)
 
 
 RectObserver = Callable[[Decision, Sequence[WeightedSite], PoseRejections], None]
@@ -198,23 +200,24 @@ def evaluate_poses(floor: FurnishingFloor, offering: Offering, placed: Sequence[
                    rejected: PoseRejections | None = None,
                    checkpoint: Callable[[], None] | None = None,
                    contexts: dict[int, RoomSpace] | None = None,
-                   ordinary_contexts: dict[int, RoomCirculation] | None = None
+                   access_contexts: dict[int, RoomAccess] | None = None
                    ) -> list[WeightedSite]:
     spaces = contexts if contexts is not None else {}
-    factors = {}
+    candidates: list[WeightedSite] = []
+    walkable = walkable_after(floor, placed)
+    bits = (RoomBits(walkable) if offering.kind is Kind.WORKTABLE
+            and any(item.offering.kind is Kind.RANGE for item in placed) else None)
+
     def visit(state: RoomAccess, site: Site) -> None:
         if state.room.id not in spaces:
             spaces[state.room.id] = RoomSpace(state, placed)
-        factors[site] = spaces[state.room.id].score(Placement(offering, site), state.candidate_reached)
+        factors = spaces[state.room.id].score(Placement(offering, site), state.candidate_reached)
+        sources = rectangular_matches(offering.kind,site,placed,walkable,bits)
+        candidates.append(rectangular_score(floor,offering.kind,site,placed,sources,factors))
 
-    sites = legal_rectangular_sites(floor, offering, placed, room_id=room_id, rejected=rejected,
-                                    visit=visit, checkpoint=checkpoint,
-                                    ordinary_contexts=ordinary_contexts)
-    walkable = walkable_after(floor, placed)
-    matches = [rectangular_matches(offering.kind, site, placed, walkable) for site in sites]
-    candidates = [rectangular_score(floor, offering.kind, site, placed, sources)
-                  for site, sources in zip(sites, matches)]
-    candidates = [replace(candidate, space=factors[candidate.site]) for candidate in candidates]
+    legal_rectangular_sites(floor, offering, placed, room_id=room_id, rejected=rejected,
+                            visit=visit, checkpoint=checkpoint,
+                            access_contexts=access_contexts)
     return candidates
 
 
@@ -253,12 +256,12 @@ def place_offering(floor: FurnishingFloor, draw: Draw, *,
     quantile = offering.size_quantile if isinstance(offering, SizedOffering) else None
     choices: tuple[SizeChoice, ...] = ()
     contexts: dict[int, RoomSpace] = {}
-    ordinary_contexts: dict[int, RoomCirculation] = {}
+    access_contexts: dict[int, RoomAccess] = {}
 
     def evaluate(item: Offering, rejected: PoseRejections | None) -> list[WeightedSite]:
         return evaluate_poses(floor, item, initial, room_id=room_id,
                               rejected=rejected, checkpoint=checkpoint, contexts=contexts,
-                              ordinary_contexts=ordinary_contexts)
+                              access_contexts=access_contexts)
 
     rejected: PoseRejections | None = {} if observer else None
     if quantile is not None and len(catalog) > 1:
