@@ -5,18 +5,15 @@ from time import perf_counter
 
 from floor_analysis import FloorAnalysis
 from furnishing.activities import ActivityVector, RealizedActivities, assess_activities
-from furnishing.assemblies import AssemblyKind
+from furnishing.assemblies import FurnitureAssembly
 from furnishing.geometry import RectSite, SizedOffering, size_of
-from furnishing.inventory import InventoryDecision, InventorySettings, furnish_room
+from furnishing.inventory import InventorySettings, furnish_room
 from furnishing.model import FurnishingFloor, Placement, Site, prepare_floor
 from furnishing.planning import allocate_activities
 from generation_seeds import GenerationSeeds, Stream
 
 
-@dataclass(frozen=True)
-class FurnitureAssembly:
-    kind: AssemblyKind
-    members: tuple[int, ...]
+FURNISHING_REVISION = 2
 
 
 @dataclass(frozen=True)
@@ -61,16 +58,12 @@ def physical_placement(item: Placement) -> Placement:
 
 def furnish_assigned_room(floor: FurnishingFloor, room_id: int, intended: ActivityVector, seed: int, *,
                           timing: Callable[[float,float],None] | None = None) -> FurnishedRoom:
-    assemblies: list[FurnitureAssembly] = []
-    def record_assembly(decision: InventoryDecision) -> None:
-        if isinstance(decision.selected,AssemblyKind):
-            assemblies.append(FurnitureAssembly(decision.selected,tuple(p.offering.id for p in decision.members)))
     start = perf_counter() if timing else 0.
-    layout,terminal = furnish_room(floor,room_id,InventorySettings(intended,seed),observer=record_assembly,
+    layout,terminal = furnish_room(floor,room_id,InventorySettings(intended,seed),
                                    retain_decisions=False)
     generated = perf_counter() if timing else 0.
     room = FurnishedRoom(room_id,intended,seed,tuple(map(physical_placement,layout.placements)),
-                         tuple(assemblies),terminal.reason)
+                         layout.assemblies,terminal.reason)
     if timing:
         timing(generated-start,perf_counter()-generated)
     return room

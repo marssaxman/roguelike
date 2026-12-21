@@ -63,10 +63,10 @@ class ProductionVocabularyTests(TestCase):
         self.assertEqual(result.storage_facilities,1)
         state = RoomAccess(floor,room,items)
         self.assertEqual(state.free,state.reached)
-        self.assertTrue(state.ordinary.network.connected)
+        self.assertEqual(state.ordinary_clear,state.ordinary_reached)
 
     def test_wall_support_and_bed_head_preference(self) -> None:
-        from furnishing.placement import rectangular_architecture
+        from furnishing.catalogue import rectangular_architecture
         floor = fixture(11,9)
         room = floor.analysis.rooms[1]
         state = RoomAccess(floor,room,())
@@ -83,7 +83,7 @@ class ProductionVocabularyTests(TestCase):
         self.assertEqual(dict(rectangular_architecture(floor,Kind.BED,against))["head against wall"],2.)
         self.assertEqual(dict(rectangular_architecture(floor,Kind.BED,interior))["head against wall"],1.)
 
-    def test_mechanically_passable_chair_reduces_comfortable_frontage(self) -> None:
+    def test_chair_reduces_comfortable_frontage(self) -> None:
         floor = fixture(11,9)
         room = floor.analysis.rooms[1]
         settee = RoomAccess(floor,room,()).inspect(Kind.SETTEE,(3,9),Pose(3,1,"south"))
@@ -96,4 +96,4 @@ class ProductionVocabularyTests(TestCase):
         self.assertEqual(assess_activities(floor,1,items).comfortable_seats,2)
         state = RoomAccess(floor,room,items)
         self.assertEqual(state.free,state.reached)
-        self.assertTrue(state.ordinary.network.connected)
+        self.assertEqual(state.ordinary_clear,state.ordinary_reached)

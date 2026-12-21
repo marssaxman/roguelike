@@ -100,7 +100,7 @@ venv/bin/python tower_lab.py --scenario narrow --inventory-seed 29 --activities 
 
 See [Tower Lab](tower-lab.md) for controls, observation and replay, and
 [Local furnishing](local-furnishing.md) for the technical reference and
-public Python interface. [Project handoff](project-handoff.md) records
+public Python interface. [Production verification](furnishing-verification.md) and the [performance baseline](furnishing-performance.md) give commands for deterministic tower comparisons and headless benchmarks. [Project handoff](project-handoff.md) records
 the next investigation.
 
 The annotated local Git tag `local-furnishing-research` identifies the

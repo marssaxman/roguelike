@@ -1,14 +1,14 @@
 # Tower of Bob — project handoff
 
-*December 2026 · Production furnishing engine consolidation*
+*December 2026 · Placement catalogue consolidation*
 
 Mars and Malcolm are making a turn-based roguelike about burglarizing Bob's magnificent ten-story castle, stealing his life savings and getting back out. The original game already has a playable round trip. Keep Malcolm's jokes, Bob's objections and the pleasure of getting away with something. The Amulet of Yendor currently stands in for the life savings. Malcolm gets a say in what Bob's finances actually consist of.
 
-**Resume with production furnishing performance and gameplay integration.** The selected room-local engine and H2 floor activity planner are callable production components. The legacy game generator is still active. Review the [production engine](furnishing-engine.md), [equivalence checks](furnishing-verification.md) and [performance findings](furnishing-performance.md) before optimizing or connecting the new physical records to gameplay.
+**Resume with game-world furniture integration.** The selected room-local engine and H2 floor activity planner are callable production components. The legacy game generator is still active. Review the [production engine](furnishing-engine.md), [equivalence checks](furnishing-verification.md) and [performance findings](furnishing-performance.md) before connecting the new physical records to gameplay.
 
 ## Where we left the work
 
-The `furnished-tower` working tree consolidates the eight-activity production engine and Tower Lab. Four activity-distribution experiments selected H2, the exposure-weighted sequential immediate-adjacency lottery; the full research record remains in the activity-lab reference. The earlier `furnishing` branch contained the consolidated local furnishing engine. The completed research is archived on
+The `furnished-tower` working tree now consolidates the selected placement catalogue, the stronger all-bare-floor ordinary connectivity invariant, the eight-activity production engine and Tower Lab. The placement-lab archive retains the paired review and performance experiments. The corrected catalogue reference was reproduced exactly across ten towers. Four activity-distribution experiments selected H2, the exposure-weighted sequential immediate-adjacency lottery; the full research record remains in the activity-lab reference. The earlier `furnishing` branch contained the consolidated local furnishing engine. The completed research is archived on
 `furnishing-lab`, at the annotated tag `local-furnishing-research`
 (`fe16e1e`). The full sensitivity cohort and additional targeted inputs
 matched exactly during consolidation. Production integration remains a
@@ -17,7 +17,7 @@ snapshot before assuming what is in the game.
 
 Read these in order if time is short.
 
-1. [Local furnishing and emergent inventory](local-furnishing.md) is the technical reference. Section 11 has the implementation map, entry points and replay details.
+1. [Local furnishing and emergent inventory](local-furnishing.md) is the technical reference. It describes the selected placement catalogue, demand model and legality.
 2. [From intended activities to a living household](activity-furnishing.md) explains the two scales of generation. Its example matrix predates the final offering vocabulary. Use the local reference for actual coefficients.
 3. [A household worth burgling](household.md) describes the playable destination, including the cook, guard, food, doors and loot.
 
@@ -44,17 +44,16 @@ The selected mechanism is the default implementation. From the repository root, 
 venv/bin/python tower_lab.py --scenario narrow --inventory-seed 29 --activities 0 1 0 0
 ```
 
-- Draw the next offering or STOP from activity demand, outstanding needs, satisfaction, repetition and available space. Then choose size and placement. A hundred legal chair positions do not give chairs a hundred votes.
-- Dining sets and writing stations are coordinated acquisitions. Their tables, desks and chairs remain ordinary individual objects. Independent worktables and chairs are still useful.
-- Preserve adaptive chair-free connections among all necessary openings and landings. The original route remains a soft preference. Keep clearance and spatial affinities. Leave the extra in-use penalty and 3×3 openness preference disabled.
-- Eating no longer requests an independent worktable. Writing still can. We accepted one known oversized-table failure to preserve the possibility of a library with an enormous reference table where somebody might also eat lunch.
-- Evaluate the resulting room without consulting its intentions or assembly labels. A chair shared between two surfaces offers alternatives to one person. It cannot seat two people at once.
+- Draw the next offering or STOP from activity demand, outstanding needs, repetition and available space. Retry infeasible offerings without committing demand. Select size and placement using a lazy catalogue, reverse exclusion indices and bounded local influence fields.
+- Dining sets and writing stations are transactional acquisitions. Their tables, desks and chairs remain ordinary individual objects.
+- Preserve ordinary cardinal access to every unoccupied floor tile through every required opening approach and landing. Chairs obstruct ordinary movement while retaining their seating interactions. The original architectural route remains a soft preference.
+- Evaluate the resulting room independently of its intentions or assembly labels. A chair shared between two surfaces offers alternatives to one person. It cannot seat two people at once.
 
 [Experiment five](https://github.com/marssaxman/roguelike/blob/fe16e1ea5fe1793ee8b656e9836c46cdcfa5014b/docs/furnishing-experiment-5-results.md) settled circulation. [Experiment six](https://github.com/marssaxman/roguelike/blob/fe16e1ea5fe1793ee8b656e9836c46cdcfa5014b/docs/furnishing-experiment-6-results.md) established the inventory loop. [Experiment seven's final review](https://github.com/marssaxman/roguelike/blob/fe16e1ea5fe1793ee8b656e9836c46cdcfa5014b/docs/furnishing-experiment-7-results.md#final-joint-review-and-matrix-sensitivity) records the matrix decision. The archived checkout retains case-ID replay. In particular, E7-059 and E7-M059-E0 are different runs.
 
 ## Next engineering milestone
 
-The production planner, final physical records and independent evaluator are ready for integration. Measure and improve the cost of generation using the verified reference cohort before connecting physical objects to the existing game. Keep the legacy gameplay generator active until furniture placement, movement and rendering integration are deliberately addressed. Preserve exact selection semantics when optimizing. Population derived from realized affordances, household schedules and tower-wide distribution remain later investigations.
+The production planner, final physical records and independent evaluator are ready for integration. The catalogue consolidation and fresh performance baseline are complete. Connect physical placements to the game world, with explicit movement and interaction semantics and an appropriate gameplay generator revision at that milestone. Keep the legacy gameplay generator active until furniture placement, movement and rendering integration are deliberately addressed. Preserve exact selection semantics when optimizing. Population derived from realized affordances, household schedules and tower-wide distribution remain later investigations.
 
 ## How we work together
 

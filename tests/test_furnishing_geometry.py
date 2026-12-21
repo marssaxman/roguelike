@@ -3,8 +3,8 @@ from unittest import TestCase
 from floor_analysis import analyze_floor
 from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Rejection, Site, prepare_floor
 from furnishing.geometry import (
-    Pose, RectSite, RejectedPose, SizedOffering, inspect_pose, legal_rectangular_sites,
-    occupied_tiles, poses_for, required_tiles, usable_interactions, walkable_after,
+    Pose, RectSite, RejectedPose, SizedOffering, RoomAccess,
+    occupied_tiles, poses_for, required_tiles, usable_interactions,
 )
 from furnishing.model import _walk
 from maze.basemap import Builder
@@ -30,6 +30,18 @@ def fixture(width: int = 11, height: int = 7) -> FurnishingFloor:
     return prepare_floor(analyze_floor(base))
 
 
+def inspect_pose(floor: FurnishingFloor, offering: Offering, placed: tuple[Placement,...],
+                 anchor: tuple[int,int], pose: Pose) -> Site | RejectedPose:
+    return RoomAccess(floor,floor.analysis.rooms[1],placed).inspect(offering.kind,anchor,pose)
+
+
+def legal_rectangular_sites(floor: FurnishingFloor, offering: Offering, placed: tuple[Placement,...]) -> list[Site]:
+    # Independent coordinate enumeration for geometry tests only.
+    state=RoomAccess(floor,floor.analysis.rooms[1],placed)
+    return [site for anchor in state.room.tiles for pose in poses_for(offering)
+            if isinstance(site:=state.inspect(offering.kind,anchor,pose),Site)]
+
+
 class RectangleGeometryTests(TestCase):
     def test_table_footprint_and_symmetry(self) -> None:
         floor = fixture()
@@ -39,7 +51,7 @@ class RectangleGeometryTests(TestCase):
         assert isinstance(site, RectSite)
         self.assertEqual(len(site.occupied), 16)
         self.assertEqual(len(site.interactions), 20)
-        self.assertEqual(len(site.available), 20)
+        self.assertEqual(len(usable_interactions(floor, site, floor.analysis.rooms[1].tiles)), 20)
         self.assertEqual(required_tiles(site), frozenset())
         self.assertTrue(all(s.pose == Pose(8, 2) for s in legal_rectangular_sites(floor, offering, ()) if isinstance(s, RectSite)))
         self.assertEqual(poses_for(SizedOffering(1, Kind.WORKTABLE)), (Pose(),))
@@ -56,7 +68,7 @@ class RectangleGeometryTests(TestCase):
         self.assertIsInstance(shifted, Site)
         assert isinstance(shifted, Site)
         all_placed = (*placed, Placement(desk, shifted))
-        reached = set(_walk(floor.analysis.arrival, walkable_after(floor, all_placed))[0])
+        reached = set(_walk(floor.analysis.arrival, floor.walkable-{p for item in all_placed if item.offering.kind is not Kind.CHAIR for p in occupied_tiles(item.site)})[0])
         self.assertTrue(usable_interactions(floor, site, reached))
         self.assertNotIn(site.working_face, reached)
 

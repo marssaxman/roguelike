@@ -1,6 +1,5 @@
 """Room-local ordinary circulation, independent of mechanical furnishing access."""
 
-from collections.abc import Set
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -23,6 +22,7 @@ class OrdinaryNetwork:
 
     @property
     def connected(self) -> bool:
+        """Endpoint connectivity used by the interaction-conflict evaluator."""
         return self.endpoints.issubset(self.reached)
 
     @property
@@ -42,12 +42,6 @@ class OrdinaryNetwork:
     @cached_property
     def required_mask(self) -> int:
         return self.bits.encode(self.endpoints & self.clear)
-
-    def remaining_mask(self, footprint: Set[Position]) -> int:
-        return self.bits.all_mask & ~self.bits.encode(footprint & self.clear)
-
-    def reached_after(self, footprint: Set[Position]) -> frozenset[Position]:
-        return self.bits.decode(self.bits.component(self.remaining_mask(footprint),self.root_bit))
 
     def critical(self, point: Position) -> bool:
         """Would one occupant at a clear tile sever a necessary connection?"""
@@ -75,36 +69,3 @@ def ordinary_network(required: frozenset[Position], clear: frozenset[Position]) 
             point = previous[point]
     return OrdinaryNetwork(required, clear, frozenset(reached), frozenset(witness))
 
-
-@dataclass(frozen=True)
-class RoomCirculation:
-    """One pre-offering ordinary graph, reusable across sizes and orientations."""
-
-    network: OrdinaryNetwork
-
-    @classmethod
-    def prepare(cls, floor: FurnishingFloor, room: RoomAnalysis,
-                occupied: Set[Position]) -> "RoomCirculation":
-        network = ordinary_network(endpoints(floor, room), room.tiles - occupied)
-        return cls(network)
-
-    @property
-    def invalid(self) -> frozenset[Position]:
-        return self.network.missing
-
-    def missing_after(self, footprint: frozenset[Position],
-                      mechanical_reached: Set[Position] | None = None) -> frozenset[Position]:
-        required = self.network.endpoints
-        if self.invalid:
-            return self.invalid
-        if required & footprint:
-            return required & footprint
-        if len(required) <= 1 or not self.network.witness & footprint:
-            return frozenset()
-        if mechanical_reached is not None:
-            return required - mechanical_reached
-        network = self.network
-        reached = network.bits.component(network.remaining_mask(footprint),network.root_bit,
-                                         targets=network.required_mask)
-        missing = network.required_mask & ~reached
-        return network.bits.decode(missing) if missing else frozenset()

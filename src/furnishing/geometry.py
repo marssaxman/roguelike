@@ -1,15 +1,15 @@
 """Furniture dimensions, poses and mechanical and ordinary placement legality."""
 
 from collections import deque
-from collections.abc import Callable, Sequence, Set
-from dataclasses import dataclass, field
+from collections.abc import Sequence, Set
+from dataclasses import dataclass
 from functools import cached_property
 from itertools import product
 
-from furnishing.circulation import RoomCirculation, endpoints
+from furnishing.circulation import endpoints
 from furnishing.connectivity import RoomBits
 from floor_analysis import RoomAnalysis, SIDES
-from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Rejection, Site, WALL_KINDS, _walk, _wall_faces
+from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Rejection, Site, WALL_KINDS, _wall_faces
 from maze.basemap import Position
 
 TABLE_SIZES = ((1, 1), (1, 2), (1, 3), (1, 4), (1, 6), (1, 8), (2, 3), (2, 4), (2, 6), (2, 8))
@@ -25,7 +25,6 @@ DIRECTIONS = {side: (dx, dy) for side, dx, dy in SIDES}
 @dataclass(frozen=True)
 class SizedOffering(Offering):
     size: tuple[int, int] = (1, 1)
-    size_quantile: float | None = None
 
     def __post_init__(self) -> None:
         if self.size not in sizes_for(self.kind):
@@ -70,16 +69,6 @@ class Pose:
         dx, dy = DIRECTIONS[self.back]
         return frozenset((x-dx,y-dy) for x,y in self.offsets if (x-dx,y-dy) not in self.offsets)
 
-    @cached_property
-    def slot_offsets(self) -> tuple[tuple[Position,Position], ...]:
-        """Ordered relative interaction positions and their outward directions."""
-        return tuple((p,(dx,dy)) for p in sorted(self.front_offsets) for _,dx,dy in SIDES
-                     if (p[0]-dx,p[1]-dy) in self.offsets)
-
-    @cached_property
-    def withdrawal_offsets(self) -> tuple[tuple[Position,Position], ...]:
-        return tuple((p,(p[0]+dx,p[1]+dy)) for p,(dx,dy) in self.slot_offsets)
-
     def footprint(self, anchor: Position) -> frozenset[Position]:
         x,y = anchor
         return frozenset((x+dx,y+dy) for dx,dy in self.offsets)
@@ -118,8 +107,6 @@ def poses_for(offering: Offering) -> tuple[Pose, ...]:
 @dataclass(frozen=True)
 class RectSite(Site):
     pose: Pose
-    # Reachable positions at this draw. Later placement may change table access.
-    available: frozenset[Position] = field(default_factory=frozenset)
 
     @cached_property
     def occupied(self) -> frozenset[Position]:
@@ -134,24 +121,13 @@ class RectSite(Site):
         x,y = self.position
         return frozenset((x+dx,y+dy) for dx,dy in self.pose.perimeter_offsets)
 
-    @cached_property
-    def interaction_slots(self) -> tuple[tuple[Position,Position], ...]:
-        x,y = self.position
-        return tuple(((x+dx,y+dy),direction) for (dx,dy),direction in self.pose.slot_offsets)
-
-    @cached_property
-    def clearance_slots(self) -> tuple[tuple[Position,Position], ...]:
-        x,y = self.position
-        return tuple(((x+dx,y+dy),(x+bx,y+by))
-                     for (dx,dy),(bx,by) in self.pose.withdrawal_offsets)
-
     @classmethod
     def inspected(cls, room_id: int, anchor: Position, working_face: Position, pose: Pose,
-                  available: frozenset[Position], footprint: frozenset[Position],
+                  footprint: frozenset[Position],
                   interactions: frozenset[Position]) -> "RectSite":
         # Inspection already computed these immutable geometric values.
         # Populate the cached properties without adding serialized fields.
-        site = cls(room_id,anchor,working_face,pose,available)
+        site = cls(room_id,anchor,working_face,pose)
         site.__dict__["occupied"] = footprint
         site.__dict__["interactions"] = interactions
         return site
@@ -175,25 +151,6 @@ def is_flexible_table(site: Site) -> bool:
     return isinstance(site, RectSite) and not wall_backed(site.pose)
 
 
-def aligned_ends(first: Site, second: Site) -> bool:
-    """Two wall-backed cases abut end-to-end on one continuous supporting line."""
-    if not isinstance(first, RectSite) or not isinstance(second, RectSite):
-        return False
-    back = first.pose.back
-    if not wall_backed(first.pose) or not wall_backed(second.pose) or back != second.pose.back or first.room_id != second.room_id:
-        return False
-    ax,ay = first.position
-    bx,by = second.position
-    if back in ("north", "south"):
-        return ay == by and (ax+first.pose.width == bx or bx+second.pose.width == ax)
-    return ax == bx and (ay+first.pose.height == by or by+second.pose.height == ay)
-
-
-def walkable_after(floor: FurnishingFloor, placed: Sequence[Placement]) -> frozenset[Position]:
-    return floor.walkable - frozenset(tile for item in placed if item.offering.kind is not Kind.CHAIR
-                                      for tile in occupied_tiles(item.site))
-
-
 def usable_interactions(floor: FurnishingFloor, site: Site, reachable: set[Position] | frozenset[Position]) -> frozenset[Position]:
     cells = interaction_tiles(site) & reachable & floor.analysis.rooms[site.room_id].tiles
     return cells - floor.landings if is_flexible_table(site) else cells
@@ -209,8 +166,7 @@ class RejectedPose:
 class RoomAccess:
     """Fixed requirements and flexible table capabilities for one draw in a room."""
 
-    def __init__(self, floor: FurnishingFloor, room: RoomAnalysis, placed: Sequence[Placement],
-                 ordinary: RoomCirculation | None = None) -> None:
+    def __init__(self, floor: FurnishingFloor, room: RoomAnalysis, placed: Sequence[Placement]) -> None:
         self.floor = floor
         self.room = room
         local = [item for item in placed if item.site.room_id == room.id]
@@ -219,10 +175,7 @@ class RoomAccess:
                     for point in occupied_tiles(item.site)}
         self.free = room.tiles - blockers
         self.endpoints = endpoints(floor, room)
-        self.soft_route = self.endpoints | (frozenset(floor.lane) & room.tiles)
-        self.protected = self.endpoints
         self.required = self.endpoints
-        self.ordinary = ordinary or RoomCirculation.prepare(floor, room, self.occupied.keys())
         self.faces = {point: item.offering.id for item in local for point in required_tiles(item.site)}
         self.required |= self.faces.keys()
         self.tables = tuple((item.offering.id, interaction_tiles(item.site) - floor.landings)
@@ -233,10 +186,15 @@ class RoomAccess:
         self.root_bit = self.bits.bits.get(self.root,0) if self.root is not None else 0
         reached_mask = self.bits.component(self.free_mask,self.root_bit)
         self.reached = self.free if reached_mask == self.free_mask else self.bits.decode(reached_mask)
-        self.candidate_reached: Set[Position] = self.reached
         self.valid_mechanical = (self.root is not None and self.required.issubset(self.reached)
                                  and len(self.reached) == len(self.free))
-        self.invalid_ordinary = self.ordinary.invalid
+        self.ordinary_clear = room.tiles - self.occupied.keys()
+        self.ordinary_mask = self.bits.encode(self.ordinary_clear)
+        self.ordinary_root = self.bits.bits[min(self.endpoints)] if self.endpoints else 0
+        ordinary_component = self.bits.component(self.ordinary_mask, self.ordinary_root)
+        self.ordinary_reached = (self.ordinary_clear if ordinary_component == self.ordinary_mask
+                                 else self.bits.decode(ordinary_component))
+        self.invalid_ordinary = (self.endpoints | self.ordinary_clear) - self.ordinary_reached
         self.wall_faces = _wall_faces(room)
         self.support: dict[Pose, frozenset[Position]] = {}
 
@@ -248,8 +206,26 @@ class RoomAccess:
                 for i in range(len(run.tiles)-length+1))
         return self.support[pose]
 
+    def _ordinary_failure(self, footprint: frozenset[Position],
+                          mechanical: Set[Position] | None = None) -> RejectedPose | None:
+        """All bare floor must stay connected even when chairs block travel."""
+        if mechanical is None:
+            mask = self.ordinary_mask & ~self.bits.encode(footprint)
+            component = self.bits.component(mask, self.ordinary_root)
+            if component == mask:
+                return None
+            lost = self.bits.decode(mask & ~component)
+        else:
+            # With no existing chairs, the mechanical flood used the same graph.
+            lost = self.ordinary_clear - footprint - mechanical
+        missing = self.endpoints & lost
+        if missing:
+            return RejectedPose(Rejection.BLOCKS_CIRCULATION, min(missing))
+        if lost:
+            return RejectedPose(Rejection.ISOLATES_FLOOR, min(lost))
+        return None
+
     def inspect(self, kind: Kind, anchor: Position, pose: Pose) -> Site | RejectedPose:
-        self.candidate_reached = self.reached
         footprint = pose.footprint(anchor)
         outside = footprint - self.room.tiles
         if outside:
@@ -270,13 +246,10 @@ class RoomAccess:
         if kind is Kind.CHAIR:
             if anchor not in self.reached:
                 return RejectedPose(Rejection.UNREACHABLE_SEAT, anchor)
-            missing = self.ordinary.missing_after(footprint)
-            if missing:
-                return RejectedPose(Rejection.BLOCKS_CIRCULATION, min(missing))
+            failure = self._ordinary_failure(footprint)
+            if failure:
+                return failure
             return Site(self.room.id, anchor, anchor)
-        protected = footprint & self.protected
-        if protected:
-            return RejectedPose(Rejection.PROTECTED, min(protected))
         faces = footprint.intersection(self.faces)
         if faces:
             point = min(faces)
@@ -310,7 +283,6 @@ class RoomAccess:
         # the exact component. Decode only on a disconnected candidate, so
         # the original, ordered rejection checks still identify its witness.
         reached = remaining if reached_mask == remaining_mask else self.bits.decode(reached_mask)
-        self.candidate_reached = reached
         missing = self.required - reached
         if missing:
             point = min(missing)
@@ -324,65 +296,16 @@ class RoomAccess:
         if not available:
             return RejectedPose(Rejection.UNREACHABLE_FACE, min(possible, default=anchor))
         # With no prior chairs, the mechanical flood already used the all-clear graph.
-        mechanical = reached if self.free == self.ordinary.network.clear else None
-        missing = self.ordinary.missing_after(footprint, mechanical)
-        if missing:
-            return RejectedPose(Rejection.BLOCKS_CIRCULATION, min(missing))
-        # The mechanical flood already covers every traversable tile,
-        # including chairs. A successful ordinary endpoint check can
-        # still leave an inaccessible pocket of otherwise walkable floor.
+        mechanical = reached if self.free == self.ordinary_clear else None
+        failure = self._ordinary_failure(footprint, mechanical)
+        if failure:
+            return failure
         if len(reached) != len(remaining):
             return RejectedPose(Rejection.ISOLATES_FLOOR, min(remaining - reached))
         if kind in (Kind.WORKTABLE, Kind.BOOKCASE, Kind.BED, Kind.BATHTUB, Kind.SETTEE, Kind.CHEST):
             return RectSite.inspected(self.room.id, anchor, min(available), pose,
-                                      frozenset(available), footprint, interactions)
+                                      footprint, interactions)
         return Site(self.room.id, anchor, min(available))
-
-
-PoseRejections = dict[tuple[Position, Pose], Rejection]
-
-
-def legal_rectangular_sites(floor: FurnishingFloor, offering: Offering, placed: Sequence[Placement], *,
-                            room_id: int | None = None,
-                            rejected: PoseRejections | None = None,
-                            visit: Callable[[RoomAccess, Site], None] | None = None,
-                            checkpoint: Callable[[], None] | None = None,
-                            access_contexts: dict[int, RoomAccess] | None = None) -> tuple[Site, ...]:
-    sites: list[Site] = []
-    poses = poses_for(offering)
-    for rid, room in sorted(floor.analysis.rooms.items()):
-        if room_id is not None and rid != room_id:
-            continue
-        if checkpoint:
-            checkpoint()
-        state = access_contexts.get(rid) if access_contexts is not None else None
-        if state is None:
-            state = RoomAccess(floor,room,placed)
-            if access_contexts is not None:
-                access_contexts[rid] = state
-        for anchor in sorted(room.tiles):
-            for pose in poses:
-                # Supported wall windows sharply reduce shelf enumeration when no
-                # rejection grid is requested.
-                if rejected is None and wall_backed(pose) and anchor not in state.supported_anchors(pose):
-                    continue
-                result = state.inspect(offering.kind, anchor, pose)
-                if isinstance(result, RejectedPose):
-                    if rejected is not None:
-                        rejected[anchor, pose] = result.reason
-                else:
-                    sites.append(result)
-                    if visit:
-                        visit(state, result)
-    return tuple(sites)
-
-
-def inspect_pose(floor: FurnishingFloor, offering: Offering, placed: Sequence[Placement],
-                 anchor: Position, pose: Pose, room_id: int | None = None) -> Site | RejectedPose:
-    for rid, room in floor.analysis.rooms.items():
-        if anchor in room.tiles and (room_id is None or rid == room_id):
-            return RoomAccess(floor, room, placed).inspect(offering.kind, anchor, pose)
-    return RejectedPose(Rejection.OUTSIDE_ROOM, anchor)
 
 
 def nearby_steps(starts: Sequence[Position], walkable: frozenset[Position],

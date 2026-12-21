@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from furnishing.circulation import RoomCirculation, endpoints, ordinary_network
+from furnishing.circulation import endpoints, ordinary_network
 from furnishing.model import Kind, Placement, Rejection, Site, _walk
 from furnishing.geometry import Pose, RectSite, RejectedPose, RoomAccess, SizedOffering, occupied_tiles
 from furnishing.use import ordinary_use
@@ -52,15 +52,8 @@ class CirculationTests(TestCase):
         floor=geometry.floor
         room=floor.analysis.rooms[1]
         for occupied in (frozenset(), frozenset({(2,2),(3,8),(7,10)})):
-            state=RoomCirculation.prepare(floor,room,occupied)
-            self.assertFalse(state.invalid)
-            for anchor in room.tiles:
-                for pose in (Pose(),Pose(1,3),Pose(2,4)):
-                    footprint=pose.footprint(anchor)
-                    if not footprint <= state.network.clear:
-                        continue
-                    expected=state.network.endpoints - _walk(min(state.network.endpoints),state.network.clear-footprint)[0].keys()
-                    self.assertEqual(bool(state.missing_after(footprint)),bool(expected))
-            for tile in state.network.clear:
-                critical=not state.network.endpoints.issubset(_walk(min(state.network.endpoints),state.network.clear-{tile})[0])
-                self.assertEqual(state.network.critical(tile),critical)
+            network=ordinary_network(endpoints(floor,room),room.tiles-occupied)
+            self.assertTrue(network.connected)
+            for tile in network.clear:
+                critical=not network.endpoints.issubset(_walk(min(network.endpoints),network.clear-{tile})[0])
+                self.assertEqual(network.critical(tile),critical)

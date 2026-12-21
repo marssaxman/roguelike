@@ -6,15 +6,15 @@ furnish_room interface supports Tower Lab and room-local experimentation.
 """
 
 from furnishing.activities import ActivityDemand, ActivityVector, PhysicalOpportunity, RealizedActivities, assess_activities
-from furnishing.inventory import InventoryDecision, InventorySettings, furnish_room
-from furnishing.model import FurnishingFloor, Kind, Layout, Offering, Placement, Site, prepare_floor
+from furnishing.inventory import InventoryDecision, InventorySettings, Layout, furnish_room
+from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Site, prepare_floor
 from furnishing.geometry import BedPose, Pose, RectSite, SizedOffering, occupied_tiles, interaction_tiles
 from furnishing.assemblies import AssemblyKind
 from furnishing.planning import allocate_activities, analyze_exposure, RoomGraph, RoomExposure, AllocationDraw
-from furnishing.floor import FurnishedFloor, FurnishedRoom, FurnitureAssembly, furnish_floor, furnish_assigned_room, room_seed
+from furnishing.floor import FURNISHING_REVISION, FurnishedFloor, FurnishedRoom, FurnitureAssembly, furnish_floor, furnish_assigned_room, room_seed
 
 __all__ = [
-    "ActivityVector", "FurnishingFloor", "InventoryDecision", "InventorySettings",
+    "FURNISHING_REVISION", "ActivityVector", "FurnishingFloor", "InventoryDecision", "InventorySettings",
     "Kind", "Layout", "Offering", "Placement", "Site", "Pose", "RectSite", "SizedOffering",
     "AssemblyKind", "RealizedActivities", "assess_activities", "occupied_tiles", "interaction_tiles",
     "furnish_room", "prepare_floor", "BedPose", "ActivityDemand", "PhysicalOpportunity",

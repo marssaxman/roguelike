@@ -48,23 +48,3 @@ class RoomBits:
             reached = expanded
         return reached
 
-
-    def distances_to(self, remaining: int, starts: int, targets: Iterable[Position],
-                     radius: int) -> dict[Position,int]:
-        """Cardinal distances to the requested cells, within the given radius."""
-        outstanding = {p:self.bits[p] for p in targets if p in self.bits}
-        distances = {}
-        reached = remaining & starts
-        stride = self.stride
-        for distance in range(radius+1):
-            for point,bit in tuple(outstanding.items()):
-                if bit & reached:
-                    distances[point] = distance
-                    del outstanding[point]
-            if not outstanding:
-                break
-            expanded = reached | (((reached<<1)|(reached>>1)|(reached<<stride)|(reached>>stride)) & remaining)
-            if expanded == reached:
-                break
-            reached = expanded
-        return distances

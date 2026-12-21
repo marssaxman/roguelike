@@ -1,5 +1,7 @@
 # What belongs here? Emergent inventory, open space and formality
 
+The discussion below records design exploration. The [selected placement catalogue](local-furnishing.md) is the current implementation.
+
 *Design exploration for Tower of Bob. Companion to [Emergence](emergence.md) and [Furnishing](furnishing.md). This records the hypotheses that motivated the completed furnishing investigation and ideas for future catalog and formality work.*
 
 The local furnishing experiments are complete. See [the selected working configuration](local-furnishing.md) for the accepted room-local mechanism and independent opportunity assessment. The following is the earlier design exploration.

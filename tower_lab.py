@@ -19,19 +19,19 @@ from tcod.sdl.video import Window, new_window
 
 from furnishing.activities import ACTIVITIES, activity_vector
 from furnishing.inventory import InventorySettings
-from furnishing.assemblies import ASSEMBLY_PRIMARY, AssemblyKind, AssemblySite
+from furnishing.assemblies import ASSEMBLY_PRIMARY, AssemblyKind
 from furnishing.model import Kind, Rejection
-from furnishing.geometry import RectSite, RejectedPose, SizedOffering, aligned_ends, size_of, sizes_for
+from furnishing.geometry import RectSite, RejectedPose, size_of, sizes_for, occupied_tiles
 from tower_lab_scenarios import SCENARIOS
 from generation_seeds import choose_seed, parse_seed
 from maze.basemap import Position
 from maze.create import TOWER_STORIES
-from tower_lab_model import FACTOR_LAYERS, Feasibility, GenerationFinished, Layer, Playback, Settings, Viewport
+from tower_lab_model import Feasibility, GenerationFinished, Layer, Playback, Settings, Viewport
 from tower_lab_view import (
     ACCENT, BG, BORDER, GOLD, ILLEGAL, INSET, KIND_COLORS, MUTED, PANEL, TEXT, ZERO,
-    Canvas, FieldScale, Point, Rect, SYMBOLS, contains, draw_floor,
+    Canvas, Point, Rect, SYMBOLS, contains, draw_floor,
 )
-from tower_lab_worker import AlternativeJob, GenerationJob
+from tower_lab_worker import GenerationJob
 
 
 @dataclass(frozen=True)
@@ -44,7 +44,6 @@ REJECTION_TEXT = {
     Rejection.OUTSIDE_ROOM: "Outside interior furnishing tiles",
     Rejection.OCCUPIED: "Occupied by an existing furnishing",
     Rejection.LANDING: "Reserved landing",
-    Rejection.PROTECTED: "Protected circulation or opening approach",
     Rejection.WORKING_FACE: "Required working face of an existing furnishing",
     Rejection.UNREACHABLE_ROOM: "Room access requirements cannot be reached",
     Rejection.UNREACHABLE_SEAT: "Seat is unreachable from the room's required points",
@@ -55,7 +54,6 @@ REJECTION_TEXT = {
     Rejection.CIRCULATION_ENDPOINT: "Would occupy an ordinary circulation endpoint",
     Rejection.BLOCKS_CIRCULATION: "Would disconnect ordinary circulation endpoints",
     Rejection.INVALID_CIRCULATION_PREFIX: "Starting room already violates circulation requirements",
-    Rejection.NO_ASSEMBLY_SEAT: "No reachable legal new assembly seat",
     Rejection.ISOLATES_FLOOR: "Would isolate otherwise walkable interior floor",
 }
 
@@ -73,10 +71,8 @@ class Lab:
         self.playback = Playback()
         self.job: GenerationJob | None = None
         self.finished: GenerationFinished | None = None
-        self.layer = Layer.PROBABILITY
-        self.overlays = {"Selected", "Preview", "Endpoints", "Routes"}
-        self.orientation: int | None = None
-        self.alternative_job: AlternativeJob | None = None
+        self.layer = Layer.MAP
+        self.overlays = {"Selected", "Endpoints", "Routes"}
         self.probe: tuple[int, str, Feasibility] | None = None
         self.view: Viewport | None = None
         self.focus: str | None = None
@@ -122,31 +118,12 @@ class Lab:
         self.inventory_text["room"] = ""
         self.dirty = True
 
-    def cancel_alternative(self) -> None:
-        if self.alternative_job:
-            self.alternative_job.dispose()
-            self.alternative_job = None
-
-    def inspect_size(self, size: tuple[int, int] | None) -> None:
-        self.cancel_alternative()
-        self.playback.playing = False
-        self.playback.alternative = None
-        self.orientation = None
-        self.detail_offset = 0
-        if size is not None:
-            self.alternative_job = AlternativeJob(self.playback, size)
-
-    def set_orientation(self, orientation: int | None) -> None:
-        self.orientation = orientation
-        self.detail_offset = 0
-
     def run_probe(self, kind: Kind, size: tuple[int,int]) -> None:
         self.playback.playing = False
         self.probe = (self.playback.position, f"{kind.value} {size[0]}×{size[1]}", self.playback.feasibility(kind,size))
         self.detail_offset = 0
 
     def regenerate(self) -> None:
-        self.cancel_alternative()
         self.stop_focus()
         try:
             seed = parse_seed(self.seed_text)
@@ -167,7 +144,6 @@ class Lab:
         self.finished = None
         self.view = None
         self.selected = self.hovered = None
-        self.orientation = None
         self.probe = None
         self.detail_offset = 0
         self.dirty = False
@@ -178,13 +154,11 @@ class Lab:
         self.regenerate()
 
     def cancel(self) -> None:
-        self.cancel_alternative()
         if self.job is not None:
             self.job.cancelled.set()
         self.playback.playing = False
 
     def shutdown(self) -> None:
-        self.cancel_alternative()
         if self.job is not None:
             self.job.dispose()
             self.job = None
@@ -198,19 +172,6 @@ class Lab:
                 self.finished = result
                 if result.error:
                     self.error = result.error
-        alternative_changed = False
-        if self.alternative_job:
-            if self.alternative_job.position != self.playback.position:
-                self.cancel_alternative()
-            else:
-                alternative = self.alternative_job.poll()
-                if alternative is not None:
-                    if isinstance(alternative, str):
-                        self.error = alternative
-                    else:
-                        self.playback.alternative = self.playback.position, alternative
-                    self.cancel_alternative()
-                    alternative_changed = True
         if self.playback.playing and monotonic() - self.last_step >= .65 / self.speed:
             if self.playback.position < len(self.playback.history):
                 self.playback.step(1)
@@ -220,12 +181,12 @@ class Lab:
                 self.playback.playing = False
         current = (id(self.playback.geometry), len(self.playback.history), len(self.playback.inventory_history), self.playback.position,
                    self.playback.playing, self.finished)
-        return current != previous or alternative_changed
+        return current != previous
 
     def seek(self, index: int) -> None:
-        self.cancel_alternative()
         self.playback.playing = False
         self.playback.seek(index)
+        self.probe=None
         self.detail_offset = 0
 
     def toggle_play(self) -> None:
@@ -356,100 +317,40 @@ class Lab:
 
     def draw_map_panel(self, rect: Rect) -> None:
         c = self.canvas
-        x, y, w, h = rect
-        frame = self.playback.current
-        title = (f"{frame.decision.offering.kind.value.title()} · decision {self.playback.position + 1}"
-                 if frame else f"Floor plan · {len(self.playback.placements)} placed")
-        if frame and frame.poses:
-            a,b = size_of(frame.decision.offering)
-            name = frame.assembly.selected.value.title() if frame.assembly and frame.assembly.selected else frame.decision.offering.kind.value.title()
-            title = f"{name} {a}×{b} · draw {self.playback.position+1}"
-            if self.playback.alternative:
-                title += " · alternative"
-        c.label(title, x + 14, y + 10, TEXT, 22)
-        layer_rect = (x + 14, y + 44, 211, 30)
-        self.menu_button(layer_rect, self.layer.value, [(layer.value, partial(self.set_layer, layer)) for layer in Layer])
-        orientation = self.field_orientation()
-        if frame and frame.poses:
-            choices = [("All anchors",partial(self.set_orientation,None))]
-            choices += [(pose.label,partial(self.set_orientation,i)) for i,pose in enumerate(frame.poses)]
-            self.menu_button((x+234,y+44,170,30),"All anchors" if orientation is None else frame.poses[orientation].label,choices)
-        if frame and self.layer is not Layer.MAP:
-            lx = x + w - 185
-            FieldScale.from_frame(frame, self.layer,orientation).legend(c, (lx, y + 39, 150, 30))
-            legend = "Relative to this draw"
-            if frame.poses and self.layer is Layer.PROBABILITY:
-                legend = ("Anchor sum" if orientation is None else "Pose") + (" · given size" if frame.decision.size_choices else " · global draw")
-            elif frame.poses and self.layer is Layer.WEIGHT:
-                legend = "Anchor weights summed" if orientation is None else "Relative pose weight"
-            c.label(legend, lx, y + 18, MUTED, 13)
-        actual = self.playback.actual_current
-        if actual and actual.decision.size_choices:
-            choices = [("Actual size",partial(self.inspect_size,None))]
-            choices += [(f"{choice.size[0]}×{choice.size[1]} · {choice.probability:.1%}",
-                         partial(self.inspect_size,choice.size)) for choice in actual.decision.size_choices
-                        if choice.size != size_of(actual.decision.offering)]
-            size_label = "Loading size…" if self.alternative_job else "Inspect size"
-            if self.playback.alternative:
-                sw,sh = size_of(frame.decision.offering) if frame else (1,1)
-                size_label = f"Alt {sw}×{sh}"
-            self.menu_button((x+14,y+110,150,24),size_label,choices)
-        overlay_x = x + 14
-        overlay_buttons: tuple[tuple[str,int], ...] = (("Lane", 62), ("Faces", 66), ("IDs", 51), ("Legal", 65), ("Selected", 83))
-        overlay_buttons += (("Preview",78),("Seats",64),("Clearance",91))
-        for name, length in overlay_buttons:
-            if name == "Clearance" and overlay_x + length > x + w - 61:
-                self.button((x + w - 150, y + 110, 96, 24),name,
-                            partial(self.toggle_overlay,name),active=name in self.overlays)
-                continue
-            self.button((overlay_x, y + 82, length, 26), name,
-                        partial(self.toggle_overlay, name), active=name in self.overlays)
-            overlay_x += length + 6
-        self.button((x + w - 55, y + 82, 41, 26), "Fit", self.fit)
-        map_area = (int(x + 10), int(y + 136), int(w - 20), int(h - 186))
-        c.fill(map_area, INSET)
-        geometry = self.playback.geometry
-        if geometry is not None:
+        x,y,w,h = rect
+        choice = self.playback.current
+        title = (f"{choice.selected.value.title()} · acquisition {self.playback.position+1}"
+                 if choice and choice.selected else f"Floor plan · {len(self.playback.placements)} placed")
+        c.label(title,x+14,y+10,TEXT,22)
+        self.menu_button((x+14,y+44,220,30),self.layer.value,
+                         [(layer.value,partial(setattr,self,"layer",layer)) for layer in Layer])
+        self.button((x+w-55,y+44,41,30),"Fit",self.fit)
+        overlay_x=x+14
+        for name,length in (("Lane",62),("Faces",62),("IDs",51),("Selected",83),("Seats",64)):
+            self.button((overlay_x,y+82,length,26),name,partial(self.toggle_overlay,name),active=name in self.overlays)
+            overlay_x+=length+6
+        geometry=self.playback.geometry
+        probe=self.probe[2] if self.probe and self.probe[0]==self.playback.position else None
+        if geometry and probe is None and choice and self.layer is not Layer.MAP:
+            primary=choice.members[0].offering
+            self.probe=(self.playback.position,primary.kind.value,self.playback.feasibility(primary.kind,size_of(primary)))
+            probe=self.probe[2]
+        if probe:
+            c.label(f"Fresh prefix · {probe.poses} legal poses · {len(probe.anchors)} anchors",x+14,y+113,MUTED,13,max_width=w-28)
+        map_area=(int(x+10),int(y+136),int(w-20),int(h-186))
+        c.fill(map_area,INSET)
+        if geometry:
             if self.view is None:
-                self.view = Viewport(map_area, geometry.bounds)
+                self.view=Viewport(map_area,geometry.bounds)
                 self.fit()
             else:
-                self.view.rect = map_area
-            probe = self.probe[2].anchors if self.probe and self.probe[0] == self.playback.position else frozenset()
-            draw_floor(c, self.playback, self.view, self.layer, self.overlays, self.selected, self.hovered,orientation,probe)
+                self.view.rect=map_area
+            draw_floor(c,self.playback,self.view,self.layer,self.overlays,self.selected,self.hovered,probe)
         else:
-            message = "Generating tower geometry…" if self.finished is None else "Generation stopped"
-            c.label(message, x + w / 2, y + h / 2, MUTED, 20, center=True)
-        legend_x = x + 14
-        for kind, symbol in SYMBOLS.items():
-            text = f"{symbol} {kind.value}"
-            c.label(text, legend_x, y + h - 44, KIND_COLORS[kind], 14)
-            legend_x += c.text_width(text, 14) + 12
-        if frame:
-            description = (f"{len(frame.sites)} legal poses · {frame.anchor_count} anchors" if frame.poses else
-                           f"{frame.decision.candidate_count} legal sites  ·  outlined candidate = selected")
-            if frame.poses and orientation is not None:
-                description += f" · {frame.orientation_counts[orientation]} in this orientation"
-            c.label(description,
-                    x + (174 if actual and actual.decision.size_choices else 14), y + 113, MUTED, 13, max_width=max(0,w-320 if actual and actual.decision.size_choices else w-160))
-            if self.layer is not Layer.MAP:
-                for offset, color, label in ((0, ILLEGAL, "Rejected"), (100, ZERO, "Zero weight")):
-                    c.fill((x+14+offset, y+h-22, 12, 12), color)
-                    c.label(label, x+32+offset, y+h-25, MUTED, 13)
-        c.label("A arrival   U up   + door   · passage", x+240, y+h-25, MUTED, 13, max_width=w-255)
-
-    def set_layer(self, layer: Layer) -> None:
-        self.layer = layer
-
-    def field_orientation(self) -> int | None:
-        frame = self.playback.current
-        if frame is None or not frame.poses:
-            return None
-        if self.orientation is not None:
-            return min(self.orientation,len(frame.poses)-1)
-        if self.layer in FACTOR_LAYERS:
-            return 0
-        return None
+            c.label("Generating tower geometry…",x+w/2,y+h/2,MUTED,20,center=True)
+        legend="  ".join(f"{symbol} {kind.value}" for kind,symbol in SYMBOLS.items())
+        c.label(legend,x+14,y+h-44,MUTED,12,max_width=w-28)
+        c.label("A arrival · U upward stair · + door · · passage",x+14,y+h-25,MUTED,13,max_width=w-28)
 
     def fit_floor(self) -> None:
         if self.view is not None:
@@ -489,226 +390,68 @@ class Lab:
         detail_y = y+max(198,43+19*len(rows))
         if choice:
             message = choice.reason or (f"Selected {choice.selected.value}" if choice.selected else "")
-            frame = p.actual_current
-            if frame and frame.decision.selected:
-                a,b = size_of(frame.decision.offering)
-                message += f" {a}×{b} at {frame.decision.selected.site.position}"
+            if choice.members:
+                item = choice.members[0]
+                a,b = size_of(item.offering)
+                message += f" {a}×{b} at {item.site.position}"
             c.label(message,x+14,detail_y,ACCENT,15,max_width=w-28)
         self.detail_rect = (x+12,detail_y+22,w-24,y+h-detail_y-30)
         self.draw_detail(self.detail_rect)
 
-    def detail_lines(self) -> list[tuple[str, bool]]:
-        p = self.playback
-        frame = p.current
-        geometry = p.geometry
-        point = self.selected if self.selected is not None else self.hovered
-        if point is None and frame and frame.decision.selected:
-            point = frame.decision.selected.site.position
-        lines: list[tuple[str, bool]] = []
-        factors: list[tuple[str, bool]] = []
-        def add(value: str, heading: bool = False) -> None:
-            lines.append((value, heading))
+    def detail_lines(self) -> list[tuple[str,bool]]:
+        p=self.playback
+        lines: list[tuple[str,bool]]=[]
+        def add(value: str, heading: bool=False) -> None:
+            lines.append((value,heading))
+        geometry=p.geometry
         if geometry:
-            lottery = p.inventory_current
-            realized = p.realized_activities()
-            add("Intended / realized activity", True)
+            realized=p.realized_activities()
             if realized:
-                for a, intended, measured in zip(ACTIVITIES, activity_vector(geometry.settings.activities), realized.scores):
-                    add(f"{a.title()} {intended:g} / {measured:.2f}")
-                add(f"Prep stations {realized.cooking_stations} · dining seats {realized.dining_seats}")
-                add(f"Reading seats {realized.reading_seats} · writing seats {realized.writing_seats}")
-                add(f"Sleeping places {realized.sleeping_places} · bathing facilities {realized.bathing_facilities}")
-                add(f"Comfortable seats {realized.comfortable_seats} · storage {realized.storage_facilities}")
-                add(f"Shared seats {realized.shared_seats} · usable {realized.ordinarily_usable}/{len(p.placements)}")
-            if lottery:
-                add(f"Occupied {lottery.occupied}")
-                add(f"STOP weight {lottery.stop_weight:.3g} · kind q {lottery.quantile:.4f}")
-                if lottery.reason:
-                    add(f"Stopped: {lottery.reason}",True)
-                if lottery.assembly:
-                    info = lottery.assembly
+                add("Intended / realized activity",True)
+                for name,value,score,capacity in zip(ACTIVITIES,activity_vector(geometry.settings.activities),realized.scores,realized.capacities):
+                    add(f"{name.title()} {value:.3g} / {score:.2f} · capacity {capacity}")
+            rid=geometry.settings.room_id
+            if rid is not None:
+                network=p.circulation_networks()[rid]
+                add(f"Bare floor reachable {len(network.reached)}/{len(network.clear)}")
+        choice=p.inventory_current
+        if choice:
+            if choice.selected is None:
+                add(f"Stopped: {choice.reason}",True)
+            else:
+                add(f"Acquisition {choice.index+1}: {choice.selected.value}",True)
+                if len(choice.members)>1:
                     add("Assembly members",True)
-                    add(f"Seats requested {info.requested} · potential {info.potential} · achieved {info.achieved}")
-                    add(f"Primary poses {info.primary_poses} · chair attempts {info.chair_attempts}")
-                    add(f"Rejected chair candidates {info.rejected_chair_candidates}")
-                    if info.shortfall:
-                        add(info.shortfall)
-                    for member in lottery.members:
-                        add(f"{member.offering.kind.value} #{member.offering.id} at {member.site.position}")
-                add("Offering demand: activity contributions",True)
-                for demand in sorted(lottery.demands,key=lambda d:-d.probability):
-                    add(f"{demand.kind.value}  {demand.probability:.1%} · {demand.exclusion or 'feasible'}")
-                    add(f"  {' / '.join(f'{v:.2g}' for v in demand.contributions)} + {demand.induced:.2g} − {demand.satisfied:.2g}")
-                    repeat = demand.repetition
-                    add(f"  count {demand.count} × {repeat:g} · / {demand.divisor:g} → weight {demand.weight:.3g}")
-        if frame:
-            d = frame.decision
-            add(f"Draw {p.position+1} · {d.draw.offering.kind.value} #{d.draw.offering.id}", True)
-            add(f"{d.candidate_count} legal · total weight {d.total_weight:.5g} · q {d.draw.quantile:.4f}")
-            if isinstance(d.selected,AssemblySite):
-                add(f"Assembly seating factor {d.selected.seating_factor:.3f} · {d.selected.potential}/{d.selected.requested} potential/requested")
-            if frame.poses:
-                w,h = size_of(d.offering)
-                add(f"{w}×{h} · {frame.anchor_count} distinct anchors")
-                actual = p.actual_current
-                if actual and actual.decision.size_choices:
-                    nominal = size_of(actual.decision.draw.offering)
-                    resolved = size_of(actual.decision.offering)
-                    add(f"Nominal {nominal[0]}×{nominal[1]} · selected {resolved[0]}×{resolved[1]}",True)
-                    add("Intrinsic size floor 0.05")
-                    inspected = next((s for s in actual.decision.size_choices if s.size == size_of(d.offering)),None)
-                    if inspected:
-                        add(f"Size probability {inspected.probability:.1%} · prior {inspected.prior:.1%}")
-                        add(f"Best {inspected.maximum:.3f} · top-three {inspected.suitability:.3f}")
-                        add(f"Conditional expected {inspected.expected:.3f}")
-                    selected = actual.decision.selected
-                    if selected:
-                        add(f"Realized suitability {selected.space.total_factor if selected.space else 1.0:.3f}")
-                    if p.alternative:
-                        add("Alternative size · conditional field",True)
-                    factors.append(("Size options (prior → probability)",True))
-                    for choice in actual.decision.size_choices:
-                        factors.append((f"{choice.size[0]}×{choice.size[1]}: {choice.prior:.1%} → {choice.probability:.1%} · {choice.poses}/{choice.anchors} poses/anchors",False))
-                        factors.append((f"  G {choice.suitability:.3f} · best {choice.maximum:.3f} · E {choice.expected:.3f}",False))
-                if isinstance(d.draw.offering,SizedOffering) and d.draw.offering.size_quantile is not None:
-                    add(f"Size draw q={d.draw.offering.size_quantile:.5f}")
-                for pose,count in zip(frame.poses,frame.orientation_counts):
-                    add(f"{pose.label}: {count} legal poses")
-            if d.skip_reason:
-                add("No permitted size has a legal pose" if len(d.size_choices)>1 and not any(s.poses for s in d.size_choices) else d.skip_reason)
-        if self.probe and self.probe[0] == p.position:
-            _,label,result = self.probe
-            add(f"Feasibility probe: {label}",True)
-            add(f"{result.poses} poses, {len(result.anchors)} anchors")
+                for member in choice.members:
+                    site=member.site
+                    add(f"{member.offering.kind.value} #{member.offering.id} {size_of(member.offering)} at {site.position}")
+            add(f"Initial STOP {choice.stop_probability:.1%} · weight {choice.stop_weight:.3g}")
+            if choice.failed_offerings:
+                add("Exhausted: "+", ".join(k.value for k in choice.failed_offerings))
+            add("Initial offering lottery",True)
+            for demand in sorted(choice.demands,key=lambda d:-d.probability):
+                add(f"{demand.kind.value} {demand.probability:.1%} · weight {demand.weight:.3g}")
+        if self.probe and self.probe[0]==p.position:
+            _,label,result=self.probe
+            add(f"Fresh catalogue: {label}",True)
+            add(f"{result.poses} exact legal poses · {len(result.anchors)} anchors")
             for pose,count in zip(result.orientations,result.by_orientation):
-                add(f"{pose.label}: {count} legal poses")
+                add(f"{pose.label}: {count}")
+        point=self.selected if self.selected is not None else self.hovered
         if point is not None and geometry:
-            room = next((r.id for r in geometry.floor.analysis.rooms.values() if point in r.tiles), None)
-            add(f"Tile {point}   ·   Room {room if room is not None else '—'}", True)
-            if room is not None:
-                network = p.circulation_networks(room_id=room)[room]
-                add(f"Ordinary endpoints {len(network.endpoints)-len(network.missing)}/{len(network.endpoints)} connected")
-                if point in network.endpoints:
-                    add("Architectural endpoint")
-                if point in network.witness:
-                    add("On illustrative route network")
-                if point in network.reached:
-                    add("Chair-free reachable in room")
-                    if network.critical(point):
-                        add("Occupying this tile would cut ordinary circulation",True)
-                add("Original lane is a soft reference")
-                if frame and frame.poses:
-                    comparison = p.candidate_circulation(point,self.field_orientation())
-                    if comparison:
-                        before_net, after_net = comparison
-                        if after_net.missing:
-                            add(f"Candidate disconnects {', '.join(map(str, sorted(after_net.missing)))}",True)
-                        elif before_net.witness != after_net.witness:
-                            add(f"Candidate reroutes: {len(after_net.witness-before_net.witness)} new route tiles")
-            for item in p.objects:
-                if point in item.occupied:
-                    add(f"Occupied: {item.offering.kind.value} #{item.offering.id}")
-                    if (use := p.circulation_uses().get(item.offering.id)) is not None:
-                        add(f"Ordinary interactions: {len(use.standing)} standing · {len(use.seated)} seated")
-                        add(f"Critical standing positions: {len(use.critical)}" if room is not None and network.connected else "Ordinary conflicts undefined while endpoints disconnected")
-                        if not use.available:
-                            add("No ordinarily accessible interaction",True)
-                    if item.pose:
-                        add(f"{item.pose.label} · anchor {item.anchor}")
-                        add(f"{len(item.occupied)} occupied tiles · {len(item.reachable)}/{len(item.interaction_positions)} reachable positions")
-                        if item.offering.kind is Kind.WORKTABLE:
-                            occupied = {tile: other.offering.kind for other in p.objects for tile in other.occupied}
-                            chairs = sum(occupied.get(face) is Kind.CHAIR for face in item.reachable)
-                            vacant = sum(face not in occupied for face in item.reachable)
-                            add(f"Seating: {chairs} occupied · {vacant} available")
-                            add("Required: any one reachable seat")
-                        elif item.offering.kind is Kind.BOOKCASE:
-                            occupied_positions = {tile for other in p.objects for tile in other.occupied}
-                            add(f"Required full frontage · {sum(face not in occupied_positions for face in item.reachable)} clear positions")
-                    else:
-                        add(f"Working faces {', '.join(map(str, item.interaction_positions))}")
-                elif point in item.interaction_positions:
-                    add(f"Working face of {item.offering.kind.value} #{item.offering.id}")
-            if frame:
-                orientation = self.field_orientation()
-                if frame.poses and orientation is None and self.selected is None and self.hovered is None and frame.decision.selected:
-                    chosen = frame.decision.selected.site
-                    orientation = frame.poses.index(chosen.pose) if isinstance(chosen,RectSite) else 0
-                idx = frame.index_at(point,orientation)
-                if frame.poses:
-                    pose = frame.poses[frame.pose_index_at(point,orientation)]
-                    add(f"Preview: {pose.label}",True)
-                    add(f"Conditional anchor probability {frame.anchor_probability(point):.3%}")
-                    anchor_choice = next((s for s in frame.decision.size_choices if s.size == size_of(frame.decision.offering)),None)
-                    if anchor_choice:
-                        add(f"Joint size and anchor probability {anchor_choice.probability * frame.anchor_probability(point):.3%}")
-                if idx is None:
-                    detail = p.inspect(point,orientation) if frame.poses else None
-                    if isinstance(detail,RejectedPose):
-                        add(REJECTION_TEXT[detail.reason])
-                        if detail.point is not None:
-                            add(f"Offending position {detail.point}")
-                        if detail.furnishing is not None:
-                            add(f"Furnishing #{detail.furnishing} loses access or conflicts")
-                    else:
-                        reason = frame.rejection_at(point,orientation)
-                        if reason is not None:
-                            add(REJECTION_TEXT[reason])
-                else:
-                    score = p.explain(point,orientation)
-                    assert score is not None
-                    if isinstance(score,AssemblySite):
-                        add(f"Assembly seating ×{score.seating_factor:.3g} · {score.potential} potential / {score.requested} requested")
-                    if isinstance(score.site,RectSite):
-                        add(f"Legal · {len(score.site.available)} reachable positions of {len(score.site.interactions)}")
-                        if score.site.pose.back:
-                            matches = [item.offering.id for item in p.placements if aligned_ends(score.site,item.site)]
-                            if matches:
-                                add(f"Compatible shelving ends: {', '.join(map(str,matches))}")
-                    else:
-                        add(f"Legal · working face {score.site.working_face}")
-                    ordinary_preview = p.candidate_circulation(point,orientation) if frame.poses else None
-                    if ordinary_preview:
-                        preview_use = p.candidate_use(score.site,ordinary_preview[1])
-                        if preview_use:
-                            add(f"Proposed ordinary use: {len(preview_use.standing)} standing · {len(preview_use.seated)} seated")
-                            add(f"Critical standing positions {len(preview_use.critical)}" if ordinary_preview[1].connected else "Conflict undefined: ordinary endpoints disconnected")
-                            if not preview_use.available:
-                                add("No ordinarily accessible proposed interaction",True)
-                    add(f"Weight {frame.values[idx, 3]:.6g}    ·    Probability {frame.values[idx, 4]:.3%}", True)
-                    add(f"Architecture ×{score.architectural_weight:.4g} · Coarse ×{frame.values[idx, 1]:.4g}")
-                    add(f"Spatial ×{frame.values[idx, 2]:.4g}")
-                    if pose_choice := next((s for s in frame.decision.size_choices if s.size == size_of(frame.decision.offering)),None):
-                        add(f"Joint size and pose probability {pose_choice.probability * frame.values[idx,4]:.3%}")
-                    if score.space:
-                        space = score.space
-                        add(f"Clearance ×{space.clearance:.3g} · circulation ×{space.circulation:.3g}",True)
-                        add(f"Combined ×{space.total_factor:.3g}")
-                        add(f"Proposed clearance quality {space.quality:.3f}")
-                        for identity,old_quality,new_quality in space.quality_changes:
-                            add(f"  #{identity} clearance {old_quality:.3f} → {new_quality:.3f}")
-                        add(f"Route conflict fraction {space.conflict:.3f} · shoulder lost {space.shoulder_loss:.3f}")
-                        for identity,old_conflict,new_conflict in space.conflict_changes:
-                            add(f"  #{identity} route conflict {old_conflict:.3f} → {new_conflict:.3f}")
-                        if frame.decision.offering.kind is Kind.CHAIR:
-                            lane = dict(score.architectural_factors)["outside through lane and approaches"]
-                            add(f"Chair lane ×{lane:g} × circulation {space.circulation:.3g} = ×{lane*space.circulation:.3g}")
-                    factors.append(("Architectural factors", True))
-                    for name, factor in score.architectural_factors:
-                        factors.append((f"  {name} ×{factor:.4g}", False))
-                    factors.append(("Neighborhood influences", True))
-                    for influence in score.influences:
-                        source = influence.source.offering
-                        factors.append((f"  {source.kind.value} #{source.id} ×{influence.factor:.4g} (p={influence.proximity:g})", False))
-                        factors.append((f"  at {influence.source.site.position} · authored ×{influence.multiplier:g}", False))
-                    factors.append(("Spatial influences", True))
-                    for spatial in score.spatial_influences:
-                        source = spatial.source.offering
-                        factors.append((f"  {source.kind.value} #{source.id} ×{spatial.multiplier:g}", False))
-                        factors.append((f"  {spatial.reason}", False))
-        elif not frame:
-            add("Hover a tile to inspect it. Click to pin.", True)
-        return lines + factors
+            add(f"Tile {point}",True)
+            for item in p.placements:
+                if point in occupied_tiles(item.site):
+                    add(f"{item.offering.kind.value} #{item.offering.id}")
+                    add(f"Working face {item.site.working_face}")
+                    use=p.circulation_uses().get(item.offering.id)
+                    if use:add(f"{len(use.standing)} standing · {len(use.seated)} seated opportunities")
+            proposal=p.inspect(point)
+            if isinstance(proposal,RejectedPose):
+                add(REJECTION_TEXT[proposal.reason])
+            elif proposal is not None:
+                add(f"Next primary: legal at {point}")
+        return lines
 
     def draw_detail(self, rect: Rect) -> None:
         c = self.canvas

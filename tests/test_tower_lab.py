@@ -1,11 +1,12 @@
 from unittest import TestCase
 
-from tower_lab_model import ObservedDecision, Settings, Viewport, run_generation
+from tower_lab_model import Settings, Viewport, run_generation
+from furnishing import InventoryDecision
 
 
 class TowerLabTests(TestCase):
     def test_cancellation_preserves_prefix(self) -> None:
-        frames: list[ObservedDecision] = []
+        frames: list[InventoryDecision] = []
         result = run_generation(Settings(scenario="mixed", activities=(1,1,1,1)), lambda _: None, frames.append, lambda: len(frames) >= 2)
         self.assertIsNone(result)
         self.assertEqual(len(frames), 2)

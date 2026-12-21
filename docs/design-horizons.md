@@ -107,3 +107,9 @@ Possible closing statistics include hits dealt and taken, loot carried out and u
 Leave room for Malcolm to write the dialogue and decide how far to take the language. A successful escape with only the amulet is still a victory, whatever Bob thinks of it.
 
 The test for all these ideas is the same. Did something happen that Mars and Malcolm want to tell one another about afterward?
+
+## Further furnishing and spatial composition
+
+Investigate spatial pressure and balanced clearance, particularly unintended adjacency of large tables and uneven distribution of free space around furniture. Better compositional relationships among furniture may produce more convincing ensembles without room templates. Changes to room dimensions belong in a separate architecture experiment.
+
+Gameplay may later permit deliberate traversal of furniture through slower or costlier actions, while ordinary walking retains clear-floor connectivity. Furniture graphics and procedural stylistic variation can give individual households character without changing functional footprints. These remain future design possibilities.

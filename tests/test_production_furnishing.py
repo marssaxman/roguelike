@@ -14,8 +14,9 @@ from furnishing.planning import ACTIVITY_PREFERENCES, DENSITY
 from furnishing.circulation import endpoints, ordinary_network
 from generation_seeds import GenerationSeeds, Stream, GENERATOR_REVISION
 from maze.create import tower, TOWER_SHAPE, TOWER_STORIES, TOWER_BOX_SIZE
-from tower_lab_model import ObservedDecision, Settings, prepare_geometry, run_generation
+from tower_lab_model import Settings, prepare_geometry, run_generation
 from furnishing.floor import physical_placement
+from furnishing import InventoryDecision
 from furnishing import furnish_assigned_room
 
 
@@ -60,14 +61,12 @@ class ExposureTests(TestCase):
 
 
 class ProductionFloorTests(TestCase):
-    def test_historical_floor_and_order_independence(self) -> None:
+    def test_connected_floor_and_order_independence(self) -> None:
         seeds=GenerationSeeds(42)
         analysis=prepare_geometry(Settings(seed=42,floor=8)).floor
         floor=furnish_floor(analysis,seeds,8,allocation_seed=20261220)
         reversed_floor=furnish_floor(analysis,seeds,8,allocation_seed=20261220,room_order=list(reversed(sorted(floor.rooms))))
         self.assertEqual(floor,reversed_floor)
-        self.assertEqual([(a.kind.value,a.members) for a in floor.rooms[6].assemblies],
-                         [("dining set",(2,3,4)),("writing station",(6,7))])
         rows=[]
         for rid,room in floor.rooms.items():
             physical=[]
@@ -75,12 +74,14 @@ class ProductionFloorTests(TestCase):
                 site=item.site; pose=site.pose if isinstance(site,RectSite) else None
                 physical.append([item.offering.id,item.offering.kind.value,size_of(item.offering),site.position,site.working_face,
                                  [pose.width,pose.height,pose.back] if pose else None])
-                if isinstance(site,RectSite):self.assertFalse(site.available)
-            rows.append([rid,room.intended,room.seed,physical,floor.assess_room(rid).capacities,room.stop_reason])
-        # Computed from the archived experiment-four record, with only the
-        # decision-time size quantile and available-site evidence omitted.
+            local = analysis.analysis.rooms[rid]
+            occupied = {p for item in room.placements for p in occupied_tiles(item.site)}
+            clear = local.tiles - occupied
+            self.assertEqual(ordinary_network(endpoints(analysis, local), clear).reached, clear)
+            rows.append([rid,room.intended,room.seed,physical,floor.assess_room(rid).capacities,room.stop_reason,[(a.kind.value,a.members) for a in room.assemblies]])
+        # Independently captured from corrected catalogue reference using the historical H2 override.
         self.assertEqual(sha256(json.dumps(rows,separators=(',',':')).encode()).hexdigest(),
-                         '0461963f04b8164cc56736a7e327bdd687ec8d043ab2ebb9c6be5203d89303f0')
+                         '79e3438400d2a1443075fe88a44dc080949b1aa22a9a07c9f32e7f599a106092')
 
     def test_ground_and_summit(self) -> None:
         seeds=GenerationSeeds(6)
@@ -108,7 +109,7 @@ class ProductionFloorTests(TestCase):
         self.assertEqual(geometry.settings.inventory_seed,room_seed(seeds,8,5))
         actual = furnish_assigned_room(geometry.floor,5,allocate_activities(geometry.floor.analysis,seeds,8)[5],
                                        room_seed(seeds,8,5))
-        frames: list[ObservedDecision] = []
+        frames: list[InventoryDecision] = []
         observed = run_generation(Settings(seed=42,floor=8,room_id=5,planned=True),lambda _:None,frames.append)
         assert observed is not None
         self.assertEqual(tuple(map(physical_placement,observed.placements)),actual.placements)

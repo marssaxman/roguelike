@@ -1,16 +1,16 @@
-"""Room-local activity demand, induced demand, stopping and inventory offerings."""
-
+"""Demand-driven room-local acquisition using the selected placement catalogue."""
 from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from math import isfinite
-from numpy.random import default_rng
+from random import Random
 
 from furnishing.activities import ACTIVITIES, ActivityDemand, room_affordances
-from furnishing.assemblies import AssemblyConstruction, AssemblyKind, OfferingKind, build_assembly, feasible_assembly
-from furnishing.model import Decision, Draw, FurnishingFloor, Kind, Layout, Placement, Site
-from furnishing.geometry import RoomAccess, SizedOffering, area_of, poses_for, sizes_for, wall_backed
-from furnishing.placement import RectObserver, place_offering
+from furnishing.assemblies import AssemblyKind, OfferingKind, FurnitureAssembly
+from furnishing.catalogue import RoomCatalogue, lottery
+from furnishing.geometry import area_of
+from furnishing.model import FurnishingFloor, Kind, Placement
+from furnishing.placement import acquire
 
 OFFERING_KINDS: tuple[OfferingKind, ...] = (
     Kind.RANGE, Kind.WORKTABLE, AssemblyKind.DINING_SET, Kind.CUPBOARD,
@@ -86,33 +86,26 @@ class InventoryDecision:
     demands: tuple[OfferingDemand, ...]
     stop_weight: float
     stop_probability: float
-    quantile: float
     selected: OfferingKind | None
     reason: str | None = None
     members: tuple[Placement, ...] = ()
-    assembly: AssemblyConstruction | None = None
+    failed_offerings: tuple[OfferingKind, ...] = ()
+
+
+@dataclass(frozen=True)
+class Layout:
+    placements: tuple[Placement, ...]
+    decisions: tuple[InventoryDecision, ...] = ()
+    assemblies: tuple[FurnitureAssembly, ...] = ()
 
 
 def local_floor(floor: FurnishingFloor, room_id: int) -> FurnishingFloor:
     return replace(floor, walkable=floor.analysis.rooms[room_id].tiles)
 
 
-def feasible(state: RoomAccess, kind: Kind, checkpoint: Callable[[], None]) -> bool:
-    for size in sizes_for(kind):
-        checkpoint()
-        for pose in poses_for(SizedOffering(0, kind, size)):
-            anchors = state.supported_anchors(pose) if wall_backed(pose) else state.room.tiles
-            for anchor in sorted(anchors - state.occupied.keys()):
-                if isinstance(state.inspect(kind, anchor, pose), Site):
-                    return True
-    return False
-
-
-def decision_weights(floor: FurnishingFloor, room_id: int, placed: Sequence[Placement],
-                     settings: InventorySettings, index: int,
-                     checkpoint: Callable[[], None],
-                     acquisitions: Counter[OfferingKind] | None = None,
-                     dining_tables: frozenset[int] = frozenset()) -> InventoryDecision:
+def demand_weights(floor: FurnishingFloor, room_id: int, placed: Sequence[Placement],
+                   settings: InventorySettings, acquisitions: Counter[OfferingKind],
+                   dining_tables: frozenset[int]) -> tuple[list[OfferingDemand],float,int,int]:
     placed = tuple(p for p in placed if p.site.room_id == room_id)
     room = floor.analysis.rooms[room_id]
     occupied = sum(area_of(p.offering) for p in placed)
@@ -140,7 +133,6 @@ def decision_weights(floor: FurnishingFloor, room_id: int, placed: Sequence[Plac
             gross[Kind.CHAIR] += pressure
             residual[Kind.CHAIR] += pressure if not seats else 0
     counts: Counter[OfferingKind] = acquisitions if acquisitions is not None else Counter(p.offering.kind for p in placed)
-    state = RoomAccess(floor, room, placed)
     demands: list[OfferingDemand] = []
     # A zero suffix cannot induce the new physical kinds. Preserve the
     # established four-activity lottery and summation order in that case.
@@ -158,90 +150,80 @@ def decision_weights(floor: FurnishingFloor, room_id: int, placed: Sequence[Plac
         exclusion = None
         if weight == 0:
             exclusion = "no demand"
-        elif isinstance(kind,AssemblyKind):
-            if not feasible_assembly(state,kind,checkpoint):
-                exclusion = "no legal assembly"
-        elif not feasible(state,kind,checkpoint):
-            exclusion = "no legal pose"
         demands.append(OfferingDemand(kind, contributions, induced, induced-unmet,
                                       counts[kind], weight, exclusion, 0., repetition))
     p = occupied / len(room.tiles)
     u = evidence.reachable_clear / len(room.tiles)
     stop = settings.spaciousness * (.25 + 18*p + 40*p*p + 2*(1-u))
-    total = sum(d.weight for d in demands if not d.exclusion)
-    reason = ("safety bound" if index >= SAFETY_DRAWS else
-              "no feasible demand" if not total else None)
-    quantile = float(default_rng([settings.seed, index, 1]).random())
-    if reason:
-        return InventoryDecision(index, occupied, evidence.reachable_clear, tuple(demands),
-                                 stop, 1., quantile, None, reason)
-    denominator = total + stop
-    demands = [replace(d, probability=d.weight/denominator if not d.exclusion else 0.) for d in demands]
-    target = quantile
-    for demand in demands:
-        target -= demand.probability
-        if target < 0:
-            return InventoryDecision(index, occupied, evidence.reachable_clear, tuple(demands),
-                                     stop, stop/denominator, quantile, demand.kind)
-    return InventoryDecision(index, occupied, evidence.reachable_clear, tuple(demands),
-                             stop, stop/denominator, quantile, None, "STOP drawn")
+    return demands,stop,occupied,evidence.reachable_clear
 
 
 def furnish_room(floor: FurnishingFloor, room_id: int, settings: InventorySettings, *,
-                       observer: Callable[[InventoryDecision], None] | None = None,
-                       placement_observer: RectObserver | None = None,
-                       checkpoint: Callable[[], None] = lambda: None,
-                       initial: Sequence[Placement] = (),
-                       retain_decisions: bool = True) -> tuple[Layout, InventoryDecision]:
-    """Generate one room from its own seed and activities.
+                 observer: Callable[[InventoryDecision], None] | None = None,
+                 checkpoint: Callable[[], None] | None = None,
+                 initial: Sequence[Placement] = (),
+                 retain_decisions: bool = True) -> tuple[Layout, InventoryDecision]:
+    """Generate the room from independent intent and seed; optionally observe draws.
 
-    Initial placements in this room are retained and count as individual
-    acquisitions. Other rooms' objects are ignored. The inventory observer
-    receives each acquisition and the terminal decision. A placement observer
-    receives legal primary poses and rejection reasons at each acquisition.
-    By default the returned layout includes each physical assembly member's
-    decision. Disable retain_decisions to keep only the committed placements.
+    Successful acquisition events contain their physical members, including
+    assemblies. Their probabilities describe the initial inventory lottery.
+    Failed offerings are removed and retried with fresh random draws.
     """
     floor = local_floor(floor, room_id)
-    placed = [p for p in initial if p.site.room_id == room_id]
-    decisions: list[Decision] = []
-    acquisitions: Counter[OfferingKind] = Counter(p.offering.kind for p in placed)
-    dining_tables: set[int] = set()
+    catalogue = RoomCatalogue(floor, floor.analysis.rooms[room_id])
+    if initial:
+        catalogue.commit(tuple(p for p in initial if p.site.room_id == room_id))
+    counts: Counter[OfferingKind] = Counter(p.offering.kind for p in catalogue.placed)
+    assemblies: list[FurnitureAssembly] = []
+    dining: set[int] = set()
+    decisions: list[InventoryDecision] = []
+    rng = Random((settings.seed << 32) | 0x504C4142)
+
     for index in range(SAFETY_DRAWS + 1):
-        checkpoint()
-        choice = decision_weights(floor, room_id, placed, settings, index, checkpoint, acquisitions,
-                                  frozenset(dining_tables))
-        if choice.selected is None:
+        if checkpoint:
+            checkpoint()
+        # A safety termination occurs before another acquisition can begin.
+        demands, stop, occupied, reachable_clear = demand_weights(
+            floor, room_id, catalogue.placed, settings, counts, frozenset(dining))
+        options = [d for d in demands if d.weight > 0]
+        failed: list[OfferingKind] = []
+        selected: OfferingKind | None = None
+        members: list[Placement] = []
+        reason = "safety bound" if index == SAFETY_DRAWS else "no feasible demand"
+        if index < SAFETY_DRAWS:
+            while options:
+                if checkpoint:
+                    checkpoint()
+                chosen = lottery([d.weight for d in options] + [stop], rng)
+                if chosen == len(options):
+                    reason = "STOP drawn"
+                    break
+                demand = options.pop(chosen)
+                identity = max((p.offering.id for p in catalogue.placed), default=0) + 1
+                members = acquire(catalogue, demand.kind, identity,
+                                  sum(demand.contributions) + demand.induced,
+                                  settings.activities[1], rng, checkpoint)
+                if members:
+                    catalogue.commit(members)
+                    selected = demand.kind
+                    counts[selected] += 1
+                    if isinstance(selected, AssemblyKind):
+                        assemblies.append(FurnitureAssembly(selected, tuple(p.offering.id for p in members)))
+                        if selected is AssemblyKind.DINING_SET:
+                            dining.add(identity)
+                    reason = ""
+                    break
+                failed.append(demand.kind)
+        if observer is not None or retain_decisions or selected is None:
+            total = sum(d.weight for d in demands if not d.exclusion) + stop
+            observed = tuple(replace(d, probability=d.weight/total if total else 0.) for d in demands)
+            choice = InventoryDecision(index, occupied, reachable_clear, observed, stop,
+                                       stop/total if total else 1., selected, reason or None,
+                                       tuple(members), tuple(failed))
             if observer:
                 observer(choice)
-            return Layout(tuple(placed), tuple(decisions)), choice
-        identity = max((p.offering.id for p in placed), default=0) + 1
-        kind = choice.selected
-        if isinstance(kind,AssemblyKind):
-            step,info,candidates,rejected = build_assembly(
-                floor,room_id,kind,placed,identity,settings.seed,index,
-                settings.activities[1],checkpoint,placement_observer is not None)
-            choice = replace(choice,members=step.placements[len(placed):],assembly=info)
-            if observer:
-                observer(choice)
-            if placement_observer:
-                placement_observer(step.decisions[0],candidates,rejected)
-            if kind is AssemblyKind.DINING_SET:
-                dining_tables.add(identity)
-        else:
-            if observer:
-                observer(choice)
-            size_q = float(default_rng([settings.seed, index, 2]).random())
-            pose_q = float(default_rng([settings.seed, index, 3]).random())
-            catalog = sizes_for(kind)
-            offering = SizedOffering(identity, kind, catalog[int(size_q*len(catalog))], size_q)
-            step = place_offering(floor, Draw(offering, pose_q), room_id=room_id,
-                                               initial=placed, observer=placement_observer,
-                                               checkpoint=checkpoint)
-        if not step.decisions[0].selected:
-            raise RuntimeError("Feasibility probe disagreed with placement legality.")
-        acquisitions[kind] += 1
-        placed = list(step.placements)
-        if retain_decisions:
-            decisions.extend(step.decisions)
+            if selected is None:
+                return Layout(tuple(catalogue.placed), tuple(decisions), tuple(assemblies)), choice
+            if retain_decisions:
+                decisions.append(choice)
     raise AssertionError("Inventory safety termination failed.")

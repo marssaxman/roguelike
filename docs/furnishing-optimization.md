@@ -1,5 +1,7 @@
 # Furnishing engine optimization
 
+> Historical report for the superseded exhaustive placement engine. The selected catalogue engine and current measurement commands are documented in [furnishing-performance.md](furnishing-performance.md) and [furnishing-verification.md](furnishing-verification.md). Commands and function names below refer to the earlier checkout.
+
 The selected floor allocator, catalogue, local inventory, candidate search,
 scoring, random streams and physical requirements remain the production
 mechanism described in [furnishing-engine.md](furnishing-engine.md).

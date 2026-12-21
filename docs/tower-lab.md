@@ -16,7 +16,7 @@ venv/bin/python tower_lab.py --scenario narrow --inventory-seed 29 --activities 
 venv/bin/python tower_lab.py --scenario l-shaped --inventory-seed 29 --activities 0 0 1 .8
 ```
 
-The last two examples exercise the narrow dining set and reference-table library. The eight activity intensities are cooking, eating, reading, writing, sleeping, bathing, lounging and storage, in that order. Four values are accepted as shorthand for zero trailing intensities. Each is independent and nonnegative. Spaciousness defaults to one. The `--planned` option or Planned demand control uses the production floor planner and the room-local production seed, with spaciousness one. Manual mode retains explicit inventory seed and demand controls.
+The last two examples exercise narrow dining and irregular reading/writing scenarios. The eight activity intensities are cooking, eating, reading, writing, sleeping, bathing, lounging and storage, in that order. Four values are accepted as shorthand for zero trailing intensities. Each is independent and nonnegative. Spaciousness defaults to one. The `--planned` option or Planned demand control uses the production floor planner and the room-local production seed, with spaciousness one. Manual mode retains explicit inventory seed and demand controls.
 
 The tower seed controls the architecture. Select a floor from 1 through
 10, or choose a small room scenario. Each room has a measured room ID.
@@ -28,8 +28,7 @@ The floor-wide view is useful for inspecting room relationships.
 Select Regenerate or press R after editing settings. Enter in a numeric
 entry also applies the changes. Random chooses a new tower seed and
 regenerates. Cancel cooperatively stops generation and preserves the
-published prefix. Large rooms can take tens of seconds while the window
-remains responsive.
+published prefix. Generation runs in a worker while the window remains responsive.
 
 ## Inspect and replay
 
@@ -44,11 +43,7 @@ commits all physical members of a coordinated dining set or writing
 station together. The terminal frame shows the acquired objects and the
 reason generation stopped.
 
-The inventory lottery shows probabilities and exclusions for each
-offering and STOP. Scroll the inspector for activity contributions,
-induced demand, satisfaction, acquisition counts, repetition, selection
-quantiles, seating capacity and the realized activity measurement at the
-current playback position.
+The inventory lottery shows initial probabilities for each offering and STOP, together with any offerings whose attempted acquisitions failed. Scroll the inspector for demand contributions, repetition, actual acquired members and realized activities at the current playback position.
 
 Use the mouse wheel to zoom around the pointer, right or middle drag to
 pan, and F or Fit to focus the selected room. Fit whole floor resets the
@@ -62,38 +57,9 @@ the position or furnishing involved.
 
 ### Spatial fields and overlays
 
-Use the layer menu to select architectural suitability, neighborhood
-affinity, spatial affinity, combined weight, selection probability,
-geometric eligibility, functional clearance, circulation conflict or
-combined space factors. The map layer displays the ordinary floor plan.
+Use the layer menu to inspect architectural, influence and combined weights, or geometric eligibility. Probe a physical kind and size using fresh catalogue candidates against the current replay prefix. The probe shows exact legal pose counts and the static and dynamic spatial weights. The tile inspector explains rejection reasons for the next selected primary pose. It is an on-demand explanation of the current arrangement. The historical monotonic rejection masks and retry draws are not retained. Replay still displays the actual elected acquisition members.
 
-- Architectural, affinity and space factor layers describe
-  multiplicative preferences. Their symmetric logarithmic color scales
-  center on a neutral factor of one.
-- Combined weight and probability use a relative blue-to-orange scale.
-  The inspector gives the exact numeric values for an eligible pose.
-- Dark grey indicates rejected positions. Purple indicates zero weight.
-  The eligibility layer shows legal sites in green.
-- The pose menu selects one orientation or aggregates the probability
-  over all poses at an anchor. The probability is conditional on the
-  selected size. The inspector also shows joint size and pose probability.
-- The Inspect size menu can load a different legal or infeasible size at
-  the same pre-acquisition state. The worker reconstructs its field using
-  the existing scorer. Replay always commits the original selection.
-- Probe legal poses checks a chosen physical kind and size against the
-  current room, independent of its inventory demand.
-
-Lane displays the original architectural route and opening approaches.
-Faces, IDs, Legal, Selected, Preview, Seats and Clearance show working
-faces, object identities, eligible sites, the selected candidate,
-provisional geometry and interaction/withdrawal geometry.
-
-The Ordinary overlays menu shows architectural endpoints, the chair-free
-reachable component, a witness route connecting the endpoints, critical
-bottlenecks, and standing interaction positions where a single occupant
-could cut circulation. These measured conflicts are available for
-inspection. The selected placement weighting uses clearance and the
-soft original-lane preference.
+Lane displays the original architectural route. The ordinary overlays show required endpoints, reachable chair-free bare floor, witness routes, critical bottlenecks and standing interaction positions. Committed layouts preserve access to every bare floor tile. Chairs can be used for seated activities without serving as ordinary movement cells.
 
 ### Reproduce a screenshot
 
@@ -114,18 +80,15 @@ finishes. A decision beyond the last acquisition shows the terminal layout.
   state and evaluates inspected poses.
 - [tower_lab_view.py](../src/tower_lab_view.py) draws the map and fields
   using SDL through tcod and Pillow for text.
-- [tower_lab_worker.py](../src/tower_lab_worker.py) runs generation and
-  alternative-size queries in spawned processes. Workers publish
-  acquisitions and snapshots incrementally through a pipe.
+- [tower_lab_worker.py](../src/tower_lab_worker.py) runs generation in a spawned process, publishing acquisitions incrementally through a pipe. The viewer computes on-demand catalogue probes against the displayed prefix.
 - [tower_lab_scenarios.py](../src/tower_lab_scenarios.py) supplies
   regular, narrow, irregular, multi-door and spacious development
   geometries.
 
 The engine's optional observers and cancellation checkpoint support the
 lab. Observation snapshots exist in the viewer and are unnecessary for
-standalone generation. The selected algorithm keeps a physical decision
-record and re-evaluates detailed explanations from the committed prefix.
-Tests exercise replay, alternative-size inspection, activity evaluation,
+standalone generation. The selected algorithm keeps actual acquisition events and evaluates fresh catalogue probes from the committed prefix.
+Tests exercise replay, catalogue inspection, activity evaluation,
 cancellation, viewport navigation, and SDL software rendering.
 
 The experimental conditions, blind reviews and case-ID replay machinery

@@ -1,50 +1,69 @@
-# Production furnishing consolidation verification
+# Placement catalogue consolidation verification
 
-The reference is the read-only sibling `../activity-lab-reference/`, whose experiment-four records contain the selected H2 control. The production extraction uses the existing `furnishing` package and the exact completed activity-lab vocabulary, mechanical continuity correction, exposure/adjacency rule and physical evaluator. No laboratory allocator selection, collective search, expected household traffic, galleries, experimental reporting or historical record files have entered the production package. The current game generator and revision remain unchanged.
+The behavioral reference is the corrected method B in the read-only sibling placement-lab checkout. The accessibility correction was already present there. No patch was applied to the archive. The previous furnished-tower source was independently preserved in a temporary directory before extraction, for performance and input-stream comparisons.
 
-## Historical equivalence
+## Reference and results
 
-Compare all 20 primary H2 floors (tower/floor 42/8, 42/7, 6/6 and 109/3 crossed with allocation seeds 20261220–24) plus the four independent furnishing-seed replications (42/8 and 109/3, first two allocation seeds, furnishing variant 1). The production tool reconstructs actual tower geometry from the original master seed, uses the original explicit allocation seed for the fraction/choice and permutation streams, and derives each local seed from floor, master seed, room ID and optional furnishing variant. Then generate every room from scratch and independently evaluate the final physical objects.
+Before replacing the old engine, the migration adapter ran the corrected reference from explicit source paths in isolated Python processes. The reference never imported the production implementation. The ten ordinary production tower seeds were 6, 42, 109, 17, 53, 83, 131, 257, 701 and 20261220. Each uses default H2 intentions, normal room seed derivation, ten stories and spaciousness one.
 
 | Evidence | Result |
 | --- | --- |
-| Architectural floor fingerprint, room identities/areas and adjacency, arrival/destination | Exact on all 24 floors |
-| Background, journey and combined exposure | Exact floating-point equality in this cohort (maximum absolute error 0) |
-| Original concentration quantities, activities, quantiles, processing permutation and assigned room IDs | Exact |
-| Intended room vectors and local furnishing seeds | Exact on all 425 rooms |
-| Ordered identities, kinds, catalogue sizes, origins, poses, working faces and occupied cells | Exact on all 425 rooms |
-| Terminal STOP or other termination reason | Exact |
-| All eight activity scores and capacities, four original opportunity associations and additional accessible physical opportunities | Exact |
-| Independent physical legality and local/floor reachability | Passed; complete-floor mechanical and ordinary reached tile counts matched |
-| Actual archived acquisition membership | All 425 rooms replayed in the reference source and 152 assemblies matched exactly by kind and ordered member IDs |
+| Complete architecture, room identities/membership, graph and exposure | Exact on all 100 floors, including entrance and summit |
+| H2 concentration sequence, draw order, destinations and final vectors | Exact, including comparison with the old engine |
+| Local seed, ordered physical placements, IDs, types, dimensions, orientation, origin and working face | Exact on all 2,115 rooms |
+| Ordered assembly membership and terminal reason | Exact on all rooms |
+| Independent realized scores, capacities, physical opportunities and associations | Exact on all rooms |
+| Independent coordinate-based physical and connectivity audits | Passed on all 100 floors |
+| Fresh process replay | Four complete production cohort executions matched the original reference fingerprints |
+| Final maintained verification, same-process and reversed floor/room order | Three complete final-representation repetitions (6,345 rooms), plus reversed complete cohort |
 
-The comparison deliberately omits decision-time candidate availability sets and size-draw quantiles in final physical records, which are no longer needed after placement. Physical geometry and working faces remain identical. No tolerance is applied to concentrations, intentions, realized scores, placements or seed identities. The exposure checker permits at most 1e−15 absolute error because the production calculation no longer retains the historical cubic through-traffic array; ordered reduction gave exact equality in every observed case. Demand conservation uses 1e−12 absolute/relative tolerance as in the reference implementation. Discrete comparisons have no tolerance. The historical records omit assembly provenance, so a separate cold reference-source replay observes the actual acquisitions, verifies its complete old placement records against experiment four, and compares every assembly's ordered IDs to the production membership record. The reference is never edited and bytecode writing is disabled in the replay.
+The comparison serializes ordered physical room records and independent realized activity records using canonical JSON (sorted mapping keys and sets, ordered lists preserved). SHA-256 room fingerprints include the actual semantic outputs and use the original exact floating-point values. Floor fingerprints separately cover prepared architecture, graph analysis and H2 draws with intentions. There is no numerical tolerance. Timing, incidental implementation representations and diagnostic histories of rejected candidates are excluded. The archived null size-quantile and empty candidate-availability fields were removed from the physical types, so the manifest normalizes those two fields away using the original captured reference records. The complete raw records were captured outside the repository. The compact per-floor/per-room fingerprint manifest in tests/fixtures/furnishing-reference.json was derived only from the corrected reference, before consolidation.
 
-## Permanent tests and scope differences
+The catalogue and production runs independently matched these totals.
 
-The normal suite includes a compact SHA256 physical/intention/capacity fixture derived directly from experiment-four 42/8 at the first allocation seed, without requiring the reference tree. It also checks assembly IDs, an exact synthetic adjacency-lottery draw sequence from the reference, analytic exposure on chain/diamond/single-room graphs, conservation, decoration/room/floor-stream stability, reversed room generation order, ground entrance and summit, zero demand and planned Tower Lab reproduction. The corrected local continuity regressions and the expanded kind/pose/working-face and physical assessment tests are retained. Standard SDL/software-renderer tests exercise Tower Lab and the playable game, including the existing game generation, seed, savegame and interaction tests.
+| Measure | Corrected reference and production |
+| --- | ---: |
+| Rooms | 2,115 |
+| Physical objects | 6,733 |
+| Occupied room tiles | 13,783 |
+| Unoccupied interior floor tiles | 86,698 |
+| Ordinarily reachable interior floor tiles | 86,698 |
+| Inaccessible unoccupied tiles | 0 |
+| Aggregate realized capacity, all eight activities | 5,945 |
 
-The earlier library fixture E7-M037-E0 had been generated before activity experiment two corrected isolated mechanical floor pockets. The reference corrected implementation moves two later shelves from (1,5) and (7,12) to (1,4) and (8,12). The same original table, acquired sequence and original four activity scores remain. The regression expectation follows the documented correction already present in the reference. The independent evaluator now also reports physically available storage, and the older four-intensity shorthand is handled with the established offering and summation order. Pad with four zeros for equivalent demand. No new kind is acquired just because a four-intensity vector was padded.
+All preliminary cross-checks match. Exact layout equivalence with the older exhaustive scorer is intentionally superseded. Its H2 planning and seed infrastructure remain identical. Earlier local and activity-lab equivalence reports remain historical research records.
 
-The activity-lab trial excluded the special summit. Production `prepare_floor` now handles the no-upward-stair architecture by retaining the actual arrival landing and soft route to the measured graph destination room. There is no invented physical landing at the summit. This is independently tested and all ten summit floors in the benchmark pass the physical audit. Gameplay has no connection to these new floor records yet.
+## Accessibility regressions
 
-- Standard tests: 98 passed.
-- Static analysis: 90 Python source files in the project's standard check passed; the three production benchmark/verification/check tools passed an additional explicit mypy check.
-- Complete tower sample: 10 towers / 100 floors / 2,115 rooms audited successfully, with final independent assessment requested separately from generation.
-- No unresolved historical H2 differences. No substantial performance restructuring was performed.
+The stronger rule requires every bare interior tile to belong to one ordinary cardinal component containing all required architectural endpoints. Chairs count as ordinary obstacles but remain mechanically available for seated interactions. RoomAccess enforces the stronger rule for solid furniture and every provisional chair. Coordinate-based verification independently reconstructs both clear sets and floods from the architectural endpoints. Full-floor connectivity is checked through actual openings and the arrival tile. The audit also checks footprint dimensions, non-overlap, working faces, wall support and assembly identities.
 
-## Repeating the checks
+The four historical malformed arrangements are retained as a small geometry/placement fixture independent of the experimental archive. The corrected legality check rejects the earliest placement that isolates otherwise-walkable bare floor in every case.
 
-From the repository root using the ordinary environment:
+| Case | Previously isolated bare tiles | First rejected placement (zero-based) |
+| --- | ---: | ---: |
+| R-5B79AB | 23 | 5 |
+| R-494570 | 47 | 9 |
+| R-5EB47A | 7 | 2 |
+| R-C028B1 | 5 | 5 |
+
+Targeted tests also exercise a single-entry room, chair/solid barricades in either order, a provisional assembly that would isolate a corner, a narrow neck, legal rerouting, empty geometry, and seated interaction distinctions. Existing tests cover supported sizes and orientations, realization, stable seeds and room-order independence. Catalogue tests compare bitboard erosion with coordinate enumeration over all small masks, check reverse indices and late compilation, and exercise monotonic exact rejection. Tower Lab tests cover actual acquisition replay, fresh catalogue probes, cancellation, navigation and SDL software rendering.
+
+## Repeat the checks
+
+From the repository root with the development environment installed.
 
 ```sh
-./test.sh
+bash test.sh
 ./check.sh
-venv/bin/python -m mypy tools/benchmark_furnishing.py tools/furnishing_checks.py tools/verify_furnishing.py
-OPENBLAS_NUM_THREADS=1 venv/bin/python -B tools/verify_furnishing.py \
-  --reference ../activity-lab-reference --output /tmp/production-equivalence.json
-OPENBLAS_NUM_THREADS=1 venv/bin/python -B tools/verify_reference_assemblies.py \
-  --reference ../activity-lab-reference --production /tmp/production-equivalence.json
+./check.sh tools/benchmark_furnishing.py tools/verify_furnishing.py tools/furnishing_checks.py
+venv/bin/python -B tools/verify_furnishing.py
+venv/bin/python -B tools/verify_furnishing.py --reverse-order
+venv/bin/python -B tools/benchmark_furnishing.py --output /tmp/furnishing.json
+venv/bin/python -B tools/verify_furnishing.py --benchmark /tmp/furnishing.json
 ```
 
-The first explicit comparison uses only recorded data and production imports; the second uses the reference's own source in a separate process. No historical data is required by the normal test suite. The output JSON is a temporary compact digest/membership record. See [production furnishing architecture](furnishing-engine.md) and the [performance baseline and profiling report](furnishing-performance.md). No Git operations were performed.
+The maintained verifier reports mismatched seed, floor, field or room identity. It needs no reference checkout, experimental records or graphical dependencies. For a smaller run supply --seeds 42; --full-records on the benchmark includes canonical physical and realized records to diagnose a mismatched fingerprint. The reference adapter is migration infrastructure and is not required by production.
+
+Final results were 102 passing tests, mypy passing on all 91 standard source files and on all three maintained tools. A headless Tower Lab software-rendering smoke test generated and visually inspected a narrow dining room replay. The regular game tests, savegame checks and graphics tests passed. The active game generator and gameplay generator revision are unchanged. The separate furnishing revision is 2 because the new local algorithm deliberately changes layouts.
+
+The useful production performance baseline is in [furnishing-performance.md](furnishing-performance.md).

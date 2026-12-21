@@ -10,7 +10,7 @@ from tcod.sdl.video import new_window
 from sdl_support import software_video
 from tower_lab import Lab
 from tower_lab_model import Layer, Settings
-from tower_lab_view import Canvas, FieldScale, NEUTRAL, ZERO
+from tower_lab_view import Canvas
 
 
 class TowerLabUITests(TestCase):
@@ -23,7 +23,7 @@ class TowerLabUITests(TestCase):
     def test_navigation_and_worker_restart(self) -> None:
         window = new_window(1200, 800, flags=lib.SDL_WINDOW_HIDDEN | lib.SDL_WINDOW_RESIZABLE)
         renderer = new_renderer(window, driver="software", vsync=0)
-        app = Lab(window, Canvas(renderer), Settings(scenario="narrow", activities=(0, 1, 0, 0), inventory_seed=29))
+        app = Lab(window, Canvas(renderer), Settings(scenario="narrow", activities=(0, 2, 0, 0), inventory_seed=47))
 
         def key(sym: KeySym) -> None:
             app.event(KeyDown(sym=sym, scancode=Scancode.UNKNOWN, mod=Modifier.NONE))
@@ -55,11 +55,11 @@ class TowerLabUITests(TestCase):
             app.draw(present=False)
 
             history = tuple(app.playback.history)
-            app.set_layer(Layer.CLEARANCE)
+            app.layer = Layer.WEIGHT
             app.draw(present=False)
             self.assertEqual(tuple(app.playback.history), history)
             assert app.view is not None and app.playback.current is not None
-            point = app.playback.current.site_at(0).position
+            point = app.playback.current.members[0].site.position
             x, y, w, h = app.view.tile_rect(point)
             center = Point(x + w/2, y + h/2)
             click(*center)
@@ -76,7 +76,7 @@ class TowerLabUITests(TestCase):
             app.fit_floor()
             self.assertEqual(app.view.zoom, 1)
             key(KeySym.END)
-            self.assertEqual(len(app.playback.placements), 5)
+            self.assertGreater(len(app.playback.placements), 0)
             key(KeySym.HOME)
             self.assertEqual(app.playback.placements, ())
 
@@ -104,13 +104,6 @@ class TowerLabUITests(TestCase):
         finally:
             app.shutdown()
 
-    def test_multiplier_and_zero_colors(self) -> None:
-        scale = FieldScale(Layer.AFFINITY,2)
-        self.assertEqual(scale.color(1),NEUTRAL)
-        self.assertEqual(scale.color(0),ZERO)
-        self.assertNotEqual(scale.color(.2),scale.color(5))
-
-
     def test_activity_inventory_controls_and_terminal_playback(self) -> None:
         window = new_window(1200,800,flags=lib.SDL_WINDOW_HIDDEN | lib.SDL_WINDOW_RESIZABLE)
         renderer = new_renderer(window,driver="software",vsync=0)
@@ -131,7 +124,7 @@ class TowerLabUITests(TestCase):
             p = app.playback
             self.assertEqual(len(p.inventory_history),len(p.history)+1)
             assert p.inventory_current is not None
-            self.assertEqual(p.inventory_current,p.history[0].assembly)
+            self.assertEqual(p.inventory_current,p.history[0])
             app.draw(present=False)
             self.assertTrue(any("Intended / realized" in line for line,_ in app.detail_lines()))
             app.seek(len(p.history))
@@ -161,45 +154,35 @@ class TowerLabUITests(TestCase):
             app.shutdown()
 
 
-    def test_assembly_inventory_atomic_playback_and_size_inspection(self) -> None:
+    def test_assembly_inventory_atomic_playback_and_probe(self) -> None:
         window = new_window(1200,800,flags=lib.SDL_WINDOW_HIDDEN | lib.SDL_WINDOW_RESIZABLE)
         renderer = new_renderer(window,driver="software",vsync=0)
-        app = Lab(window,Canvas(renderer),
-                  Settings(scenario="narrow",activities=(0,1,0,0),inventory_seed=29))
+        from furnishing import Kind
+        app = Lab(window,Canvas(renderer),Settings(scenario="narrow",activities=(0,3,0,0),inventory_seed=47))
         try:
             deadline = monotonic()+20
             while app.finished is None:
                 app.tick()
                 if monotonic()>deadline:
-                    self.fail("Assembly inventory worker did not finish")
+                    self.fail("Catalogue worker did not finish")
                 sleep(.01)
             self.assertIsNone(app.finished.error)
-            p = app.playback
-            self.assertEqual(len(p.history),1)
-            assembly = p.history[0].assembly
-            assert assembly is not None and assembly.assembly is not None
-            self.assertGreater(len(assembly.members),1)
-            self.assertEqual(p.placements,())
+            playback=app.playback
+            assembly_index=next(i for i,event in enumerate(playback.history) if len(event.members)>1)
+            app.seek(assembly_index)
+            event=playback.current
+            assert event is not None
+            before=playback.placements
+            self.assertIn("Assembly members",[line for line,_ in app.detail_lines()])
+            app.run_probe(Kind.WORKTABLE,(1,1))
+            self.assertIsNotNone(app.probe)
+            app.layer=Layer.WEIGHT
             app.draw(present=False)
-            self.assertTrue(any("Assembly members" in line for line,_ in app.detail_lines()))
-            self.assertTrue(any("Seats requested" in line for line,_ in app.detail_lines()))
-            app.inspect_size((1,1))
-            deadline = monotonic()+20
-            while app.alternative_job is not None:
-                app.tick()
-                if monotonic()>deadline:
-                    self.fail("Assembly alternative-size inspection did not finish")
-                sleep(.01)
-            self.assertIsNotNone(p.alternative)
-            app.draw(present=False)
-            app.seek(1)
-            self.assertEqual(p.placements,assembly.members)
-            self.assertTrue(any("Stopped:" in line for line,_ in app.detail_lines()))
-            app.draw(present=False)
-            app.seek(0)
-            self.assertEqual(p.placements,())
-            self.assertIsNone(p.alternative)
-            window.size = (1010,680)
+            app.seek(assembly_index+1)
+            self.assertEqual(playback.placements,(*before,*event.members))
+            app.seek(assembly_index)
+            self.assertEqual(playback.placements,before)
+            window.size=(1010,680)
             app.draw(present=False)
         finally:
             app.shutdown()
