@@ -75,7 +75,7 @@ Final room records retain the exact physical placements, assembly membership, in
 
 A bed offers up to its width in accessible sleeping places, capped by accessible standing positions. Each usable bathtub or washstand counts one bathing facility (scores count washstands at half strength). Each accessible settee frontage tile offers a comfortable seat; an accessible armchair offers one. Each usable chest, cupboard and bookcase offers one storage facility. Exclude landings from new opportunities. Actual capacities and positions are stored separately from intended intensities, and opportunities can overlap in their use of the same furniture.
 
-Mechanical passability permits chairs but blocks other furniture; every remaining mechanical floor tile must be reachable. Ordinary circulation excludes all occupied tiles, retaining connections among necessary opening approaches and landings. The correction to isolated interior pockets selected during activity experiment two is retained for all eight activities. It affects some earlier local-research placement choices. Stochastic STOP and feasible-assembly rules are unchanged.
+After each placement, all bare floor tiles in a room must form one cardinally connected component containing every opening approach and landing. Every furniture footprint, including a chair, blocks ordinary movement. The separate mechanical check permits chairs for seated interactions and retains the earlier experiment-two protection against isolated mechanical floor. The earlier endpoint-only ordinary check allowed pockets reachable only by crossing chairs. Historical layouts may therefore change even with the same seeds.
 
 ## Deterministic streams and observation
 

@@ -18,6 +18,20 @@ from placement_lab.engine import furnish, acquire
 from furnishing.model import _walk
 
 class CatalogueTests(TestCase):
+    def test_chair_cannot_be_the_only_way_to_a_corner(self) -> None:
+        floor = synthetic("rect-5x5").floor
+        room = floor.analysis.rooms[1]
+        # Landings (1,1) and (5,5) stay connected. The bare corner
+        # (1,5) would be accessible only by crossing a chair.
+        chair = RoomAccess(floor, room, ()).inspect(Kind.CHAIR, (1,4), Pose())
+        assert isinstance(chair, Site)
+        placed = [Placement(SizedOffering(1, Kind.CHAIR), chair)]
+        state = RoomAccess(floor, room, placed)
+        for kind in (Kind.CHAIR, Kind.WORKTABLE):
+            self.assertEqual(state.inspect(kind, (2,5), Pose()),
+                             RejectedPose(Rejection.ISOLATES_FLOOR, (1,5)))
+        self.assertIsInstance(state.inspect(Kind.CHAIR, (3,5), Pose()), Site)
+
     def test_erosion_exhaustive_small_masks(self) -> None:
         tiles=[(x,y) for x in range(3) for y in range(3)]
         for mask in range(1,1<<len(tiles)):
@@ -127,7 +141,7 @@ class CatalogueTests(TestCase):
                 occupied.update(cells)
                 if p.offering.kind is not Kind.CHAIR:blockers.update(cells)
             self.assertEqual(_walk(min(endpoints),local.tiles-blockers)[0].keys(),local.tiles-blockers)
-            self.assertTrue(endpoints<=_walk(min(endpoints),local.tiles-occupied)[0].keys())
+            self.assertEqual(local.tiles-occupied, _walk(min(endpoints),local.tiles-occupied)[0].keys())
             self.assertEqual(assess_activities(arch.floor,1,first.placements),
                              assess_activities(arch.floor,1,furnish(arch.floor,1,vector,127).placements))
 

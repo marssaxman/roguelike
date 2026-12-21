@@ -84,10 +84,16 @@ class InventoryTests(TestCase):
         room = g.floor.analysis.rooms[1]
         # A dense, legal chair prefix consumes every possible remaining legal pose.
         placed: list[Placement] = []
-        for p in sorted(room.tiles):
-            result = RoomAccess(g.floor,room,placed).inspect(Kind.CHAIR,p,Pose())
-            if isinstance(result,Site):
-                placed.append(Placement(SizedOffering(len(placed)+1,Kind.CHAIR),result))
+        # Filling a pocket can make a previously rejected cut tile legal.
+        while True:
+            access = RoomAccess(g.floor, room, placed)
+            for p in sorted(room.tiles - access.occupied.keys()):
+                result = access.inspect(Kind.CHAIR, p, Pose())
+                if isinstance(result, Site):
+                    placed.append(Placement(SizedOffering(len(placed)+1, Kind.CHAIR), result))
+                    break
+            else:
+                break
         state = RoomAccess(g.floor,room,placed)
         for kind in Kind:
             self.assertFalse(feasible(state,kind,lambda:None))

@@ -60,7 +60,7 @@ class ExposureTests(TestCase):
 
 
 class ProductionFloorTests(TestCase):
-    def test_historical_floor_and_order_independence(self) -> None:
+    def test_connected_floor_and_order_independence(self) -> None:
         seeds=GenerationSeeds(42)
         analysis=prepare_geometry(Settings(seed=42,floor=8)).floor
         floor=furnish_floor(analysis,seeds,8,allocation_seed=20261220)
@@ -76,11 +76,14 @@ class ProductionFloorTests(TestCase):
                 physical.append([item.offering.id,item.offering.kind.value,size_of(item.offering),site.position,site.working_face,
                                  [pose.width,pose.height,pose.back] if pose else None])
                 if isinstance(site,RectSite):self.assertFalse(site.available)
+            local = analysis.analysis.rooms[rid]
+            occupied = {p for item in room.placements for p in occupied_tiles(item.site)}
+            clear = local.tiles - occupied
+            self.assertEqual(ordinary_network(endpoints(analysis, local), clear).reached, clear)
             rows.append([rid,room.intended,room.seed,physical,floor.assess_room(rid).capacities,room.stop_reason])
-        # Computed from the archived experiment-four record, with only the
-        # decision-time size quantile and available-site evidence omitted.
+        # Experiment-four inputs regenerated with fully connected bare floor.
         self.assertEqual(sha256(json.dumps(rows,separators=(',',':')).encode()).hexdigest(),
-                         '0461963f04b8164cc56736a7e327bdd687ec8d043ab2ebb9c6be5203d89303f0')
+                         'ee47f3b178d9c67f91aff81af2c2dfe21d15d7ec9cbb94a6d038363a00e62f92')
 
     def test_ground_and_summit(self) -> None:
         seeds=GenerationSeeds(6)

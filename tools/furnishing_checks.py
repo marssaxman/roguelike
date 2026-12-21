@@ -43,6 +43,7 @@ def audit(furnished: FurnishedFloor) -> tuple[int,int]:
         free = room.tiles-local_blockers
         mechanical = reach(min(endpoints),free)
         ordinary = reach(min(endpoints),room.tiles-local)
+        assert ordinary == room.tiles-local, (rid, "isolated bare floor", room.tiles-local-ordinary)
         assert mechanical==free and endpoints<=ordinary, (rid,"circulation")
         for p in record.placements:
             assert required_tiles(p.site)<=mechanical, (rid,p,"working face")
@@ -53,5 +54,6 @@ def audit(furnished: FurnishedFloor) -> tuple[int,int]:
     mechanical = reach(floor.analysis.arrival,floor.walkable-blockers)
     ordinary = reach(floor.analysis.arrival,floor.walkable-occupied)
     assert mechanical==floor.walkable-blockers
+    assert ordinary == floor.walkable-occupied
     assert floor.landings|floor.approaches<=ordinary
     return len(mechanical),len(ordinary)

@@ -236,7 +236,7 @@ class RoomAccess:
         self.candidate_reached: Set[Position] = self.reached
         self.valid_mechanical = (self.root is not None and self.required.issubset(self.reached)
                                  and len(self.reached) == len(self.free))
-        self.invalid_ordinary = self.ordinary.invalid
+        self.invalid_ordinary = self.ordinary.invalid | (self.ordinary.network.clear - self.ordinary.network.reached)
         self.wall_faces = _wall_faces(room)
         self.support: dict[Pose, frozenset[Position]] = {}
 
@@ -247,6 +247,26 @@ class RoomAccess:
                 for run in self.room.wall_runs if run.side == pose.back
                 for i in range(len(run.tiles)-length+1))
         return self.support[pose]
+
+    def _ordinary_failure(self, footprint: frozenset[Position],
+                          mechanical: Set[Position] | None = None) -> RejectedPose | None:
+        """All bare floor must stay connected even when chairs block travel."""
+        network = self.ordinary.network
+        if mechanical is None:
+            mask = network.remaining_mask(footprint)
+            component = network.bits.component(mask, network.root_bit)
+            if component == mask:
+                return None
+            lost = network.bits.decode(mask & ~component)
+        else:
+            # Without existing chairs the mechanical flood used this same graph.
+            lost = network.clear - footprint - mechanical
+        missing = network.endpoints & lost
+        if missing:
+            return RejectedPose(Rejection.BLOCKS_CIRCULATION, min(missing))
+        if lost:
+            return RejectedPose(Rejection.ISOLATES_FLOOR, min(lost))
+        return None
 
     def inspect(self, kind: Kind, anchor: Position, pose: Pose) -> Site | RejectedPose:
         self.candidate_reached = self.reached
@@ -270,9 +290,9 @@ class RoomAccess:
         if kind is Kind.CHAIR:
             if anchor not in self.reached:
                 return RejectedPose(Rejection.UNREACHABLE_SEAT, anchor)
-            missing = self.ordinary.missing_after(footprint)
-            if missing:
-                return RejectedPose(Rejection.BLOCKS_CIRCULATION, min(missing))
+            failure = self._ordinary_failure(footprint)
+            if failure:
+                return failure
             return Site(self.room.id, anchor, anchor)
         protected = footprint & self.protected
         if protected:
@@ -325,12 +345,9 @@ class RoomAccess:
             return RejectedPose(Rejection.UNREACHABLE_FACE, min(possible, default=anchor))
         # With no prior chairs, the mechanical flood already used the all-clear graph.
         mechanical = reached if self.free == self.ordinary.network.clear else None
-        missing = self.ordinary.missing_after(footprint, mechanical)
-        if missing:
-            return RejectedPose(Rejection.BLOCKS_CIRCULATION, min(missing))
-        # The mechanical flood already covers every traversable tile,
-        # including chairs. A successful ordinary endpoint check can
-        # still leave an inaccessible pocket of otherwise walkable floor.
+        failure = self._ordinary_failure(footprint, mechanical)
+        if failure:
+            return failure
         if len(reached) != len(remaining):
             return RejectedPose(Rejection.ISOLATES_FLOOR, min(remaining - reached))
         if kind in (Kind.WORKTABLE, Kind.BOOKCASE, Kind.BED, Kind.BATHTUB, Kind.SETTEE, Kind.CHEST):
