@@ -1,0 +1,1 @@
+{"baseline_rss_bytes":40378368,"method":"B","rows":[{"process_peak_kib":48196,"rss_after_generation":49352704,"rss_after_release":49352704,"seed":6},{"process_peak_kib":50340,"rss_after_generation":51548160,"rss_after_release":50679808,"seed":42},{"process_peak_kib":50340,"rss_after_generation":50679808,"rss_after_release":50679808,"seed":109}]}

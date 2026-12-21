@@ -1,0 +1,32 @@
+{
+  "python": "3.10.12",
+  "numpy": "2.1.0",
+  "platform": "Linux-5.15.0-208-generic-x86_64-with-glibc2.35",
+  "files": {
+    "src/furnishing/__init__.py": "cf13f5a8c699fbf4b3d163eee124da9efacf2f2f2f64b7006108e0fe11df9d18",
+    "src/furnishing/activities.py": "c8ac06841f731417f64e15d449da0c29ca1c06882324451460d4f718f4b3e939",
+    "src/furnishing/assemblies.py": "edbe3822c348fb212aca0d9781a6bddfb87e8154770d2d7dadaec4efcd70fcaa",
+    "src/furnishing/circulation.py": "2e26d86c6a5965205575a4fde70b259ed36803abd90aa9189589d8e898a3e68c",
+    "src/furnishing/connectivity.py": "5b92b9635357322ed394a39c63ee9e5bd9f58fdaee8d2c828e053b1f4dce1b77",
+    "src/furnishing/floor.py": "83a3835ceb1ef170a4640ee1bfff35ecd5270bd4cd095dbb0143d97379776a53",
+    "src/furnishing/geometry.py": "89afe32493f73ff7d18e0443c6cadc9cfb866622fcdf79620375a490ae82a16a",
+    "src/furnishing/inventory.py": "1f2167fe14407379da2447a4aa8e6bad006305850356ddac7bbe9b7acf941221",
+    "src/furnishing/model.py": "d4e0f709a0ae859560ec301435d9c726fc5db6ab560ea73809b576fc8509c125",
+    "src/furnishing/placement.py": "0f9b6274cc69dc59ee42cc8e051c05959c7acec72fe834181212fd15d558d114",
+    "src/furnishing/planning.py": "1474677baadf20035a28dc63792876d513d067a0effece2fef8a024f4a29328c",
+    "src/furnishing/space.py": "69ebeac7f2baef2b9418c61eade4e32cb67c23e50853d776f34bf620f724899f",
+    "src/furnishing/use.py": "12eb101ae74e75270406cbaab216d8ef9796bf5fb8a1e863b3b5bb5f55e3aa7f",
+    "src/placement_lab/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/placement_lab/cases.py": "f2d5c4cf38643a24a24a5012d29190c4dfb3561043f5cda958a0d124c7c0beee",
+    "src/placement_lab/catalogue.py": "ec579cce306a931bc599e3db7e50c16c624a76f7f428d0d44b3c58a936e5c250",
+    "src/placement_lab/demand.py": "97af978b4c5d1f37b3be7837cd8236405a97bf89fb35bcfffceb9f7d5d349634",
+    "src/placement_lab/engine.py": "e4c7268f39488fd8c927cb6d97279358b69f1e80a3dfc2b5a760d51d524cc87d",
+    "src/placement_lab/gallery.py": "083930bf1e8cb0db12c1367210b2568b251263b380cb67c0cfd49bce292b7623",
+    "src/placement_lab/graphics.py": "7be9dc462fc3e74b47ab14f81a7128d7bd1971a43e2c6eb7573b53a3cf75b5e8",
+    "src/placement_lab/records.py": "2e17568f209bfcdc2c9ca638eff860ed25db81bcba968fb68d1f08a7f24ab9e3",
+    "tools/placement_diagnostics.py": "0a1d80e62caaeb67370e761b9e4c9691129ade993fff0b67c0a9a349bf93c7ca",
+    "tools/placement_experiment.py": "9c619337391df973c25e3b7271ad9d759d02f1c33462cc24d0f517a7f550d2cc",
+    "tools/placement_report.py": "cc7f9acd992f5b507c422d5f18ec6dee517251d42fc8b017b01e2a76908fe2e2",
+    "tools/placement_visual_verify.py": "f88316173097ffa8f9611c3a73ec4ef4ba1908432f5a4b197f0c192ce2039eed"
+  }
+}

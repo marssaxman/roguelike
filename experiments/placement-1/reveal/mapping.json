@@ -1,0 +1,1054 @@
+{
+  "blind-rooms.html": [
+    {
+      "id": "R-4271E1",
+      "pair": 1,
+      "side": 0,
+      "method": "A",
+      "tower": 6,
+      "level": 5,
+      "room": 15,
+      "variant": 0
+    },
+    {
+      "id": "R-BD096B",
+      "pair": 1,
+      "side": 1,
+      "method": "B",
+      "tower": 6,
+      "level": 5,
+      "room": 15,
+      "variant": 0
+    },
+    {
+      "id": "R-B863E0",
+      "pair": 2,
+      "side": 0,
+      "method": "B",
+      "tower": 42,
+      "level": 7,
+      "room": 5,
+      "variant": 0
+    },
+    {
+      "id": "R-811DB8",
+      "pair": 2,
+      "side": 1,
+      "method": "A",
+      "tower": 42,
+      "level": 7,
+      "room": 5,
+      "variant": 0
+    },
+    {
+      "id": "R-CF4583",
+      "pair": 3,
+      "side": 0,
+      "method": "B",
+      "tower": 6,
+      "level": 1,
+      "room": 36,
+      "variant": 0
+    },
+    {
+      "id": "R-768205",
+      "pair": 3,
+      "side": 1,
+      "method": "A",
+      "tower": 6,
+      "level": 1,
+      "room": 36,
+      "variant": 0
+    },
+    {
+      "id": "R-A6C03E",
+      "pair": 4,
+      "side": 0,
+      "method": "A",
+      "tower": 42,
+      "level": 2,
+      "room": 25,
+      "variant": 0
+    },
+    {
+      "id": "R-BF5847",
+      "pair": 4,
+      "side": 1,
+      "method": "B",
+      "tower": 42,
+      "level": 2,
+      "room": 25,
+      "variant": 0
+    },
+    {
+      "id": "R-6A6FC0",
+      "pair": 5,
+      "side": 0,
+      "method": "B",
+      "tower": 6,
+      "level": 1,
+      "room": 1,
+      "variant": 0
+    },
+    {
+      "id": "R-BEED83",
+      "pair": 5,
+      "side": 1,
+      "method": "A",
+      "tower": 6,
+      "level": 1,
+      "room": 1,
+      "variant": 0
+    },
+    {
+      "id": "R-CE83C1",
+      "pair": 6,
+      "side": 0,
+      "method": "B",
+      "tower": 6,
+      "level": 1,
+      "room": 5,
+      "variant": 0
+    },
+    {
+      "id": "R-DD7AB0",
+      "pair": 6,
+      "side": 1,
+      "method": "A",
+      "tower": 6,
+      "level": 1,
+      "room": 5,
+      "variant": 0
+    },
+    {
+      "id": "R-BDC660",
+      "pair": 7,
+      "side": 0,
+      "method": "A",
+      "tower": 257,
+      "level": 1,
+      "room": 10,
+      "variant": 0
+    },
+    {
+      "id": "R-7D4481",
+      "pair": 7,
+      "side": 1,
+      "method": "B",
+      "tower": 257,
+      "level": 1,
+      "room": 10,
+      "variant": 0
+    },
+    {
+      "id": "R-DE22CB",
+      "pair": 8,
+      "side": 0,
+      "method": "A",
+      "tower": 6,
+      "level": 1,
+      "room": 9,
+      "variant": 0
+    },
+    {
+      "id": "R-A0B34D",
+      "pair": 8,
+      "side": 1,
+      "method": "B",
+      "tower": 6,
+      "level": 1,
+      "room": 9,
+      "variant": 0
+    },
+    {
+      "id": "R-00B43C",
+      "pair": 9,
+      "side": 0,
+      "method": "B",
+      "tower": 257,
+      "level": 1,
+      "room": 22,
+      "variant": 0
+    },
+    {
+      "id": "R-C1804B",
+      "pair": 9,
+      "side": 1,
+      "method": "A",
+      "tower": 257,
+      "level": 1,
+      "room": 22,
+      "variant": 0
+    },
+    {
+      "id": "R-E26809",
+      "pair": 10,
+      "side": 0,
+      "method": "A",
+      "tower": 17,
+      "level": 1,
+      "room": 4,
+      "variant": 0
+    },
+    {
+      "id": "R-1CDA7E",
+      "pair": 10,
+      "side": 1,
+      "method": "B",
+      "tower": 17,
+      "level": 1,
+      "room": 4,
+      "variant": 0
+    },
+    {
+      "id": "R-BF250F",
+      "pair": 11,
+      "side": 0,
+      "method": "B",
+      "tower": 109,
+      "level": 1,
+      "room": 30,
+      "variant": 0
+    },
+    {
+      "id": "R-7998BC",
+      "pair": 11,
+      "side": 1,
+      "method": "A",
+      "tower": 109,
+      "level": 1,
+      "room": 30,
+      "variant": 0
+    },
+    {
+      "id": "R-E67DC7",
+      "pair": 12,
+      "side": 0,
+      "method": "A",
+      "tower": 6,
+      "level": 6,
+      "room": 8,
+      "variant": 0
+    },
+    {
+      "id": "R-5B79AB",
+      "pair": 12,
+      "side": 1,
+      "method": "B",
+      "tower": 6,
+      "level": 6,
+      "room": 8,
+      "variant": 0
+    },
+    {
+      "id": "R-D93AD3",
+      "pair": 13,
+      "side": 0,
+      "method": "A",
+      "tower": 257,
+      "level": 3,
+      "room": 32,
+      "variant": 0
+    },
+    {
+      "id": "R-8C2B9B",
+      "pair": 13,
+      "side": 1,
+      "method": "B",
+      "tower": 257,
+      "level": 3,
+      "room": 32,
+      "variant": 0
+    },
+    {
+      "id": "R-20816D",
+      "pair": 14,
+      "side": 0,
+      "method": "A",
+      "tower": 42,
+      "level": 8,
+      "room": 8,
+      "variant": 0
+    },
+    {
+      "id": "R-BD370D",
+      "pair": 14,
+      "side": 1,
+      "method": "B",
+      "tower": 42,
+      "level": 8,
+      "room": 8,
+      "variant": 0
+    },
+    {
+      "id": "R-81BCBE",
+      "pair": 15,
+      "side": 0,
+      "method": "A",
+      "tower": 20261220,
+      "level": 2,
+      "room": 29,
+      "variant": 0
+    },
+    {
+      "id": "R-B0A859",
+      "pair": 15,
+      "side": 1,
+      "method": "B",
+      "tower": 20261220,
+      "level": 2,
+      "room": 29,
+      "variant": 0
+    },
+    {
+      "id": "R-8650F3",
+      "pair": 16,
+      "side": 0,
+      "method": "A",
+      "tower": 20261220,
+      "level": 1,
+      "room": 14,
+      "variant": 0
+    },
+    {
+      "id": "R-7CFE3F",
+      "pair": 16,
+      "side": 1,
+      "method": "B",
+      "tower": 20261220,
+      "level": 1,
+      "room": 14,
+      "variant": 0
+    },
+    {
+      "id": "R-109525",
+      "pair": 17,
+      "side": 0,
+      "method": "B",
+      "tower": 6,
+      "level": 1,
+      "room": 14,
+      "variant": 0
+    },
+    {
+      "id": "R-BB9EF6",
+      "pair": 17,
+      "side": 1,
+      "method": "A",
+      "tower": 6,
+      "level": 1,
+      "room": 14,
+      "variant": 0
+    },
+    {
+      "id": "R-494570",
+      "pair": 18,
+      "side": 0,
+      "method": "B",
+      "tower": 131,
+      "level": 1,
+      "room": 14,
+      "variant": 0
+    },
+    {
+      "id": "R-F0CFE7",
+      "pair": 18,
+      "side": 1,
+      "method": "A",
+      "tower": 131,
+      "level": 1,
+      "room": 14,
+      "variant": 0
+    },
+    {
+      "id": "R-A6FFB5",
+      "pair": 19,
+      "side": 0,
+      "method": "A",
+      "tower": 109,
+      "level": 2,
+      "room": 3,
+      "variant": 0
+    },
+    {
+      "id": "R-668EFC",
+      "pair": 19,
+      "side": 1,
+      "method": "B",
+      "tower": 109,
+      "level": 2,
+      "room": 3,
+      "variant": 0
+    },
+    {
+      "id": "R-731E95",
+      "pair": 20,
+      "side": 0,
+      "method": "B",
+      "tower": 6,
+      "level": 1,
+      "room": 35,
+      "variant": 0
+    },
+    {
+      "id": "R-0D906B",
+      "pair": 20,
+      "side": 1,
+      "method": "A",
+      "tower": 6,
+      "level": 1,
+      "room": 35,
+      "variant": 0
+    },
+    {
+      "id": "R-08943F",
+      "pair": 21,
+      "side": 0,
+      "method": "B",
+      "tower": 6,
+      "level": 2,
+      "room": 16,
+      "variant": 0
+    },
+    {
+      "id": "R-EBF920",
+      "pair": 21,
+      "side": 1,
+      "method": "A",
+      "tower": 6,
+      "level": 2,
+      "room": 16,
+      "variant": 0
+    },
+    {
+      "id": "R-E6DE4C",
+      "pair": 22,
+      "side": 0,
+      "method": "A",
+      "tower": 109,
+      "level": 9,
+      "room": 1,
+      "variant": 0
+    },
+    {
+      "id": "R-A4D2DC",
+      "pair": 22,
+      "side": 1,
+      "method": "B",
+      "tower": 109,
+      "level": 9,
+      "room": 1,
+      "variant": 0
+    },
+    {
+      "id": "R-05BD2E",
+      "pair": 23,
+      "side": 0,
+      "method": "B",
+      "tower": 109,
+      "level": 1,
+      "room": 24,
+      "variant": 0
+    },
+    {
+      "id": "R-C31225",
+      "pair": 23,
+      "side": 1,
+      "method": "A",
+      "tower": 109,
+      "level": 1,
+      "room": 24,
+      "variant": 0
+    },
+    {
+      "id": "R-5EB47A",
+      "pair": 24,
+      "side": 0,
+      "method": "B",
+      "tower": 109,
+      "level": 3,
+      "room": 19,
+      "variant": 0
+    },
+    {
+      "id": "R-C028B1",
+      "pair": 24,
+      "side": 1,
+      "method": "A",
+      "tower": 109,
+      "level": 3,
+      "room": 19,
+      "variant": 0
+    }
+  ],
+  "blind-floors.html": [
+    {
+      "id": "F-4ECCD4",
+      "pair": 1,
+      "side": 0,
+      "method": "B",
+      "tower": 83,
+      "level": 1,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-3D205F",
+      "pair": 1,
+      "side": 1,
+      "method": "A",
+      "tower": 83,
+      "level": 1,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-EC5AF0",
+      "pair": 2,
+      "side": 0,
+      "method": "B",
+      "tower": 257,
+      "level": 2,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-8BE263",
+      "pair": 2,
+      "side": 1,
+      "method": "A",
+      "tower": 257,
+      "level": 2,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-1F9D48",
+      "pair": 3,
+      "side": 0,
+      "method": "B",
+      "tower": 6,
+      "level": 6,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-A32CB0",
+      "pair": 3,
+      "side": 1,
+      "method": "A",
+      "tower": 6,
+      "level": 6,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-B30C80",
+      "pair": 4,
+      "side": 0,
+      "method": "A",
+      "tower": 17,
+      "level": 10,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-6B3B41",
+      "pair": 4,
+      "side": 1,
+      "method": "B",
+      "tower": 17,
+      "level": 10,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-D996ED",
+      "pair": 5,
+      "side": 0,
+      "method": "B",
+      "tower": 42,
+      "level": 7,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-A1357E",
+      "pair": 5,
+      "side": 1,
+      "method": "A",
+      "tower": 42,
+      "level": 7,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-F346E4",
+      "pair": 6,
+      "side": 0,
+      "method": "B",
+      "tower": 42,
+      "level": 8,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-2BC0E3",
+      "pair": 6,
+      "side": 1,
+      "method": "A",
+      "tower": 42,
+      "level": 8,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-3AFF32",
+      "pair": 7,
+      "side": 0,
+      "method": "B",
+      "tower": 701,
+      "level": 5,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-55165E",
+      "pair": 7,
+      "side": 1,
+      "method": "A",
+      "tower": 701,
+      "level": 5,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-D0EB82",
+      "pair": 8,
+      "side": 0,
+      "method": "A",
+      "tower": 109,
+      "level": 3,
+      "room": null,
+      "variant": 0
+    },
+    {
+      "id": "F-C503C5",
+      "pair": 8,
+      "side": 1,
+      "method": "B",
+      "tower": 109,
+      "level": 3,
+      "room": null,
+      "variant": 0
+    }
+  ],
+  "blind-stress.html": [
+    {
+      "id": "S-21E896",
+      "pair": 1,
+      "side": 0,
+      "method": "B",
+      "shape": "alcove",
+      "scaled": true,
+      "seed": 509325
+    },
+    {
+      "id": "S-D4D32E",
+      "pair": 1,
+      "side": 1,
+      "method": "A",
+      "shape": "alcove",
+      "scaled": true,
+      "seed": 509325
+    },
+    {
+      "id": "S-B16ABF",
+      "pair": 2,
+      "side": 0,
+      "method": "A",
+      "shape": "two-necks",
+      "scaled": true,
+      "seed": 509328
+    },
+    {
+      "id": "S-F2DF8E",
+      "pair": 2,
+      "side": 1,
+      "method": "B",
+      "shape": "two-necks",
+      "scaled": true,
+      "seed": 509328
+    },
+    {
+      "id": "S-A532C3",
+      "pair": 3,
+      "side": 0,
+      "method": "B",
+      "shape": "pillar",
+      "scaled": true,
+      "seed": 509326
+    },
+    {
+      "id": "S-D515BF",
+      "pair": 3,
+      "side": 1,
+      "method": "A",
+      "shape": "pillar",
+      "scaled": true,
+      "seed": 509326
+    },
+    {
+      "id": "S-57638C",
+      "pair": 4,
+      "side": 0,
+      "method": "A",
+      "shape": "neck",
+      "scaled": true,
+      "seed": 509327
+    },
+    {
+      "id": "S-6EB3C5",
+      "pair": 4,
+      "side": 1,
+      "method": "B",
+      "shape": "neck",
+      "scaled": true,
+      "seed": 509327
+    },
+    {
+      "id": "S-1AE844",
+      "pair": 5,
+      "side": 0,
+      "method": "A",
+      "tower": 257,
+      "level": 2,
+      "room": 11,
+      "variant": 0
+    },
+    {
+      "id": "S-57FFCB",
+      "pair": 5,
+      "side": 1,
+      "method": "B",
+      "tower": 257,
+      "level": 2,
+      "room": 11,
+      "variant": 0
+    },
+    {
+      "id": "S-7DEAA4",
+      "pair": 6,
+      "side": 0,
+      "method": "B",
+      "shape": "rect-3x5",
+      "scaled": true,
+      "seed": 509317
+    },
+    {
+      "id": "S-963906",
+      "pair": 6,
+      "side": 1,
+      "method": "A",
+      "shape": "rect-3x5",
+      "scaled": true,
+      "seed": 509317
+    },
+    {
+      "id": "S-8BEA00",
+      "pair": 7,
+      "side": 0,
+      "method": "A",
+      "shape": "long",
+      "scaled": true,
+      "seed": 509329
+    },
+    {
+      "id": "S-1D6C0B",
+      "pair": 7,
+      "side": 1,
+      "method": "B",
+      "shape": "long",
+      "scaled": true,
+      "seed": 509329
+    },
+    {
+      "id": "S-E2C59F",
+      "pair": 8,
+      "side": 0,
+      "method": "A",
+      "shape": "junction",
+      "scaled": true,
+      "seed": 509330
+    },
+    {
+      "id": "S-3831D5",
+      "pair": 8,
+      "side": 1,
+      "method": "B",
+      "shape": "junction",
+      "scaled": true,
+      "seed": 509330
+    },
+    {
+      "id": "S-C81746",
+      "pair": 9,
+      "side": 0,
+      "method": "A",
+      "shape": "rect-21x21",
+      "scaled": true,
+      "seed": 509323
+    },
+    {
+      "id": "S-CA6672",
+      "pair": 9,
+      "side": 1,
+      "method": "B",
+      "shape": "rect-21x21",
+      "scaled": true,
+      "seed": 509323
+    }
+  ],
+  "blind-replication.html": [
+    {
+      "id": "X-3DF1B7",
+      "pair": 1,
+      "side": 0,
+      "method": "B",
+      "tower": 109,
+      "level": 3,
+      "room": 19,
+      "variant": 1
+    },
+    {
+      "id": "X-FE367B",
+      "pair": 1,
+      "side": 1,
+      "method": "A",
+      "tower": 109,
+      "level": 3,
+      "room": 19,
+      "variant": 1
+    },
+    {
+      "id": "X-B5CA27",
+      "pair": 2,
+      "side": 0,
+      "method": "A",
+      "tower": 6,
+      "level": 6,
+      "room": 6,
+      "variant": 1
+    },
+    {
+      "id": "X-648E55",
+      "pair": 2,
+      "side": 1,
+      "method": "B",
+      "tower": 6,
+      "level": 6,
+      "room": 6,
+      "variant": 1
+    },
+    {
+      "id": "X-06675E",
+      "pair": 3,
+      "side": 0,
+      "method": "B",
+      "tower": 83,
+      "level": 1,
+      "room": 16,
+      "variant": 1
+    },
+    {
+      "id": "X-164F5C",
+      "pair": 3,
+      "side": 1,
+      "method": "A",
+      "tower": 83,
+      "level": 1,
+      "room": 16,
+      "variant": 1
+    },
+    {
+      "id": "X-687A5F",
+      "pair": 4,
+      "side": 0,
+      "method": "B",
+      "tower": 83,
+      "level": 1,
+      "room": 9,
+      "variant": 1
+    },
+    {
+      "id": "X-B03064",
+      "pair": 4,
+      "side": 1,
+      "method": "A",
+      "tower": 83,
+      "level": 1,
+      "room": 9,
+      "variant": 1
+    },
+    {
+      "id": "X-7108EC",
+      "pair": 5,
+      "side": 0,
+      "method": "A",
+      "tower": 109,
+      "level": 3,
+      "room": 11,
+      "variant": 1
+    },
+    {
+      "id": "X-9E6399",
+      "pair": 5,
+      "side": 1,
+      "method": "B",
+      "tower": 109,
+      "level": 3,
+      "room": 11,
+      "variant": 1
+    },
+    {
+      "id": "X-75C504",
+      "pair": 6,
+      "side": 0,
+      "method": "A",
+      "tower": 83,
+      "level": 1,
+      "room": 10,
+      "variant": 1
+    },
+    {
+      "id": "X-635258",
+      "pair": 6,
+      "side": 1,
+      "method": "B",
+      "tower": 83,
+      "level": 1,
+      "room": 10,
+      "variant": 1
+    },
+    {
+      "id": "X-7587FB",
+      "pair": 7,
+      "side": 0,
+      "method": "A",
+      "tower": 42,
+      "level": 8,
+      "room": 1,
+      "variant": 1
+    },
+    {
+      "id": "X-38BB1F",
+      "pair": 7,
+      "side": 1,
+      "method": "B",
+      "tower": 42,
+      "level": 8,
+      "room": 1,
+      "variant": 1
+    },
+    {
+      "id": "X-7C860E",
+      "pair": 8,
+      "side": 0,
+      "method": "A",
+      "tower": 42,
+      "level": 8,
+      "room": 6,
+      "variant": 1
+    },
+    {
+      "id": "X-C6C6F4",
+      "pair": 8,
+      "side": 1,
+      "method": "B",
+      "tower": 42,
+      "level": 8,
+      "room": 6,
+      "variant": 1
+    },
+    {
+      "id": "X-D84447",
+      "pair": 9,
+      "side": 0,
+      "method": "A",
+      "tower": 42,
+      "level": 8,
+      "room": 8,
+      "variant": 1
+    },
+    {
+      "id": "X-1A0FA8",
+      "pair": 9,
+      "side": 1,
+      "method": "B",
+      "tower": 42,
+      "level": 8,
+      "room": 8,
+      "variant": 1
+    },
+    {
+      "id": "X-7262C6",
+      "pair": 10,
+      "side": 0,
+      "method": "A",
+      "tower": 109,
+      "level": 3,
+      "room": 6,
+      "variant": 1
+    },
+    {
+      "id": "X-A1B796",
+      "pair": 10,
+      "side": 1,
+      "method": "B",
+      "tower": 109,
+      "level": 3,
+      "room": 6,
+      "variant": 1
+    },
+    {
+      "id": "X-6FB1A6",
+      "pair": 11,
+      "side": 0,
+      "method": "B",
+      "tower": 6,
+      "level": 6,
+      "room": 12,
+      "variant": 1
+    },
+    {
+      "id": "X-8D6C64",
+      "pair": 11,
+      "side": 1,
+      "method": "A",
+      "tower": 6,
+      "level": 6,
+      "room": 12,
+      "variant": 1
+    },
+    {
+      "id": "X-BA3EF9",
+      "pair": 12,
+      "side": 0,
+      "method": "B",
+      "tower": 6,
+      "level": 6,
+      "room": 8,
+      "variant": 1
+    },
+    {
+      "id": "X-F240D4",
+      "pair": 12,
+      "side": 1,
+      "method": "A",
+      "tower": 6,
+      "level": 6,
+      "room": 8,
+      "variant": 1
+    }
+  ]
+}
