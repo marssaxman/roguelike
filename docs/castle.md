@@ -1,5 +1,7 @@
 # From maze to household
 
+This note records the prototype recipe planner and the broader household design. The default game uses the later [activity and placement catalogue engine](furnishing-engine.md), described for gameplay in the [integration report](furnished-game.md). The recipe planner remains available through the prototype preview.
+
 A guest can get from the banquet to the lord's study without passing through
 the scullery. A burglar might prefer the scullery.
 

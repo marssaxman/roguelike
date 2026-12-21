@@ -2,7 +2,7 @@
 
 Climb a ten-story castle, steal the magical amulet that represents Bob's life
 savings, and escape through the front door. Bob has already asked you to leave.
-Each new game can generate a different castle. You can travel back down through
+Each new game generates a furnished castle. Furniture blocks walking, while sight remains governed by the architecture. You can travel back down through
 the floors you've explored, so remember how you got in.
 
 ## Play

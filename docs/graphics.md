@@ -76,25 +76,26 @@ burglar's half-finished trip.
 | --- | --- |
 | Generator revision, seed and simulation RNG state | Rendering caches and animation clocks |
 | Per-floor geometry, room IDs, connections and stair coordinates | Viewport, pathfinder graphs and current FOV |
-| Chosen function, formality, named materials and layout | Wall masks, shared edges, texture rectangles and colors |
+| Intended room activities, room-local furniture identity, dimensions, pose and assembly membership, named materials | Wall and movement masks, furniture occupancy index, atlas frames and texture rectangles |
 | Doors, contents, occupants, facing, learned map and defeated residents | Sprite frames, remembered shading and overlays |
 | Inventory, equipment, XP, actor plans, alerts, one-time events and run outcome | HUD, fonts, window dimensions and active pack |
 
 The local save uses a version header followed by a compressed Python object
-snapshot. Version 1 stores the generated castle and its changes with the
-existing room, sprite and material IDs, including the `TowerMap` geometry.
-The reader also accepts unversioned snapshots with compatible data structures.
+snapshot. Version 2 stores the generated castle and its changes including
+physical furnishing records for every floor, independent of artwork.
+The reader accepts version 1 and compatible unversioned snapshots as the
+worlds they already contain. Old fixtures and room plans continue to load.
 Changes to serialized classes may need a migration for older snapshots.
 
 The writer reads and validates a temporary file in the same directory before
 atomically replacing the previous save. Continue reports unsupported versions
 and leaves the file intact. The game rebuilds field of view and graphics on
-resume, using the saved exploration history and floor plan.
+resume, using saved exploration history, geometry and physical records.
 
 Tests can create a situation with `new_game(seed=...)`, write it to a temporary
 path with `engine.save_as(path)`, and load it with `savegame.load_game(path)`.
 The landing regression loads through Continue in a fresh process, checks the
-next turn, and revisits the looted pantry. [Save tests](../tests/test_savegame.py)
+next turn, and revisits a furnished floor. [Save tests](../tests/test_savegame.py)
 
 ## Art pack contract
 
@@ -128,8 +129,7 @@ sprites:
 Here coordinates start at the upper left. The feet anchor is the bottom
 center on a cell boundary. The top 16 pixels extend into the row above.
 Scale the offset with the image and sort tall objects by the row at their
-feet. Give wide furniture an explicit origin and occupied cells in its room
-recipe. Document when the pack permits mirroring, tinting and role variants.
+feet. Wide furniture uses the generated physical pose and northwest origin. Document when the pack permits mirroring, tinting and role variants.
 
 - Declare atlas dimensions, source rectangles, transparent padding, anchors,
   allowable transforms, animation order and durations. Check bounds and
@@ -145,6 +145,14 @@ recipe. Document when the pack permits mirroring, tinting and role variants.
   changes. Test repeated switches for leaked textures. Preserve simulation
   timing and the player's position.
 
+## Furniture atlas
+
+The supplied assets in assets/furniture contain a 256×144 RGBA sheet (16 columns, nine rows, 16 pixels per source cell) and poses.json. The art pack reads the row-major cell definitions once, with no color key. Other art packs can supply poses and fall back to the bundled furniture atlas.
+
+Furniture art derives keys from physical placements. Worktables, bathtubs and chests use oriented dimensions. Beds use their headboard direction. Bookcases and settees use the front, opposite their physical back. One-cell fixtures use the working face. Chairs in assemblies face the adjacent cell of their associated surface. Independent chairs prefer appropriate adjacent surfaces, then clear cardinal room neighbors in stable north/east/south/west order.
+
+SDL caches a cell-to-frame map for the displayed floor. Every cell uses the same map transform, nearest-neighbor scaling and tint as terrain and is drawn after terrain, before entities. Individual cells of an object can be lit, remembered or unexplored. The viewport clips them independently, including when the anchor is outside the view. Furniture renders no sprites for unseen information and consumes no random draws.
+
 ## Migration in playable steps
 
 1. [Retain the plan](../.tickets/rog-chyz.md) when turning the base map into
@@ -156,7 +164,7 @@ recipe. Document when the pack permits mirroring, tinting and role variants.
    can be built before loading a tileset. [Version saves](../.tickets/rog-bwnv.md)
    and test a real process restart.
 3. [Draw map layers](../.tickets/rog-kssu.md) through tcod's SDL bindings.
-   Draw terrain and threshold halves, rugs, fixtures, remains, items,
+   Draw terrain and threshold halves, furniture, fixtures, remains, items,
    actors and effects in controlled order. Apply shroud and explored-area
    shading consistently. Hide unseen mobile actors. Preserve low-wall
    visibility rules. Draw targeting and the interface on top.
@@ -170,9 +178,8 @@ recipe. Document when the pack permits mirroring, tinting and role variants.
 
 `./run.sh` draws the map in SDL on the project's minimum tcod version, 21.2.5.
 The renderer draws cached source atlases and uses a transparent tcod overlay
-for the interface. The comparison tests retain reference frames from before
-the console map was removed, covering the six seed-42 views below, plus the
-entrance and furnished kitchen of seed 78.
+for the interface. The comparison tests retain reference frames covering the six seed-42 views below, plus the
+entrance and furnished room of seed 78. Current fingerprints cover the furnished generator revision 2.
 
 ## Evidence from the review
 

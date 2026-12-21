@@ -1,18 +1,17 @@
 # Tower of Bob — project handoff
 
-*December 2026 · Placement catalogue consolidation*
+*December 2026 · Playable furnished castle*
 
 Mars and Malcolm are making a turn-based roguelike about burglarizing Bob's magnificent ten-story castle, stealing his life savings and getting back out. The original game already has a playable round trip. Keep Malcolm's jokes, Bob's objections and the pleasure of getting away with something. The Amulet of Yendor currently stands in for the life savings. Malcolm gets a say in what Bob's finances actually consist of.
 
-**Resume with game-world furniture integration.** The selected room-local engine and H2 floor activity planner are callable production components. The legacy game generator is still active. Review the [production engine](furnishing-engine.md), [equivalence checks](furnishing-verification.md) and [performance findings](furnishing-performance.md) before connecting the new physical records to gameplay.
+**Resume with playtesting the furnished castle.** New Game eagerly generates all ten furnished floors using H2 and the placement catalogue, draws the supplied furniture atlas, and populates ordinary clear floor. Furniture blocks movement and remains transparent to sight. Save and Continue preserve the generated objects, exploration and inventory. See the [integration report](furnished-game.md), [production engine](furnishing-engine.md) and [performance findings](furnishing-performance.md).
 
 ## Where we left the work
 
 The `furnished-tower` working tree now consolidates the selected placement catalogue, the stronger all-bare-floor ordinary connectivity invariant, the eight-activity production engine and Tower Lab. The placement-lab archive retains the paired review and performance experiments. The corrected catalogue reference was reproduced exactly across ten towers. Four activity-distribution experiments selected H2, the exposure-weighted sequential immediate-adjacency lottery; the full research record remains in the activity-lab reference. The earlier `furnishing` branch contained the consolidated local furnishing engine. The completed research is archived on
 `furnishing-lab`, at the annotated tag `local-furnishing-research`
 (`fe16e1e`). The full sensitivity cohort and additional targeted inputs
-matched exactly during consolidation. Production integration remains a
-future milestone. Check the current branch and any changes since this
+matched exactly during consolidation. The selected catalogue is now active in ordinary gameplay. Check the current branch and any changes since this
 snapshot before assuming what is in the game.
 
 Read these in order if time is short.
@@ -53,7 +52,7 @@ venv/bin/python tower_lab.py --scenario narrow --inventory-seed 29 --activities 
 
 ## Next engineering milestone
 
-The production planner, final physical records and independent evaluator are ready for integration. The catalogue consolidation and fresh performance baseline are complete. Connect physical placements to the game world, with explicit movement and interaction semantics and an appropriate gameplay generator revision at that milestone. Keep the legacy gameplay generator active until furniture placement, movement and rendering integration are deliberately addressed. Preserve exact selection semantics when optimizing. Population derived from realized affordances, household schedules and tower-wide distribution remain later investigations.
+The default game now uses the selected planner, physical records and separate movement/collision layer. Play the furnished adventure and investigate encounter pressure, movement around furniture, readability and the journey to Bob’s savings and back. Population derived from realized affordances, household schedules, furniture actions, sight obstruction and tower-wide distribution remain later investigations.
 
 ## How we work together
 

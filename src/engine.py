@@ -114,7 +114,7 @@ class Engine:
         # which belongs to the room below, not above: it doesn't make sense
         # to light up a wall the player cannot currently see.
         lower_edge = fov > np.roll(fov, shift=-1, axis=1)
-        walls = np.invert(self.game_map.walkable)
+        walls = np.invert(self.game_map.terrain_walkable)
         darken = np.logical_and(lower_edge, walls)
         viz = np.logical_and(fov, np.invert(darken))
         self.game_map.visible[:] = viz

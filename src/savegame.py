@@ -20,7 +20,7 @@ from maze.towermap import TowerMap
 
 
 SAVE_FILENAME = "savegame.sav"
-SAVE_VERSION = 1
+SAVE_VERSION = 2
 _MAGIC = b"BOBSAVE\0"
 _HEADER = Struct(">8sH")
 _XZ_MAGIC = b"\xfd7zXZ\0"
@@ -35,7 +35,7 @@ def load_game(filename: str | Path) -> Engine:
     data = Path(filename).read_bytes()
     if data.startswith(_MAGIC) and len(data) >= _HEADER.size:
         _, version = _HEADER.unpack_from(data)
-        if version != SAVE_VERSION:
+        if version not in (1, SAVE_VERSION):
             raise SaveError(f"Save version {version} is unsupported. This game uses version {SAVE_VERSION}.")
         compressed = data[_HEADER.size:]
     elif data.startswith(_XZ_MAGIC):

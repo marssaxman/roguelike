@@ -7,7 +7,8 @@ import time
 import numpy as np
 
 from entity import Actor, Item
-from maze.basemap import BaseMap, Tile
+from maze.basemap import BaseMap, Position, Tile
+from furnishing import FurnishedRoom, Placement, occupied_tiles
 import graphics
 
 if TYPE_CHECKING:
@@ -46,7 +47,8 @@ class GameMap:
         self,
         engine: Engine,
         base_map: BaseMap,
-        entities: Iterable[Entity] = ()
+        entities: Iterable[Entity] = (),
+        *, furnished_rooms: dict[int, FurnishedRoom] | None = None,
     ):
         self.engine = engine
         self.base_map = base_map
@@ -56,6 +58,7 @@ class GameMap:
         self.floor_plan: FloorPlan | None = None
         self.room_plans: dict[int, RoomPlan] = {}
         self.room_styles: dict[int, RoomStyle] = {}
+        self.furnished_rooms = furnished_rooms if furnished_rooms is not None else {}
         self._derive_terrain_masks()
         self.visible: NDArray[np.bool_] = np.full(shape, fill_value=False, order="F")
         self.explored: NDArray[np.bool_] = np.full(shape, fill_value=False, order="F")
@@ -66,12 +69,30 @@ class GameMap:
         # An open passage is floor. A door can be crossed but blocks sight.
         tiles = self.base_map.tiles
         self.transparent = np.asfortranarray(tiles == Tile.FLOOR)
-        self.walkable = self.transparent | (tiles == Tile.DOOR)
+        self.terrain_walkable = self.transparent | (tiles == Tile.DOOR)
+        self.walkable = self.terrain_walkable.copy(order="F")
+        self.furniture_at: dict[Position, Placement] = {}
+        self.furniture_by_id: dict[tuple[int, int], Placement] = {}
+        for room_id, room in self.furnished_rooms.items():
+            if room.room_id != room_id:
+                raise ValueError("Invalid furnished room identity")
+            for item in room.placements:
+                identity = room_id, item.offering.id
+                if item.site.room_id != room_id or identity in self.furniture_by_id:
+                    raise ValueError("Invalid furniture identity")
+                self.furniture_by_id[identity] = item
+                for point in occupied_tiles(item.site):
+                    if (not self.in_bounds(*point) or tiles[point] != Tile.FLOOR
+                        or point in self.furniture_at or point in (self.entry_location, self.exit_location)):
+                        raise ValueError(f"Invalid furniture footprint at {point}")
+                    self.furniture_at[point] = item
+                    self.walkable[point] = False
 
     def __getstate__(self) -> dict[str, object]:
         state = vars(self).copy()
         del state["combat_effects"], state["last_animate_time"]
-        del state["walkable"], state["transparent"], state["visible"]
+        for key in ("walkable", "terrain_walkable", "transparent", "visible", "furniture_at", "furniture_by_id"):
+            state.pop(key, None)
         return state
 
     def __setstate__(self, state: dict[str, object]) -> None:
@@ -79,6 +100,9 @@ class GameMap:
         state.pop("terrain_graphics", None)
         state.pop("render_origin", None)
         state.setdefault("floor_plan", None)
+        state.setdefault("room_plans", {})
+        state.setdefault("room_styles", {})
+        state.setdefault("furnished_rooms", {})
         vars(self).update(state)
         self.combat_effects = {}
         self.last_animate_time = None
@@ -133,8 +157,11 @@ class GameMap:
         if not self.in_bounds(x, y) or not self.visible[x, y]:
             return ""
         at_location = (e for e in self.entities if e.x == x and e.y == y)
-        names = ", ".join(entity.name for entity in at_location)
-        return names.capitalize()
+        names = [entity.name for entity in at_location]
+        furniture = self.furniture_at.get((x, y))
+        if furniture is not None:
+            names.append(furniture.offering.kind.value)
+        return ", ".join(names).capitalize()
 
     def in_bounds(self, x: int, y: int) -> bool:
         """Return True if x and y are inside of the bounds of this map."""

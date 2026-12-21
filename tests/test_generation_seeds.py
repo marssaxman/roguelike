@@ -14,7 +14,7 @@ from engine import Engine
 from generation_seeds import GENERATOR_REVISION, GenerationSeeds, parse_seed
 from maze.basemap import BaseMap, Tile
 from procgen import style_rooms
-from room_plans import RoomPlan, RoomStyle
+from room_plans import RoomStyle
 from setup_game import new_game
 
 
@@ -35,6 +35,7 @@ def _physical_state(engine: Engine) -> str:
             sorted((wall.a, wall.b, sorted(wall.tiles()), wall.doorway) for wall in floor.base_map.walls),
             floor.floor_plan,
             sorted(floor.room_plans.items()),
+            sorted(floor.furnished_rooms.items()),
             sorted((type(entity).__name__, entity.name, entity.x, entity.y, entity.appearance.sprite.value)
                    for entity in floor.entities),
         )
@@ -134,13 +135,13 @@ print_tower(world.base_tower)
         first_floor = True
 
         def extra_draw(
-            base: BaseMap, plans: dict[int, RoomPlan], rng: np.random.Generator,
+            base: BaseMap, rng: np.random.Generator,
         ) -> dict[int, RoomStyle]:
             nonlocal first_floor
             if first_floor:
                 rng.integers(1_000)
                 first_floor = False
-            return style_rooms(base, plans, rng)
+            return style_rooms(base, rng)
 
         original = new_game(seed=78)
         with patch("procgen.style_rooms", side_effect=extra_draw):

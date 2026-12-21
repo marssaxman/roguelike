@@ -17,7 +17,7 @@ from tcod.event import KeyDown, KeySym, Modifier, Scancode
 from tcod.sdl.render import new_renderer
 from tcod.sdl.video import new_window
 
-from actions import WaitAction
+from actions import PickupAction, WaitAction
 from art_ids import Facing
 from components.ai import ConfusedEnemy
 from components.mechanism import Cupboard
@@ -45,6 +45,8 @@ def _floor_state(game_map: GameMap) -> dict[str, object]:
         ),
         "plans": sorted((room, plan.role, plan.furniture) for room, plan in game_map.room_plans.items()),
         "floor_plan": repr(game_map.floor_plan),
+        "furnished": sha256(repr(sorted(game_map.furnished_rooms.items())).encode()).hexdigest(),
+        "walkable": sha256(game_map.walkable.tobytes()).hexdigest(),
         "styles": sorted((room, style.floor.value, style.wall.value) for room, style in game_map.room_styles.items()),
         "entities": sorted((entity.name, entity.x, entity.y, entity.appearance.sprite.value)
                            for entity in game_map.entities),
@@ -108,11 +110,10 @@ class SaveGameTests(TestCase):
     def test_continue_in_a_fresh_process_after_saving_on_a_landing(self) -> None:
         engine = new_game(seed=78, decoration_variant=3)
         first_floor = engine.game_map
-        cupboard = next(
-            entity.mechanism for entity in first_floor.entities
-            if isinstance(entity, Fixture) and isinstance(entity.mechanism, Cupboard)
-        )
-        cupboard.operate(engine.player)
+        item = min(first_floor.items, key=lambda item:(item.x,item.y))
+        engine.player.place(item.x,item.y)
+        PickupAction(engine.player).perform()
+        engine.update_fov()
         engine.player.fighter.hp -= 3
         engine.player.appearance.facing = Facing.RIGHT
         engine.game_world.go_to_next_level()
@@ -165,10 +166,19 @@ print(json.dumps(report))
     def test_legacy_snapshot_loads_and_the_next_save_has_a_version(self) -> None:
         original = self._small_run()
         del original.game_map.floor_plan
+        del original.game_map.furnished_rooms
+        fixture = entity_factories.pantry_cupboard.spawn(original.game_map, 1, 1)
         legacy = lzma.compress(pickle.dumps(original))
         self.path.write_bytes(legacy)
         loaded = load_game(self.path)
         self.assertIsNone(loaded.game_map.floor_plan)
+        self.assertFalse(loaded.game_map.furnished_rooms)
+        self.assertFalse(loaded.game_map.furniture_at)
+        self.assertEqual(sum(e.name == fixture.name for e in loaded.game_map.entities), 1)
+        self.path.write_bytes(_HEADER.pack(_MAGIC, 1) + legacy)
+        loaded_v1 = load_game(self.path)
+        self.assertFalse(loaded_v1.game_map.furniture_at)
+        self.path.write_bytes(legacy)
         self.assertEqual((loaded.player.x, loaded.player.y), (2, 2))
         self.assertEqual(self.path.read_bytes(), legacy)
         loaded.save_as(self.path)

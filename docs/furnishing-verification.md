@@ -1,5 +1,7 @@
 # Placement catalogue consolidation verification
 
+This report records the catalogue extraction before gameplay integration. The [furnished game report](furnished-game.md) covers subsequent end-to-end generation and verification.
+
 The behavioral reference is the corrected method B in the read-only sibling placement-lab checkout. The accessibility correction was already present there. No patch was applied to the archive. The previous furnished-tower source was independently preserved in a temporary directory before extraction, for performance and input-stream comparisons.
 
 ## Reference and results

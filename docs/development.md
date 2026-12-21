@@ -78,8 +78,7 @@ The maze demo shows the same geometry with matching tower parameters.
 venv/bin/python maze_demo.py -s 42 -x 50 -y 50 --box_size 8 --stories 10
 ```
 
-Use `plan_demo.py` to inspect room IDs, connections, landmarks, assigned uses
-and reserved routes before furnishing. Omit `--room` for a summary of every
+Use `plan_demo.py` to inspect the historical prototype plan, including room IDs, connections, landmarks, assigned uses and reserved routes. The playable game uses H2 activity distribution, which Tower Lab can inspect with --planned. Omit `--room` for a summary of every
 room on that floor.
 
 ```sh
@@ -106,6 +105,10 @@ the next investigation.
 The annotated local Git tag `local-furnishing-research` identifies the
 completed experimental branch at `fe16e1e`. Historical reports, galleries,
 case manifests and replay tools live in that archived checkout.
+
+### Furnished game audit
+
+Run `venv/bin/python -B tools/audit_game_furnishing.py` for the ten-tower generation, physical fingerprint, artwork coverage, population and ordinary connectivity audit. The [integration report](furnished-game.md) records the benchmark and playtest checks.
 
 ### Geometry audit
 

@@ -47,14 +47,15 @@ def reference_views() -> Iterator[tuple[str, EventHandler]]:
     engine = new_game(seed=78)
     yield "78 entrance", MainGameEventHandler(engine)
     game_map = engine.game_map
-    kitchen_id = next(room_id for room_id, plan in game_map.room_plans.items() if plan.role == "kitchen")
-    kitchen = next(room for room in game_map.base_map.rooms if room.id == kitchen_id)
-    target = next(position for position in sorted(kitchen.tiles())
-                  if game_map.get_blocking_entity_at_location(*position) is None)
+    furnished = max(game_map.furnished_rooms.values(), key=lambda room:len(room.placements))
+    room = next(room for room in game_map.base_map.rooms if room.id == furnished.room_id)
+    target = next(position for position in sorted(room.tiles())
+                  if game_map.walkable[position] and game_map.get_blocking_entity_at_location(*position) is None)
     engine.player.place(*target)
     engine.update_fov()
     game_map.explored[:] = True
-    yield "78 kitchen", MainGameEventHandler(engine)
+    yield "78 furnished room", MainGameEventHandler(engine)
+
 
 
 class SDLGameTests(TestCase):
@@ -85,17 +86,16 @@ class SDLGameTests(TestCase):
         self.assertEqual(sha256(pixels.tobytes()).hexdigest(), digest)
 
     def test_reference_views(self) -> None:
-        # Upper-story frames still match the renderer cutover. Neighborhood
-        # planning changed the ground-floor room uses, fixtures and encounters.
+        # Production furniture, materials and population use generator revision 2.
         digests = {
-            "42 floor 1": "da6663e5804a2372a903297629558bb94cb880f6a6968695225c0328753bd0f9",
-            "42 inventory 1": "126791b4ecf806f736bd8840398136d026c1a89700a5406137ba706111368622",
-            "42 floor 8": "5cddd3d15a51bff9ff1a0c6ff55b04f2dc107082e84eeadfb0a5fb61f8412bc3",
-            "42 inventory 8": "8dae3a88875d333aa5e5b383ca78553790da8ab9f86eb01cef53d6f5205b1185",
-            "42 floor 9": "1dc50dc01d2a02ee42522c3a55cd711dc77b33abacef051ddb5c08bfe00b97fa",
-            "42 floor 10": "1c5dbf7d117fc3e7ffdff0a28eea1a69207f5959290c77d859a8b677de936ae6",
-            "78 entrance": "2e84505e9343bdf468e102af3aafdaf1bdaaedfe7c633292999e263a0c7f9020",
-            "78 kitchen": "4b405e2d77e56dc14b9a52223b3e22204e17f6cd0e0bbbe75a0a1b665ef269d4",
+            "42 floor 1": "c9b2ddb83c7a49c229ddaafd7f190b0799d711d8a61efe5848f63d7aa72276c8",
+            "42 inventory 1": "dc7562d189c33498adf9eb1059f1aa8daa78bcc3fc63f78e84731b6c3cc4dea7",
+            "42 floor 8": "cb666f5fc24ca92034736dfafc52e6596d909a3de08d51beab7dd8d681dbdc1f",
+            "42 inventory 8": "5a667ba1d91d23a2067d98e1d4ee0c6ed2d833cdb37264aa53d08d7e204e358e",
+            "42 floor 9": "6a31acea5048783d44e0a13e8c11fe9547d5ca1521c4e4e100a7346954cc6a03",
+            "42 floor 10": "9b877bdc5524d02783af91c256afd1333678eecf1d5240d4b5169435196c599a",
+            "78 entrance": "beaaa16333ab2cf3c1714e761f400ac36add88f80a9757de991437903eb92850",
+            "78 furnished room": "36a6545198d71ab8dea4db55e6e555d1d9d904b71079d97d5ea2c2cb32dde45f",
         }
         for label, handler in reference_views():
             with self.subTest(scene=label):
@@ -104,10 +104,10 @@ class SDLGameTests(TestCase):
     def test_modal_panels_composite_over_the_map(self) -> None:
         engine = new_game(seed=42)
         for handler_type, digest in (
-            (CharacterScreenEventHandler, "a51480a649528cf49d8e75bdd3206a448a62e43c8a2ca945560bac7300163d4f"),
-            (LevelUpEventHandler, "fdfac7ad937db8b5b27bb478d6e0dfb447458c4fd85a985bd6d19e9db63cafea"),
+            (CharacterScreenEventHandler, "e05d3bfdad9babf418cded0bbacaa7f836564182fba56ce0f1e560e439971f79"),
+            (LevelUpEventHandler, "2163eefcab2bd28dba011ceb172fa3bcca6733762b77811d0122924e2af5487f"),
             (HistoryViewer, "d35d778d48844fd267fe5ff9eff04e2773c582a096fb4c479332dff4a0687c6d"),
-            (GameOverEventHandler, "a154a0f33d196a95cb0f71494d41f5e21962baf36ddfe8855049f44b3975f83b"),
+            (GameOverEventHandler, "3c99ef33b99a7d1f28498ef795dbeb734c5588d4ac5816cd7eababceb7b51b22"),
         ):
             with self.subTest(handler=handler_type.__name__):
                 self.assert_reference_frame(handler_type(engine), digest)
@@ -123,7 +123,7 @@ class SDLGameTests(TestCase):
             for position, cell in terrain.items()
         ))
         handler = MainGameEventHandler(engine)
-        self.assert_reference_frame(handler, "36aae5050398629ee2e3470457f03f626ce642e11694903f527364670d98f8d6")
+        self.assert_reference_frame(handler, "e344a5e103de93b779cc3f0a63748294fb53ad91121d4c9696efd35bc0b69a64")
         layout = self.layout(self.game)
         rect = layout.cell_rect(*player_cell)
         without_items = self.renderer.read_pixels(rect=rect, format="RGB")
@@ -138,7 +138,8 @@ class SDLGameTests(TestCase):
             remembered = next(
                 (x, y) for x, y in terrain
                 if layout.view.contains(x, y) and not game_map.visible[x, y]
-                and game_map.base_map.tiles[x, y] == Tile.FLOOR
+                and game_map.walkable[x, y]
+                and not any((e.x,e.y)==(x,y) for e in game_map.entities)
             )
             game_map.explored[remembered] = True
             self.game.draw(handler, self.console)
@@ -150,6 +151,45 @@ class SDLGameTests(TestCase):
             entity_factories.pantry_cupboard.spawn(game_map, *remembered)
             self.game.draw(handler, self.console)
             self.assertTrue(np.any(self.renderer.read_pixels(rect=rect, format="RGB") != background))
+
+    def test_furniture_cells_render_independently_at_viewport_edge(self) -> None:
+        from engine import Engine
+        from furnishing import FurnishedRoom, Kind, Placement, Pose, RectSite, SizedOffering
+        from furniture_art import furniture_frames
+        from game_map import GameMap, MapViewport
+        from maze.basemap import BaseMap
+
+        engine = Engine(deepcopy(entity_factories.player), np.random.default_rng(2))
+        tiles = np.full((5,4),Tile.FLOOR,dtype=object)
+        table = Placement(SizedOffering(1,Kind.WORKTABLE,(1,3)),RectSite(1,(1,1),(1,2),Pose(3,1)))
+        room = FurnishedRoom(1,(0.,)*8,1,(table,),(),None)
+        game_map = GameMap(engine,BaseMap(tiles,[],[]),furnished_rooms={1:room})
+        self.game._furniture = furniture_frames(BUNDLED,{1:room},{1:frozenset((x,y) for x in range(5) for y in range(4))})
+        layout = MapPresentation(MapViewport(2,1,4,2),10,20,16)
+        game_map.visible[2,1] = True
+        game_map.explored[3,1] = True
+        background = (9,11,13)
+        self.renderer.draw_color = (*background,255)
+        self.renderer.clear()
+        self.game._draw_furniture(game_map,layout)
+        for cell,tint in (((2,1),(255,255,255)),((3,1),(95,95,127))):
+            frame = self.game._furniture[cell]
+            row,col = divmod(frame.cell,frame.sheet.columns)
+            atlas = load_atlas(frame.sheet)[row*16:(row+1)*16,col*16:(col+1)*16]
+            pixels = self.renderer.read_pixels(rect=layout.cell_rect(*cell),format="RGB")
+            opaque = atlas[:,:,3] == 255
+            transparent = atlas[:,:,3] == 0
+            self.assertTrue(opaque.any())
+            np.testing.assert_allclose(pixels[opaque],atlas[:,:,:3][opaque].astype(int)*np.array(tint)//255,atol=1)
+            np.testing.assert_array_equal(pixels[transparent],np.broadcast_to(background,pixels[transparent].shape))
+        # The anchor is outside the viewport; the two in-bounds tiles still draw.
+        np.testing.assert_array_equal(self.renderer.read_pixels(rect=(0,20,10,16),format="RGB"),
+                                      np.broadcast_to(background,(16,10,3)))
+        game_map.explored[3,1] = False
+        self.renderer.clear()
+        self.game._draw_furniture(game_map,layout)
+        np.testing.assert_array_equal(self.renderer.read_pixels(rect=layout.cell_rect(3,1),format="RGB"),
+                                      np.broadcast_to(background,(16,16,3)))
 
     def test_multiple_castles_reuse_atlases_without_map_glyphs(self) -> None:
         ui_glyphs = set(self.ui_tileset)

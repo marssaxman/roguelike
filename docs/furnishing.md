@@ -1,10 +1,10 @@
 # Furnishing the Tower
 
 The room-local mechanism selected in the completed furnishing research
-is described in [Local furnishing](local-furnishing.md). The next
-investigation concerns [activity distribution](activity-furnishing.md)
-across the floor. This original design note describes the broader
-direction of the furnishing system.
+is described in [Local furnishing](local-furnishing.md). The selected
+H2 activity distribution and placement catalogue are now active in the
+[playable game](furnished-game.md). This original design note describes
+the broader direction of the furnishing system.
 
 ## Intent
 

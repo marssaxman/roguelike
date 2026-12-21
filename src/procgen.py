@@ -8,10 +8,10 @@ from art_ids import FloorMaterial, WallMaterial
 import entity_factories
 from game_map import GameMap
 from generation_seeds import GenerationSeeds, Stream
-from floor_analysis import analyze_floor
-from floor_planner import plan_floor
+from floor_analysis import FloorAnalysis, analyze_floor
+from furnishing import furnish_floor
 from maze import basemap
-from room_plans import FURNISHINGS, RoomPlan, RoomStyle, furnish_prototype_rooms
+from room_plans import RoomStyle
 
 if TYPE_CHECKING:
     from engine import Engine
@@ -132,12 +132,19 @@ def place_entities(
     items: List[Entity] = get_entities_at_random(
         item_chances, number_of_items, floor_number, rng
     )
+    cells = eligible_cells(dungeon, room.tiles())
     for entity in monsters + items:
-        x, y = room.random_location(rng)
-        if (x, y) == dungeon.entry_location:
-            continue
-        if not any(entity.x == x and entity.y == y for entity in dungeon.entities):
-            entity.spawn(dungeon, x, y)
+        if not cells:
+            break
+        x, y = cells.pop(int(rng.integers(len(cells))))
+        entity.spawn(dungeon, x, y)
+
+
+def eligible_cells(dungeon: GameMap, tiles: frozenset[basemap.Position]) -> list[basemap.Position]:
+    reserved = {(entity.x, entity.y) for entity in dungeon.entities}
+    return [point for point in sorted(tiles)
+            if dungeon.walkable[point] and point not in reserved
+            and point not in (dungeon.entry_location, dungeon.exit_location)]
 
 
 def populate_rooms(
@@ -146,6 +153,7 @@ def populate_rooms(
     floor: int,
     rng: np.random.Generator,
     *, exterior_door: basemap.Position | None,
+    analysis: FloorAnalysis,
 ) -> None:
     """Populate all of these rooms with appropriate entities for the level."""
     # Place stairs first so other entities have to make way for them
@@ -154,7 +162,7 @@ def populate_rooms(
         entity_factories.upward_stairs.spawn(dungeon, x, y)
     else:
         # this must be Bob's lair, at the top of the tower
-        populate_lair(dungeon, rooms, rng)
+        populate_lair(dungeon, analysis, rng)
     if exterior_door is not None:
         entity_factories.door_outside.spawn(dungeon, *exterior_door)
     elif dungeon.entry_location is not None:
@@ -162,59 +170,39 @@ def populate_rooms(
     quiet_rooms: set[basemap.Room] = set()
     if floor == 1:
         entrance_rooms = {room for room in rooms if dungeon.entry_location in room.tiles()}
-        planned_rooms = {room for room in rooms if room.id in dungeon.room_plans}
-        quiet_rooms = entrance_rooms | planned_rooms
+        quiet_rooms = entrance_rooms.copy()
         other_rooms = [room for room in rooms if room not in quiet_rooms]
         quiet_target = round((len(rooms) - len(entrance_rooms)) / 3)
-        quiet_count = max(0, quiet_target - len(planned_rooms))
+        quiet_count = min(quiet_target, len(other_rooms))
         for index in rng.choice(len(other_rooms), size=quiet_count, replace=False):
             quiet_rooms.add(other_rooms[index])
 
     for room in rooms:
-        plan = dungeon.room_plans.get(room.id)
-        if plan is None:
-            place_entities(room, dungeon, floor, rng, spawn_monsters=room not in quiet_rooms)
-            continue
-        furnishings = FURNISHINGS[plan.role]
-        for fixture, position in zip(furnishings.furniture, plan.furniture):
-            fixture.spawn(dungeon, *position)
+        place_entities(room, dungeon, floor, rng, spawn_monsters=room not in quiet_rooms)
 
 
 def populate_lair(
     dungeon: GameMap,
-    rooms: List[basemap.Room],
-    rng: np.random.Generator
+    analysis: FloorAnalysis,
+    rng: np.random.Generator,
 ) -> None:
-    # Take Bob's savings in the room furthest from the stairs.
-    # We know there are only three rooms in the lair, so the room which does
-    # not have the stairs, and has only one connection, must be the one.
-    arrival = dungeon.entry_location
-    for room in rooms:
-        if arrival in room.tiles():
-            continue
-        if room.connections and len(room.connections) > 1:
-            continue
-        x, y = room.random_location(rng)
-        entity_factories.amulet_of_yendor.spawn(dungeon, x, y)
-        break
-
+    # Bob's savings belong in the farthest room on the summit.
+    cells = eligible_cells(dungeon, analysis.rooms[analysis.destination_room].tiles)
+    if not cells:
+        raise ValueError("No clear floor for Bob's life savings in the summit destination")
+    entity_factories.amulet_of_yendor.spawn(dungeon, *cells[int(rng.integers(len(cells)))])
 
 def style_rooms(
     base_map: basemap.BaseMap,
-    room_plans: dict[int, RoomPlan],
     rng: np.random.Generator,
 ) -> dict[int, RoomStyle]:
     floor_materials = tuple(FloorMaterial)
     wall_materials = tuple(WallMaterial)
     room_styles = {}
     for room in sorted(base_map.rooms, key=lambda room: room.id):
-        # Keep the same RNG draws for rooms whose recipes override the materials.
         floor = floor_materials[rng.integers(len(floor_materials))]
         wall = wall_materials[rng.integers(len(wall_materials))]
-        plan = room_plans.get(room.id)
-        room_styles[room.id] = (
-            RoomStyle(floor, wall) if plan is None else FURNISHINGS[plan.role].style
-        )
+        room_styles[room.id] = RoomStyle(floor, wall)
     return room_styles
 
 
@@ -227,20 +215,16 @@ def generate_dungeon(
     exterior_door: basemap.Position | None = None,
 ) -> GameMap:
     """Generate a new dungeon map."""
-    dungeon = GameMap(engine, base_map)
-
     analysis = analyze_floor(base_map, exterior_door=exterior_door)
-    rng = seeds.rng(Stream.ROOM_PLANNING, floor=floor)
-    dungeon.floor_plan = plan_floor(analysis, floor, rng)
-    dungeon.room_plans = furnish_prototype_rooms(analysis, dungeon.floor_plan, rng)
-
-    dungeon.room_styles = style_rooms(base_map, dungeon.room_plans, seeds.rng(Stream.DECORATION, floor=floor))
+    furnished = furnish_floor(analysis, seeds, floor)
+    dungeon = GameMap(engine, base_map, furnished_rooms=furnished.rooms)
+    dungeon.room_styles = style_rooms(base_map, seeds.rng(Stream.DECORATION, floor=floor))
 
     # Get only the non-corridor rooms.
     rooms = sorted((room for room in base_map.rooms if not room.is_corridor()), key=lambda room: room.id)
     # Populate each room with appropriate entities.
     populate_rooms(
-        dungeon, rooms, floor=floor, rng=seeds.rng(Stream.POPULATION, floor=floor), exterior_door=exterior_door,
+        dungeon, rooms, floor=floor, rng=seeds.rng(Stream.POPULATION, floor=floor), exterior_door=exterior_door, analysis=analysis,
     )
 
     return dungeon

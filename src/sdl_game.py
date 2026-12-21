@@ -18,6 +18,7 @@ from art_pack import ArtPack, BUNDLED, COOZ, Frame, Sheet, load_atlas
 import color
 from game_map import GameMap, MapViewport
 import graphics
+from furniture_art import furniture_frames
 from input_handlers import (
     AreaRangedAttackHandler, BaseEventHandler, EventHandler, InventoryHandler, SelectIndexHandler,
 )
@@ -90,6 +91,7 @@ class SDLGame:
         self._markers: dict[graphics.CombatMarker, Texture] = {}
         self._floor: GameMap | None = None
         self._terrain: Terrain = {}
+        self._furniture: dict[tuple[int, int], Frame] = {}
         self._map: MapPresentation | None = None
         self._output_size = (0, 0)
         self._ui_rect = (0, 0, 0, 0)
@@ -174,6 +176,14 @@ class SDLGame:
                     source = self._pack.sprite(cell.door).frames[0]
                     self._draw_source(source, pixel_x, pixel_y, tint)
 
+    def _draw_furniture(self, game_map: GameMap, layout: MapPresentation) -> None:
+        for (x, y), frame in self._furniture.items():
+            if not layout.view.contains(x, y):
+                continue
+            if game_map.visible[x, y] or game_map.explored[x, y]:
+                tint = _LIT if game_map.visible[x, y] else _REMEMBERED
+                self._draw_source(frame, *layout.cell_rect(x, y)[:2], tint)
+
     def _draw_entities(self, game_map: GameMap, layout: MapPresentation, now: float) -> None:
         for entity in game_map.render_entities(layout.view, now, self._pack):
             sprite = self._pack.sprite(entity.appearance.sprite)
@@ -229,6 +239,7 @@ class SDLGame:
         renderer.clip_rect = layout.rect
         try:
             self._draw_terrain(game_map, layout)
+            self._draw_furniture(game_map, layout)
             self._draw_entities(game_map, layout, now)
             renderer.draw_blend_mode = BlendMode.BLEND
             self._draw_effects(game_map, layout, now)
@@ -265,6 +276,8 @@ class SDLGame:
         game_map = handler.engine.game_map
         if game_map is not self._floor:
             self._terrain = paint_terrain(game_map.base_map, game_map.room_styles)
+            self._furniture = furniture_frames(self._pack, game_map.furnished_rooms,
+                                               {room.id: room.tiles() for room in game_map.base_map.rooms})
             self._floor = game_map
 
         native_width, native_height = self.ui_native_size

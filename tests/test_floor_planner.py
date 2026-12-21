@@ -9,7 +9,7 @@ from maze.basemap import Builder
 from maze.create import TOWER_BOX_SIZE, TOWER_SHAPE, TOWER_STORIES, tower
 from room_recipes import Access, Formality, Function, RECIPES, eligible_recipes
 from room_layout import prototype_fits
-from setup_game import new_game
+from room_plans import furnish_prototype_rooms
 
 
 class FloorPlannerTests(TestCase):
@@ -59,15 +59,16 @@ class FloorPlannerTests(TestCase):
         self.assertEqual(analysis.rooms[analysis.arrival_room].degree, 1)
         self.assertEqual(plan.uses[analysis.shortest_route[1]].function, Function.MAGIC)
 
-    def test_game_uses_the_preview_plan_and_furnishes_off_route(self) -> None:
+    def test_prototype_preview_plans_and_furnishes_off_route(self) -> None:
         seed = 78
-        world = new_game(seed=seed).game_world
         seeds = GenerationSeeds(seed)
-        for floor, game_map in enumerate(world.tower, 1):
-            door = world.base_tower.exterior_door if floor == 1 else None
-            analysis = analyze_floor(game_map.base_map, exterior_door=door)
-            plan = plan_floor(analysis, floor, seeds.rng(Stream.ROOM_PLANNING, floor=floor))
-            self.assertEqual(game_map.floor_plan, plan)
+        base_tower = tower(TOWER_SHAPE, TOWER_STORIES, TOWER_BOX_SIZE, seeds.rng(Stream.GEOMETRY))
+        for floor, base_map in enumerate(base_tower.levels, 1):
+            door = base_tower.exterior_door if floor == 1 else None
+            analysis = analyze_floor(base_map, exterior_door=door)
+            rng = seeds.rng(Stream.ROOM_PLANNING, floor=floor)
+            plan = plan_floor(analysis, floor, rng)
+            furnishings = furnish_prototype_rooms(analysis, plan, rng)
             self.assertEqual(set(plan.uses), set(analysis.rooms))
             for route in plan.routes:
                 self.assertEqual(route.rooms[0], analysis.arrival_room)
@@ -79,21 +80,19 @@ class FloorPlannerTests(TestCase):
                     self.assertIn(use.recipe_id, eligible_recipes(
                         analysis.rooms[room_id], function=use.function, formality=use.formality, access=use.access,
                     ))
-            for room_id, furnishing in game_map.room_plans.items():
+            for room_id, furnishing in furnishings.items():
                 self.assertEqual(furnishing.role, plan.uses[room_id].recipe_id)
                 self.assertNotIn(room_id, plan.public_rooms)
                 self.assertTrue(prototype_fits(analysis.rooms[room_id], furnishing.role))
             if floor == 1:
-                self.assertEqual({use.role for use in game_map.room_plans.values()}, {"kitchen", "pantry"})
+                self.assertEqual({use.role for use in furnishings.values()}, {"kitchen", "pantry"})
                 varied = plan_floor(analysis, floor, GenerationSeeds(42).rng(Stream.ROOM_PLANNING, floor=floor))
                 self.assertNotEqual({i: use.recipe_id for i, use in plan.uses.items()},
                                     {i: use.recipe_id for i, use in varied.uses.items()})
-            if floor == len(world.tower):
+            if floor == len(base_tower.levels):
                 self.assertEqual([plan.uses[i].function for i in analysis.shortest_route],
                                  [Function.CIRCULATION, Function.MAGIC, Function.STORAGE])
                 self.assertEqual(plan.routes[0].access, Access.RESTRICTED)
-                amulet = next(entity for entity in game_map.entities if entity.name == "Bob's life savings")
-                self.assertIn((amulet.x, amulet.y), analysis.rooms[analysis.destination_room].tiles)
 
     def test_connected_affinities_dominate_shared_wall_affinities(self) -> None:
         builder = Builder((7, 7))

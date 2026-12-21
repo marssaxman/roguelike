@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
+import json
 import logging
 from pathlib import Path
 
@@ -61,12 +62,52 @@ def _warn_missing(pack: str, key: str, fallback: str) -> None:
 
 
 @dataclass(frozen=True)
+class FurniturePose:
+    width: int
+    height: int
+    frames: tuple[Frame, ...]
+
+
+_FURNITURE_SHEET = Sheet("furniture/tower-furniture.png", 16, 9)
+
+
+@cache
+def bundled_furniture() -> Mapping[str, FurniturePose]:
+    """Read the supplied row-major atlas poses once for all bundled art users."""
+    source = Path("assets/furniture/poses.json")
+    data = json.loads(source.read_text())
+    if data["tile_size"] != _FURNITURE_SHEET.cell_px or data["image"] != "tower-furniture.png":
+        raise ValueError(f"{source}: incompatible furniture atlas metadata")
+    poses = {}
+    for key, pose in data["poses"].items():
+        width, height = pose["width"], pose["height"]
+        cells = pose["cells"]
+        if width < 1 or height < 1 or len(cells) != width * height:
+            raise ValueError(f"{source}: invalid dimensions for {key}")
+        frames = []
+        for column, row in cells:
+            if not 0 <= column < _FURNITURE_SHEET.columns or not 0 <= row < _FURNITURE_SHEET.rows:
+                raise ValueError(f"{source}: invalid atlas cell for {key}")
+            frames.append(Frame(_FURNITURE_SHEET, row * _FURNITURE_SHEET.columns + column))
+        poses[key] = FurniturePose(width, height, tuple(frames))
+    return poses
+
+
+@dataclass(frozen=True)
 class ArtPack:
     name: str
     cell_px: int
     sprites: Mapping[SpriteId, Sprite]
     floors: Mapping[FloorMaterial, Material]
     walls: Mapping[WallMaterial, Material]
+    furniture: Mapping[str, FurniturePose] | None = None
+
+    def furniture_pose(self, key: str) -> FurniturePose:
+        if self.furniture is not None and key in self.furniture:
+            return self.furniture[key]
+        if self is not BUNDLED:
+            _warn_missing(self.name, key, BUNDLED.name)
+        return bundled_furniture()[key]
 
     def sprite(self, key: SpriteId) -> Sprite:
         sprite = self.sprites.get(key)

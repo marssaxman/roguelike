@@ -1,6 +1,8 @@
 # Production placement catalogue performance
 
-December 2026. This is the fresh production baseline for the selected placement catalogue (method B), with the full ordinary bare-floor accessibility correction. The previous [optimization report](furnishing-optimization.md) records the superseded exhaustive engine and its reduction from 37.888 s to 12.983 s median complete tower generation. The placement experiment measured medians of 12.605 s for that engine and 1.960 s for the original catalogue. The corrected catalogue changes a small number of layouts to preserve ordinary access.
+See the [furnished game report](furnished-game.md) for the end-to-end gameplay generation benchmark.
+
+December 2026. This is the engine-only production baseline for the selected placement catalogue (method B), with the full ordinary bare-floor accessibility correction. The previous [optimization report](furnishing-optimization.md) records the superseded exhaustive engine and its reduction from 37.888 s to 12.983 s median complete tower generation. The placement experiment measured medians of 12.605 s for that engine and 1.960 s for the original catalogue. The corrected catalogue changes a small number of layouts to preserve ordinary access.
 
 ## Method
 
