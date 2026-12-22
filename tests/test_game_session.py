@@ -158,6 +158,39 @@ class GameSessionTests(TestCase):
                         self.assertIs(result.parent, menu)
                 self.assertFalse(self.path.exists())
 
+    def test_rest_cancellation_discards_buffered_commands_and_held_repeats(self) -> None:
+        engine = small_run()
+        engine.player.fighter.hp -= 2
+        engine.save_as(self.path)
+        rest = KeyDown(sym=KeySym.PERIOD, scancode=Scancode.PERIOD, mod=Modifier.SHIFT)
+        batches = (
+            (key(KeySym.C),), (rest,), (), (key(KeySym.UP), key(KeySym.LEFT)),
+            (key(KeySym.UP, repeat=True),), (key(KeySym.Q),),
+        )
+        with (
+            software_video(),
+            patch("main.SAVE_FILENAME", str(self.path)),
+            patch("setup_game.SAVE_FILENAME", self.path),
+            patch("tcod.event.wait", side_effect=[*(iter(batch) for batch in batches), KeyboardInterrupt()]),
+            self.assertRaises(SystemExit),
+        ):
+            main.main()
+        restored = load_game(self.path)
+        self.assertEqual(restored.time, 200)
+        self.assertEqual(restored.player.rest_ticks, 200)
+        self.assertEqual((restored.player.x, restored.player.y), (3, 5))
+
+    def test_window_close_while_resting_saves_partial_progress(self) -> None:
+        engine = small_run()
+        engine.player.fighter.hp -= 2
+        engine.save_as(self.path)
+        rest = KeyDown(sym=KeySym.PERIOD, scancode=Scancode.PERIOD, mod=Modifier.SHIFT)
+        with self.assertRaises(SystemExit):
+            self.launch([key(KeySym.C), rest, Quit()])
+        restored = load_game(self.path)
+        self.assertEqual(restored.time, 100)
+        self.assertEqual(restored.player.rest_ticks, 100)
+
     def test_exception_after_defeat_clears_resume_slot(self) -> None:
         engine, finish = self.prepare_ending(RunOutcome.DEFEAT)
 

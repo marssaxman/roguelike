@@ -125,9 +125,11 @@ these shared rules rather than requiring a separate script for every story.
 - Give each observer its own evidence. A door can stop sight and muffle
   sound. A low table can conceal a crouching burglar while leaving footsteps
   audible. Show the player what caused suspicion.
-- Try Shift + move to sneak and Shift + wait to hide. Quiet movement should
-  cost time. Start with a simple, visible cost and measure it. While targeting,
-  preserve the existing modifier behavior.
+- Shift + move now provides careful movement and access to low furniture,
+  and Shift + wait performs interruptible resting. See
+  [Furniture movement and recovery](furniture-movement.md). Future quiet
+  movement and hiding should have observable costs and benefits. Preserve
+  the existing targeting modifiers when selecting those controls.
 - Try one turn to bump a closed door open. Leave an ordinary passage open.
   A player can deliberately close a clear doorway. Try closing behind a
   sneaking player once clear. Keep the actor legible when standing in the

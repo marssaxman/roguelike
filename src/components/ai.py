@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+from heapq import heappop, heappush
 from typing import List, Optional, Tuple, TYPE_CHECKING
 
 import numpy as np
 import tcod
 
-from actions import Action, BumpAction, MeleeAction, MovementAction, ShootBowAction, WaitAction
+import furniture_movement as physical
+from maze.basemap import Position
+
+from actions import ORDINARY_ACTION_TICKS, Action, BumpAction, MeleeAction, MovementAction, ShootBowAction, WaitAction
 
 if TYPE_CHECKING:
     from entity import Actor
@@ -22,6 +26,12 @@ class BaseAI(Action):
 
         If there is no valid path then returns an empty list.
         """
+        game_map = self.entity.gamemap
+        origin = self.entity.x, self.entity.y
+        destination = dest_x, dest_y
+        if origin in game_map.furniture_at or destination in game_map.furniture_at:
+            return self.path_near_furniture(destination)
+
         # Copy the walkable array.
         cost = np.array(self.entity.gamemap.walkable, dtype=np.int8)
 
@@ -45,6 +55,63 @@ class BaseAI(Action):
 
         # Convert from List[List[int]] to List[Tuple[int, int]].
         return [(index[0], index[1]) for index in path]
+
+    def path_near_furniture(self, target: Position) -> list[Position]:
+        """Find a reachable attack position, preferring ordinary approaches."""
+        game_map = self.entity.gamemap
+        origin = self.entity.x, self.entity.y
+        blocked = {(entity.x, entity.y) for entity in game_map.entities
+                   if entity.blocks_movement and entity is not self.entity}
+        blocked.add(target)
+        goals = {
+            (target[0] + dx, target[1] + dy)
+            for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+            if physical.occupiable(game_map, (target[0] + dx, target[1] + dy))
+            and physical.contact(game_map, (target[0] + dx, target[1] + dy), target)
+            and (target[0] + dx, target[1] + dy) not in blocked
+        }
+        if not goals or origin in goals:
+            return []
+        for careful in (False, True):
+            if not careful and all(point in game_map.furniture_at for point in goals):
+                continue
+            distances = {origin: 0}
+            previous: dict[Position, Position] = {}
+            pending = [(0, origin)]
+            while pending:
+                cost, point = heappop(pending)
+                if cost != distances[point]:
+                    continue
+                if point in goals:
+                    path = []
+                    while point != origin:
+                        path.append(point)
+                        point = previous[point]
+                    return list(reversed(path))
+                x, y = point
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        neighbor = x + dx, y + dy
+                        if neighbor in blocked:
+                            continue
+                        clamber = careful and neighbor in game_map.furniture_at
+                        ticks = physical.step_ticks(
+                            game_map, point, neighbor, careful=clamber, ordinary_ticks=ORDINARY_ACTION_TICKS,
+                        )
+                        if ticks is None:
+                            continue
+                        total = cost + ticks
+                        if neighbor not in distances or total < distances[neighbor]:
+                            distances[neighbor] = total
+                            previous[neighbor] = point
+                            heappush(pending, (total, neighbor))
+        return []
+
+    def follow_step(self, destination: Position) -> int:
+        return MovementAction(
+            self.entity, destination[0] - self.entity.x, destination[1] - self.entity.y,
+            careful=destination in self.entity.gamemap.furniture_at,
+        ).execute()
 
 
 class ConfusedEnemy(BaseAI):
@@ -107,18 +174,14 @@ class HostileEnemy(BaseAI):
         target = self.engine.player
         dx = target.x - self.entity.x
         dy = target.y - self.entity.y
-        distance = max(abs(dx), abs(dy)) # chebyshev distance
 
         if self.engine.game_map.visible[self.entity.x, self.entity.y]:
-            if distance <= 1:
+            if physical.contact(self.entity.gamemap, (self.entity.x, self.entity.y), (target.x, target.y)):
                 return MeleeAction(self.entity, dx, dy).execute()
             self.path = self.get_path_to(target.x, target.y)
 
         if self.path:
-            dest_x, dest_y = self.path.pop(0)
-            return MovementAction(
-                self.entity, dest_x - self.entity.x, dest_y - self.entity.y,
-            ).execute()
+            return self.follow_step(self.path.pop(0))
 
         return WaitAction(self.entity).execute()
 
@@ -139,12 +202,11 @@ class Epic_friend(BaseAI):
         # if self.engine.game_map.visible[self.entity.x, self.entity.y]:
         if distance > 2:
             self.path = self.get_path_to(target.x, target.y)
+        elif (target.x, target.y) in self.entity.gamemap.furniture_at:
+            self.path = []
 
         if self.path:
-            dest_x, dest_y = self.path.pop(0)
-            return MovementAction(
-                self.entity, dest_x - self.entity.x, dest_y - self.entity.y,
-            ).execute()
+            return self.follow_step(self.path.pop(0))
 
         return WaitAction(self.entity).execute()
 
@@ -161,7 +223,7 @@ class HostileArcher(BaseAI):
         distance = max(abs(dx), abs(dy)) # chebyshev distance
 
         if self.engine.game_map.visible[self.entity.x, self.entity.y]:
-            if distance <= 1:
+            if physical.contact(self.entity.gamemap, (self.entity.x, self.entity.y), (target.x, target.y)):
                 return MeleeAction(self.entity, dx, dy).execute()
             elif distance <= 6 and distance > 2 and self.readybow == 0:
                 self.readybow += 1
@@ -172,9 +234,6 @@ class HostileArcher(BaseAI):
                 self.path = self.get_path_to(target.x, target.y)
 
         if self.path:
-            dest_x, dest_y = self.path.pop(0)
-            return MovementAction(
-                self.entity, dest_x - self.entity.x, dest_y - self.entity.y,
-            ).execute()
+            return self.follow_step(self.path.pop(0))
 
         return WaitAction(self.entity).execute()

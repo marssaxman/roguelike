@@ -79,7 +79,7 @@ burglar's half-finished trip.
 | Intended room activities, room-local furniture identity, dimensions, pose and assembly membership, named materials | Wall and movement masks, furniture occupancy index, atlas frames and texture rectangles |
 | Doors, contents, occupants, facing, learned map and defeated residents | Sprite frames, remembered shading and overlays |
 | Inventory, equipment, XP, actor plans, alerts, one-time events and run outcome | HUD, fonts, window dimensions and active pack |
-| Simulation time, actor readiness and identity, floor suspension times | Equal-time scheduling snapshots |
+| Simulation time, actor readiness and identity, floor suspension times, partial recovery ticks | Equal-time scheduling snapshots and extended-rest automation |
 
 The local save uses a version header followed by a compressed Python object
 snapshot. Version 3 adds the [game clock](game-clock.md) to the generated

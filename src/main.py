@@ -83,7 +83,11 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                         isinstance(handler, input_handlers.EventHandler)
                         and bool(handler.engine.game_map.combat_effects)
                     )
-                    for event in tcod.event.wait(timeout=0.04 if animating_combat else 0.3):
+                    resting = isinstance(handler, input_handlers.RestingEventHandler)
+                    cancelled_rest = False
+                    for event in tcod.event.wait(timeout=0.04 if animating_combat or resting else 0.3):
+                        if cancelled_rest and isinstance(event, (tcod.event.KeyDown, tcod.event.MouseButtonDown)):
+                            continue
                         if (
                             window and isinstance(event, tcod.event.KeyDown)
                             and event.sym == tcod.event.KeySym.F11
@@ -114,6 +118,8 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                                 break
                             previous_handler = handler
                             handler = sdl_game.handle_event(handler, event)
+                            if isinstance(previous_handler, input_handlers.RestingEventHandler) and handler is not previous_handler:
+                                cancelled_rest = True
                             if handler is not previous_handler and isinstance(handler, input_handlers.GameOverEventHandler):
                                 save_game(handler, SAVE_FILENAME)
                                 break
@@ -121,6 +127,10 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                         if not isinstance(handler, OpeningScreen):
                             event = context.convert_event(event)
                         handler = handler.handle_events(event)
+                    if isinstance(handler, input_handlers.RestingEventHandler):
+                        handler = handler.advance()
+                        if isinstance(handler, input_handlers.GameOverEventHandler):
+                            save_game(handler, SAVE_FILENAME)
                 except Exception:  # Handle exceptions in game.
                     traceback.print_exc()  # Print error to stderr.
                     # Then print the error to the message log.
@@ -128,6 +138,8 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                         handler.engine.message_log.add_message(
                             traceback.format_exc(), color.error
                         )
+                        if isinstance(handler, input_handlers.RestingEventHandler):
+                            handler = handler.stop("Your rest is interrupted.")
                     else:
                         raise
         except exceptions.QuitWithoutSaving:

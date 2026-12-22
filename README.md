@@ -2,8 +2,10 @@
 
 Climb a ten-story castle, steal the magical amulet that represents Bob's life
 savings, and escape through the front door. Bob has already asked you to leave.
-Each new game generates a furnished castle. Furniture blocks walking, while sight remains governed by the architecture. You can travel back down through
-the floors you've explored, so remember how you got in.
+Each new game generates a furnished castle. Furniture blocks ordinary walking.
+Shift-direction lets you climb onto suitable pieces. Sight remains governed by
+the architecture. You can travel back down through the floors you've explored,
+so remember how you got in.
 
 ## Play
 
@@ -19,17 +21,26 @@ inside or **Esc** to return to the menu. Press **C** to continue a saved run.
 
 | Key | Action |
 | --- | --- |
-| Arrow keys or number pad | Move. Walk into stairs or the outside door to use them. |
+| Arrows, keypad directions, Home/End/PageUp/PageDown, H/J/K/L/Y/U/B/N | Move or bump to attack or operate fixtures. Walk into stairs or the outside door to use them. |
+| **Shift + direction** | Move carefully or clamber onto chairs, couches, beds and tables. Move off through an accessible edge. |
 | **Z** | Pick up an item |
 | **E** | Open inventory |
-| **A** | Use or equip an item |
-| **D** | Drop an item |
+| **A** (inventory) | Use or equip an item |
+| **D** (inventory) | Drop an item |
 | **/** | Look around |
 | **V** | Read the message history |
-| **.** | Wait a turn |
+| **C** | Character information |
+| **.**, keypad 5, Clear | Wait one turn |
+| **Shift + .** or **Shift + keypad 5** (also Shift-Clear) | Rest until healed, interrupted or the time limit. At full health, wait for events. |
+| Any fresh gameplay key or map click during rest | Cancel rest |
 | **F10** | Toggle 2× map zoom |
 | **F11** | Toggle fullscreen |
-| **Q** | Save and quit |
+| **Q** or **Esc** | Save and quit from normal play |
+
+In targeting and look mode, Shift/Ctrl/Alt move the cursor 5/10/20 cells.
+Safe waiting gradually restores health, with faster recovery on seating and
+beds. For the movement costs, recovery rates, and short furniture playtest
+routes, see [Furniture movement and recovery](docs/furniture-movement.md).
 
 ## Replay a castle
 

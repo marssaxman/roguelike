@@ -17,10 +17,13 @@ from art_ids import FloorMaterial
 from art_pack import ArtPack, BUNDLED, COOZ, Frame, Sheet, load_atlas
 import color
 from game_map import GameMap, MapViewport
+from entity import Actor
+from furnishing import Kind, RectSite
+from furniture_movement import profile
 import graphics
 from furniture_art import furniture_frames
 from input_handlers import (
-    AreaRangedAttackHandler, BaseEventHandler, EventHandler, InventoryHandler, SelectIndexHandler,
+    AreaRangedAttackHandler, BaseEventHandler, EventHandler, InventoryHandler, RestingEventHandler, SelectIndexHandler,
 )
 from map_painter import MaterialTile, Terrain, paint_terrain
 from render_functions import HUD_HEIGHT
@@ -116,6 +119,7 @@ class SDLGame:
     def _draw_source(
         self, frame: Frame, x: int, y: int, tint: tuple[int, int, int],
         *, warm: bool = False, half: int | None = None,
+        dest: tuple[int, int, int, int] | None = None, angle: float = 0,
     ) -> None:
         sheet = frame.sheet
         if not 0 <= frame.cell < sheet.columns * sheet.rows:
@@ -136,7 +140,8 @@ class SDLGame:
         texture = self._atlas(sheet, warm)
         texture.color_mod = tint
         self.renderer.copy(
-            texture, (source_x, row * size, width, size), (x, y, width, size),
+            texture, (source_x, row * size, width, size), dest or (x, y, width, size),
+            angle=angle,
             flip=RendererFlip.HORIZONTAL if frame.flip_x else RendererFlip.NONE,
         )
 
@@ -184,7 +189,9 @@ class SDLGame:
                 tint = _LIT if game_map.visible[x, y] else _REMEMBERED
                 self._draw_source(frame, *layout.cell_rect(x, y)[:2], tint)
 
-    def _draw_entities(self, game_map: GameMap, layout: MapPresentation, now: float) -> None:
+    def _draw_entities(
+        self, game_map: GameMap, layout: MapPresentation, now: float, *, resting: bool = False,
+    ) -> None:
         for entity in game_map.render_entities(layout.view, now, self._pack):
             sprite = self._pack.sprite(entity.appearance.sprite)
             source = sprite.frame(entity.appearance.frame, entity.appearance.facing)
@@ -192,9 +199,29 @@ class SDLGame:
             x, y, size, _ = layout.cell_rect(entity.x, entity.y)
             source_px = source.sheet.cell_px
             tint = _LIT if game_map.visible[entity.x, entity.y] else _REMEMBERED
-            self._draw_source(
-                source, x + size // 2 - anchor_x * size // source_px, y + size - anchor_y * size // source_px, tint,
+            item = game_map.furniture_at.get((entity.x, entity.y))
+            traversal = profile(item)
+            reclining = (
+                resting and entity is game_map.engine.player and item is not None
+                and item.offering.kind is Kind.BED
             )
+            if isinstance(entity, Actor) and entity.is_alive and traversal is not None and (traversal.seating or reclining):
+                # Compact seated and reclining sprites leave the furnishing
+                # visible. Each body stays within its authoritative map cell.
+                width = max(1, size * 9 // 10)
+                height = max(1, size * 4 // 5)
+                angle = 0
+                if reclining and item is not None:
+                    if isinstance(item.site, RectSite):
+                        angle = {"north": 0, "east": 90, "south": 180, "west": 270}[item.site.pose.back]
+                    width = max(1, size * 4 // 5)
+                    height = max(1, size * 9 // 10)
+                dest = (x + (size - width) // 2, y + (size - height) // 2, width, height)
+                self._draw_source(source, x, y, tint, dest=dest, angle=angle)
+            else:
+                self._draw_source(
+                    source, x + size // 2 - anchor_x * size // source_px, y + size - anchor_y * size // source_px, tint,
+                )
 
     def _draw_effects(self, game_map: GameMap, layout: MapPresentation, now: float) -> None:
         for position, markers in game_map.combat_markers(layout.view, now).items():
@@ -240,7 +267,7 @@ class SDLGame:
         try:
             self._draw_terrain(game_map, layout)
             self._draw_furniture(game_map, layout)
-            self._draw_entities(game_map, layout, now)
+            self._draw_entities(game_map, layout, now, resting=isinstance(handler, RestingEventHandler))
             renderer.draw_blend_mode = BlendMode.BLEND
             self._draw_effects(game_map, layout, now)
             if isinstance(handler, SelectIndexHandler):

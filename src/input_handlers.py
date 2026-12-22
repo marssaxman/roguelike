@@ -14,6 +14,7 @@ from actions import (
 )
 import color
 from engine import RunOutcome
+from furniture_movement import MAX_REST_TICKS
 from render_functions import HUD_HEIGHT
 
 if TYPE_CHECKING:
@@ -460,25 +461,32 @@ class AreaRangedAttackHandler(SelectIndexHandler):
 
 
 class MainGameEventHandler(EventHandler):
-    def ev_keydown(self, event: tcod.event.KeyDown)  -> Optional[ActionOrHandler]:
+    def __init__(self, engine: Engine, *, suppress_repeats: bool = False):
+        super().__init__(engine)
+        self.suppress_repeats = suppress_repeats
+
+    def ev_keydown(self, event: tcod.event.KeyDown) -> Optional[ActionOrHandler]:
+        if self.suppress_repeats and event.repeat:
+            return None
+        self.suppress_repeats = False
         action: Optional[Action] = None
-
         key = event.sym
-        modifier = event.mod
+        shifted = bool(event.mod & tcod.event.Modifier.SHIFT)
         player = self.engine.player
-
-        # this is how to detect the greater-than symbol, which we will
-        # someday care about when we can auto-navigate to a stairway
-        #if key == tcod.event.KeySym.PERIOD and modifier & (
-        #    tcod.event.KMOD_LSHIFT | tcod.event.KMOD_RSHIFT
-        #):
-        #    return actions.TakeStairsAction(player)
 
         if key in MOVE_KEYS:
             dx, dy = MOVE_KEYS[key]
-            action = BumpAction(player, dx, dy)
-        elif key in WAIT_KEYS:
-            action = WaitAction(player)
+            action = BumpAction(player, dx, dy, careful=shifted)
+        elif key in WAIT_KEYS or key == tcod.event.KeySym.GREATER:
+            if shifted or key == tcod.event.KeySym.GREATER:
+                if not event.repeat:
+                    if self.engine.visible_threat():
+                        player.rest_ticks = 0
+                        self.engine.message_log.add_message("It's too dangerous to rest.", color.impossible)
+                    else:
+                        return RestingEventHandler(self.engine)
+            else:
+                action = WaitAction(player)
         elif key == tcod.event.KeySym.ESCAPE:
             raise SystemExit()
         elif key == tcod.event.KeySym.V:
@@ -500,6 +508,55 @@ class MainGameEventHandler(EventHandler):
 
         # No valid key was pressed
         return action
+
+class RestingEventHandler(EventHandler):
+    """Transient automation of ordinary waits, one decision boundary per step."""
+
+    def __init__(self, engine: Engine):
+        super().__init__(engine)
+        self.started_at = engine.time
+        self.until_healed = engine.player.fighter.hp < engine.player.fighter.max_hp
+        self.engine.message_log.add_message("You begin resting. Press a key to stop.")
+
+    def stop(self, message: str) -> MainGameEventHandler:
+        self.engine.message_log.add_message(message)
+        return MainGameEventHandler(self.engine, suppress_repeats=True)
+
+    def advance(self) -> EventHandler:
+        if self.engine.outcome is not RunOutcome.IN_PROGRESS:
+            return GameOverEventHandler(self.engine)
+        if self.engine.visible_threat():
+            self.engine.player.rest_ticks = 0
+            return self.stop("You stop resting. Danger nearby!")
+        result = self._handle_result(WaitAction(self.engine.player))
+        if not isinstance(result, MainGameEventHandler):
+            assert isinstance(result, EventHandler)
+            return result
+        if self.engine.last_wait_interrupted:
+            return self.stop("Your rest is interrupted!")
+        fighter = self.engine.player.fighter
+        if self.until_healed and fighter.hp == fighter.max_hp:
+            return self.stop("You are fully recovered.")
+        if self.engine.time - self.started_at >= MAX_REST_TICKS:
+            return self.stop("You finish resting.")
+        return self
+
+    def ev_keydown(self, event: tcod.event.KeyDown) -> Optional[ActionOrHandler]:
+        if event.repeat or event.sym in {
+            tcod.event.KeySym.LSHIFT, tcod.event.KeySym.RSHIFT,
+            tcod.event.KeySym.LCTRL, tcod.event.KeySym.RCTRL,
+            tcod.event.KeySym.LALT, tcod.event.KeySym.RALT,
+        }:
+            return None
+        return self.stop("You stop resting.")
+
+    def ev_mousebuttondown(self, event: tcod.event.MouseButtonDown) -> Optional[ActionOrHandler]:
+        return self.stop("You stop resting.")
+
+    def on_render(self, console: tcod.console.Console) -> None:
+        super().on_render(console)
+        console.print(0, console.height - 1, "Resting - any key  ")
+
 
 class GameOverEventHandler(EventHandler):
     def on_render(self, console: tcod.console.Console) -> None:

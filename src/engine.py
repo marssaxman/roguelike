@@ -14,6 +14,7 @@ from message_log import MessageLog
 import render_functions
 import color
 from actions import ORDINARY_ACTION_TICKS, WaitAction
+import furniture_movement as physical
 
 if TYPE_CHECKING:
     from actions import Action
@@ -45,6 +46,8 @@ class Engine:
         self.time = 0
         self._next_actor_id = 1
         self._processing_enemy_batch = False
+        self.last_wait_interrupted = False
+        self._watching_rest = False
         player.schedule_id = 0
         player.next_ready = 0
 
@@ -60,12 +63,16 @@ class Engine:
         state = vars(self).copy()
         del state["mouse_location"]
         del state["_processing_enemy_batch"]
+        state.pop("last_wait_interrupted", None)
+        state.pop("_watching_rest", None)
         return state
 
     def __setstate__(self, state: dict[str, object]) -> None:
         vars(self).update(state)
         self.mouse_location = (0, 0)
         self._processing_enemy_batch = False
+        self.last_wait_interrupted = False
+        self._watching_rest = False
         if "_escaped" not in state:
             # Older victories cleared the player's AI while leaving their HP intact.
             self._escaped = not self.player.is_alive and self.player.fighter.hp > 0
@@ -83,20 +90,49 @@ class Engine:
         if action.entity is not self.player or self.player.next_ready != self.time:
             raise ValueError("The player must be ready to act.")
 
+        waiting = isinstance(action, WaitAction)
+        started_at = self.time
+        hp = self.player.fighter.hp
+        self.last_wait_interrupted = waiting and self.visible_threat()
         try:
             duration = action.execute()
         except exceptions.Impossible as exc:
             self.message_log.add_message(exc.args[0], color.impossible)
             return False
 
+        if not waiting:
+            self.player.rest_ticks = 0
         self.player.next_ready = self.time + duration
         if self.outcome is RunOutcome.IN_PROGRESS:
             # Stairs can change the active map. Recompute sight before its actors act.
             self.update_fov()
-            self.handle_enemy_turns()
+            self._watching_rest = waiting
+            try:
+                self.handle_enemy_turns()
+            finally:
+                self._watching_rest = False
             if self.outcome is RunOutcome.IN_PROGRESS:
                 self.time = self.player.next_ready
+        if waiting:
+            self.last_wait_interrupted |= (
+                self.outcome is not RunOutcome.IN_PROGRESS or self.player.fighter.hp < hp
+                or self.visible_threat()
+            )
+            if self.last_wait_interrupted:
+                self.player.rest_ticks = 0
+            else:
+                physical.recover_from_wait(self.player, self.time - started_at)
         return True
+
+    def visible_threat(self) -> bool:
+        """Current production adversaries, using only player-visible actors."""
+        from components.ai import ConfusedEnemy, HostileArcher, HostileEnemy
+
+        return any(
+            actor is not self.player and self.game_map.visible[actor.x, actor.y]
+            and isinstance(actor.ai, (HostileEnemy, HostileArcher, ConfusedEnemy))
+            for actor in self.game_map.actors
+        )
 
     def register_actor(self, actor: Actor, floor: GameMap) -> None:
         """Assign a new actor a persistent identity and initial readiness."""
@@ -144,6 +180,8 @@ class Engine:
                     except exceptions.Impossible:
                         duration = WaitAction(actor).execute()
                     actor.next_ready = actor.gamemap.clock_time + duration
+                    if self._watching_rest and not self.last_wait_interrupted:
+                        self.last_wait_interrupted = self.visible_threat()
             finally:
                 self._processing_enemy_batch = False
 

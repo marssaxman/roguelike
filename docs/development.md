@@ -63,6 +63,8 @@ type information from older supported Pillow releases.
 
 The [game clock design](game-clock.md) documents action costs, actor
 readiness, ordering, floor suspension and save migration.
+The [furniture movement design](furniture-movement.md) describes physical
+occupancy, careful movement, recovery and reproducible manual test routes.
 
 ## Reproduce and inspect a castle
 

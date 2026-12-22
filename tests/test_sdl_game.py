@@ -191,6 +191,49 @@ class SDLGameTests(TestCase):
         np.testing.assert_array_equal(self.renderer.read_pixels(rect=layout.cell_rect(3,1),format="RGB"),
                                       np.broadcast_to(background,(16,16,3)))
 
+    def test_occupied_furniture_draws_actor_and_furnishing_at_world_cell(self) -> None:
+        from actions import MovementAction
+        from furniture_movement import accessible_edge
+        from furnishing import Kind
+        from input_handlers import RestingEventHandler
+
+        engine = new_game(seed=42)
+        game_map = engine.game_map
+        for kind in (Kind.CHAIR, Kind.SETTEE, Kind.BED, Kind.WORKTABLE):
+            target, approach = next(
+                (point, outside) for point, item in sorted(game_map.furniture_at.items())
+                if item.offering.kind is kind
+                for outside in sorted(item.site.perimeter)
+                if abs(point[0] - outside[0]) + abs(point[1] - outside[1]) == 1
+                and game_map.in_bounds(*outside) and game_map.walkable[outside]
+                and accessible_edge(item, outside)
+                and game_map.get_blocking_entity_at_location(*outside) is None
+            )
+            engine.player.place(*approach)
+            MovementAction(engine.player, target[0] - approach[0], target[1] - approach[1], careful=True).execute()
+            engine.update_fov()
+            handler = RestingEventHandler(engine) if kind is Kind.BED else MainGameEventHandler(engine)
+            for zoom in (False, True):
+                with self.subTest(kind=kind, zoom=zoom):
+                    if zoom:
+                        self.game.toggle_zoom()
+                    self.game.draw(handler, self.console)
+                    layout = self.layout(self.game)
+                    rect = layout.cell_rect(*target)
+                    occupied = self.renderer.read_pixels(rect=rect, format="RGB")
+                    self.assertEqual(layout.pick(rect[0] + rect[2] // 2, rect[1] + rect[3] // 2), target)
+                    self.assertIn(kind.value, game_map.get_names_at_location(*target))
+                    game_map.entities.remove(engine.player)
+                    try:
+                        self.game.draw(handler, self.console)
+                        empty = self.renderer.read_pixels(rect=rect, format="RGB")
+                    finally:
+                        game_map.entities.add(engine.player)
+                    self.assertTrue(np.any(occupied != empty))
+                    self.assertTrue(np.any(np.all(occupied == empty, axis=2)))
+                    if zoom:
+                        self.game.toggle_zoom()
+
     def test_multiple_castles_reuse_atlases_without_map_glyphs(self) -> None:
         ui_glyphs = set(self.ui_tileset)
         for seed in (0, 4, 22):

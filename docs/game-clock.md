@@ -205,7 +205,9 @@ variable durations are exercised via
 To inspect the clock in a saved run, use
 `PYTHONPATH=src venv/bin/python -c 'from savegame import load_game; print(load_game("savegame.sav").time)'`.
 
-Future careful movement, physical furniture occupancy, extended resting,
-peaceful encounters and HouseholdAI can use these interfaces. Backlog
-tickets rog-sn0e, rog-4zf9, rog-0plk and rog-3j1e track their design and
-dependencies. The independently available Controls reference is rog-wnng.
+[Furniture movement and recovery](furniture-movement.md) uses these interfaces
+for careful movement, physical occupancy and extended resting (rog-sn0e and
+rog-4zf9). The existing WaitAction duration remains 100 ticks. Safe waiting
+can now accrue recovery based on elapsed simulation time and occupied furniture.
+Peaceful encounters and HouseholdAI remain tracked in rog-0plk and rog-3j1e.
+The discoverable Controls reference is rog-wnng.

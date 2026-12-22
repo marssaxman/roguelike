@@ -84,6 +84,9 @@ class Entity:
 
 
 class Actor(Entity):
+    # Old saves have no recovery history.
+    rest_ticks: int = 0
+
     def __init__(
         self,
         *,
@@ -109,6 +112,7 @@ class Actor(Entity):
         self.ai: Optional[BaseAI] = ai_cls(self)
         self.schedule_id = -1
         self.next_ready = 0
+        self.rest_ticks = 0
 
         self.equipment: Equipment = equipment
         self.equipment.parent = self
@@ -121,6 +125,14 @@ class Actor(Entity):
 
         self.level = level
         self.level.parent = self
+
+    def move(self, dx: int, dy: int) -> None:
+        super().move(dx, dy)
+        self.rest_ticks = 0
+
+    def place(self, x: int, y: int, gamemap: Optional[GameMap] = None) -> None:
+        super().place(x, y, gamemap)
+        self.rest_ticks = 0
 
     @property
     def is_alive(self) -> bool:

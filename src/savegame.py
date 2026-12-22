@@ -15,6 +15,7 @@ from art_ids import FloorMaterial, SpriteId, WallMaterial
 from engine import Engine, RunOutcome
 from entity import Actor
 from game_map import GameMap
+from furniture_movement import occupiable
 from game_world import GameWorld
 from maze.towermap import TowerMap
 
@@ -147,6 +148,10 @@ def _validate_clock(engine: Engine, floors: list[GameMap]) -> None:
                 or type(actor.next_ready) is not int or actor.next_ready < now
             ):
                 raise SaveError("The saved actor has an invalid schedule.")
+            if not occupiable(floor, (actor.x, actor.y)):
+                raise SaveError("The saved actor cannot occupy its position.")
+            if type(actor.rest_ticks) is not int or actor.rest_ticks < 0:
+                raise SaveError("The saved actor has invalid recovery progress.")
             identities.add(actor.schedule_id)
 
 

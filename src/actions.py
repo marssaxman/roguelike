@@ -4,6 +4,7 @@ from typing import Optional, Tuple, TYPE_CHECKING
 import color
 from entity import Fixture
 import exceptions
+import furniture_movement as physical
 
 if TYPE_CHECKING:
     from engine import Engine
@@ -158,6 +159,8 @@ class MeleeAction(ActionWithDirection):
         target = self.target_actor
         if not target:
             raise exceptions.Impossible("Nothing to attack.")
+        if not physical.contact(self.entity.gamemap, (self.entity.x, self.entity.y), self.dest_xy):
+            raise exceptions.Impossible("You can't reach that creature.")
         self.entity.appearance.move(self.dx, self.dy)
         damage = self.entity.fighter.power - target.fighter.defense
         self.entity.gamemap.show_attack(self.entity, target, hit=damage > 0)
@@ -183,6 +186,8 @@ class FixtureAction(ActionWithDirection):
         target = self.blocking_entity
         self.entity.appearance.move(self.dx, self.dy)
         assert target
+        if not physical.contact(self.entity.gamemap, (self.entity.x, self.entity.y), self.dest_xy):
+            raise exceptions.Impossible("You can't reach that fixture.")
         if isinstance(target, Fixture) and target.mechanism is not None:
             target.mechanism.operate(self.entity)
             return
@@ -190,26 +195,44 @@ class FixtureAction(ActionWithDirection):
 
 
 class MovementAction(ActionWithDirection):
-    def perform(self) -> None:
-        dest_x, dest_y = self.dest_xy
+    def __init__(self, entity: Actor, dx: int, dy: int, *, careful: bool = False):
+        super().__init__(entity, dx, dy)
+        self.careful = careful
 
-        if not self.engine.game_map.in_bounds(dest_x, dest_y):
-            # can't move outside the map
+    def step_cost(self) -> int | None:
+        return physical.step_ticks(
+            self.entity.gamemap, (self.entity.x, self.entity.y), self.dest_xy,
+            careful=self.careful, ordinary_ticks=self.base_duration,
+        )
+
+    def duration(self) -> int:
+        cost = self.step_cost()
+        return self.entity.action_duration(self.base_duration if cost is None else cost)
+
+    def perform(self) -> None:
+        game_map = self.entity.gamemap
+        if not game_map.in_bounds(*self.dest_xy):
             self.entity.appearance.move(self.dx, self.dy)
             raise exceptions.Impossible("You can't walk outside the map.")
-        if not self.engine.game_map.walkable[dest_x, dest_y]:
-            # can't move into a non-walkable map tile
+        if self.step_cost() is None:
             self.entity.appearance.move(self.dx, self.dy)
             raise exceptions.Impossible("Sorry man, I don't think you walk there")
-        if self.engine.game_map.get_blocking_entity_at_location(dest_x, dest_y):
-            # destination is blocked by some entity
+        if self.blocking_entity:
             self.entity.appearance.move(self.dx, self.dy)
             raise exceptions.Impossible("Are you blind? There is a creature RIGHT there")
 
+        source = game_map.furniture_at.get((self.entity.x, self.entity.y))
+        destination = game_map.furniture_at.get(self.dest_xy)
         self.entity.move(self.dx, self.dy)
+        if self.entity is self.engine.player and destination is not None and destination is not source:
+            self.engine.message_log.add_message(f"You climb onto the {destination.offering.kind.value}.")
 
 
 class BumpAction(ActionWithDirection):
+    def __init__(self, entity: Actor, dx: int, dy: int, *, careful: bool = False):
+        super().__init__(entity, dx, dy)
+        self.careful = careful
+
     def perform(self) -> int:
         action: Action
         if self.target_actor:
@@ -217,8 +240,9 @@ class BumpAction(ActionWithDirection):
         elif self.blocking_entity:
             action = FixtureAction(self.entity, self.dx, self.dy)
         else:
-            action = MovementAction(self.entity, self.dx, self.dy)
+            action = MovementAction(self.entity, self.dx, self.dy, careful=self.careful)
         return action.execute()
+
 
 class ShootBowAction(ActionWithDirection):
     def perform(self) -> None:
