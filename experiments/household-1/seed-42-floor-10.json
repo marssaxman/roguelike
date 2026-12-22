@@ -1,0 +1,1117 @@
+{
+  "actor_events": 16649,
+  "candidate_positions": {
+    "Eat": 5,
+    "Read": 0,
+    "Rest": 7,
+    "Sleep": 5
+  },
+  "experiment": 1,
+  "fingerprint": "a2eae667616c923e3042467097dd68bc3e19a84a4298f4f677094f2a265ddfaf",
+  "floor": 10,
+  "furnishing_revision": 2,
+  "furniture_types": {
+    "armchair": 1,
+    "bed": 1,
+    "chair": 6,
+    "chest": 1,
+    "cupboard": 2,
+    "range": 2,
+    "washstand": 1,
+    "worktable": 2
+  },
+  "generation_seconds": 0.4338003710145131,
+  "generator_revision": 2,
+  "inhabitants": [
+    {
+      "abandonments": {},
+      "blocked_moves": 1,
+      "company_ticks": 977600,
+      "completions": {
+        "Company": 95,
+        "Eat": 90,
+        "Rest": 54
+      },
+      "current_needs": [
+        0.0744,
+        0.2652,
+        0.1278,
+        0.06
+      ],
+      "decisions": 2524,
+      "destination": null,
+      "failed_routes": 0,
+      "furnishing_ticks": {
+        "armchair": 3600,
+        "chair": 93600,
+        "worktable": 81000
+      },
+      "growth_per_tick": [
+        31,
+        21,
+        39,
+        30
+      ],
+      "id": 0,
+      "mode": "Idle",
+      "mode_ticks": {
+        "Company": 114000,
+        "Eat": 81000,
+        "Idle": 685200,
+        "Rest": 97200,
+        "Travel": 22600
+      },
+      "name": "Ada",
+      "needs": {
+        "Boredom": {
+          "average": 0.154131,
+          "maximum": 0.762855,
+          "severe_ticks": 0.0
+        },
+        "Fatigue": {
+          "average": 0.153321,
+          "maximum": 0.444513,
+          "severe_ticks": 0.0
+        },
+        "Hunger": {
+          "average": 0.154321,
+          "maximum": 0.64478,
+          "severe_ticks": 0.0
+        },
+        "Loneliness": {
+          "average": 0.067609,
+          "maximum": 0.612477,
+          "severe_ticks": 0.0
+        }
+      },
+      "path": [],
+      "position": [
+        19,
+        27
+      ],
+      "ready": 1000300,
+      "room_ticks": {
+        "0": 100,
+        "2": 998300,
+        "3": 1600
+      },
+      "room_visits": {
+        "0": 1,
+        "2": 1,
+        "3": 1
+      },
+      "selections": {
+        "Company": 95,
+        "Eat": 90,
+        "Rest": 54
+      },
+      "target": null,
+      "unavailable_options": 22029,
+      "unreachable_options": 3400,
+      "weights": [
+        1.087,
+        1.017,
+        1.19,
+        0.923
+      ]
+    },
+    {
+      "abandonments": {},
+      "blocked_moves": 1,
+      "company_ticks": 933100,
+      "completions": {
+        "Company": 87,
+        "Eat": 95,
+        "Rest": 53
+      },
+      "current_needs": [
+        0.3605,
+        0.17,
+        0.197847,
+        0.012
+      ],
+      "decisions": 2549,
+      "destination": null,
+      "failed_routes": 0,
+      "furnishing_ticks": {
+        "armchair": 5400,
+        "chair": 90000,
+        "worktable": 85500
+      },
+      "growth_per_tick": [
+        35,
+        20,
+        37,
+        20
+      ],
+      "id": 1,
+      "mode": "Idle",
+      "mode_ticks": {
+        "Company": 104400,
+        "Eat": 85500,
+        "Idle": 693900,
+        "Rest": 95400,
+        "Travel": 20800
+      },
+      "name": "Basil",
+      "needs": {
+        "Boredom": {
+          "average": 0.237036,
+          "maximum": 0.405747,
+          "severe_ticks": 0.0
+        },
+        "Fatigue": {
+          "average": 0.138096,
+          "maximum": 0.3424,
+          "severe_ticks": 0.0
+        },
+        "Hunger": {
+          "average": 0.162632,
+          "maximum": 0.667643,
+          "severe_ticks": 0.0
+        },
+        "Loneliness": {
+          "average": 0.030589,
+          "maximum": 0.197252,
+          "severe_ticks": 0.0
+        }
+      },
+      "path": [],
+      "position": [
+        19,
+        28
+      ],
+      "ready": 1000300,
+      "room_ticks": {
+        "0": 100,
+        "2": 999300,
+        "3": 600
+      },
+      "room_visits": {
+        "0": 1,
+        "2": 1,
+        "3": 1
+      },
+      "selections": {
+        "Company": 87,
+        "Eat": 95,
+        "Rest": 53
+      },
+      "target": null,
+      "unavailable_options": 22561,
+      "unreachable_options": 522,
+      "weights": [
+        0.951,
+        1.123,
+        0.898,
+        1.13
+      ]
+    },
+    {
+      "abandonments": {},
+      "blocked_moves": 0,
+      "company_ticks": 947400,
+      "completions": {
+        "Company": 95,
+        "Eat": 70,
+        "Rest": 48
+      },
+      "current_needs": [
+        0.0025,
+        0.1332,
+        0.1428,
+        0.0382
+      ],
+      "decisions": 2598,
+      "destination": null,
+      "failed_routes": 0,
+      "furnishing_ticks": {
+        "armchair": 9000,
+        "chair": 77400,
+        "worktable": 63000
+      },
+      "growth_per_tick": [
+        25,
+        18,
+        38,
+        23
+      ],
+      "id": 2,
+      "mode": "Idle",
+      "mode_ticks": {
+        "Company": 114000,
+        "Eat": 63000,
+        "Idle": 715300,
+        "Rest": 86400,
+        "Travel": 21300
+      },
+      "name": "Celia",
+      "needs": {
+        "Boredom": {
+          "average": 0.177895,
+          "maximum": 0.435262,
+          "severe_ticks": 0.0
+        },
+        "Fatigue": {
+          "average": 0.148916,
+          "maximum": 0.3942,
+          "severe_ticks": 0.0
+        },
+        "Hunger": {
+          "average": 0.165816,
+          "maximum": 0.584858,
+          "severe_ticks": 0.0
+        },
+        "Loneliness": {
+          "average": 0.038693,
+          "maximum": 0.293708,
+          "severe_ticks": 0.0
+        }
+      },
+      "path": [],
+      "position": [
+        18,
+        25
+      ],
+      "ready": 1000200,
+      "room_ticks": {
+        "0": 100,
+        "2": 999500,
+        "3": 400
+      },
+      "room_visits": {
+        "0": 1,
+        "2": 1,
+        "3": 1
+      },
+      "selections": {
+        "Company": 95,
+        "Eat": 70,
+        "Rest": 48
+      },
+      "target": null,
+      "unavailable_options": 23041,
+      "unreachable_options": 582,
+      "weights": [
+        0.962,
+        1.089,
+        1.071,
+        1.193
+      ]
+    },
+    {
+      "abandonments": {},
+      "blocked_moves": 0,
+      "company_ticks": 926100,
+      "completions": {
+        "Company": 82,
+        "Eat": 87,
+        "Rest": 57
+      },
+      "current_needs": [
+        0.1452,
+        0.1008,
+        0.2666,
+        0.1209
+      ],
+      "decisions": 2557,
+      "destination": null,
+      "failed_routes": 0,
+      "furnishing_ticks": {
+        "armchair": 7200,
+        "chair": 95400,
+        "worktable": 78300
+      },
+      "growth_per_tick": [
+        33,
+        21,
+        35,
+        23
+      ],
+      "id": 3,
+      "mode": "Idle",
+      "mode_ticks": {
+        "Company": 98400,
+        "Eat": 78300,
+        "Idle": 699200,
+        "Rest": 102600,
+        "Travel": 21500
+      },
+      "name": "Dorian",
+      "needs": {
+        "Boredom": {
+          "average": 0.169324,
+          "maximum": 0.563515,
+          "severe_ticks": 0.0
+        },
+        "Fatigue": {
+          "average": 0.139427,
+          "maximum": 0.383761,
+          "severe_ticks": 0.0
+        },
+        "Hunger": {
+          "average": 0.169504,
+          "maximum": 0.4752,
+          "severe_ticks": 0.0
+        },
+        "Loneliness": {
+          "average": 0.047177,
+          "maximum": 0.320711,
+          "severe_ticks": 0.0
+        }
+      },
+      "path": [],
+      "position": [
+        17,
+        26
+      ],
+      "ready": 1000100,
+      "room_ticks": {
+        "2": 1000000
+      },
+      "room_visits": {
+        "2": 1
+      },
+      "selections": {
+        "Company": 82,
+        "Eat": 87,
+        "Rest": 57
+      },
+      "target": null,
+      "unavailable_options": 23384,
+      "unreachable_options": 1354,
+      "weights": [
+        0.894,
+        1.127,
+        1.151,
+        1.043
+      ]
+    },
+    {
+      "abandonments": {},
+      "blocked_moves": 0,
+      "company_ticks": 912000,
+      "completions": {
+        "Company": 91,
+        "Eat": 76,
+        "Rest": 48
+      },
+      "current_needs": [
+        0.1675,
+        0.0851,
+        0.200486,
+        0.1301
+      ],
+      "decisions": 2598,
+      "destination": null,
+      "failed_routes": 0,
+      "furnishing_ticks": {
+        "armchair": 1800,
+        "chair": 84600,
+        "worktable": 68400
+      },
+      "growth_per_tick": [
+        25,
+        19,
+        37,
+        28
+      ],
+      "id": 4,
+      "mode": "Idle",
+      "mode_ticks": {
+        "Company": 109200,
+        "Eat": 68400,
+        "Idle": 714700,
+        "Rest": 86400,
+        "Travel": 21300
+      },
+      "name": "Edith",
+      "needs": {
+        "Boredom": {
+          "average": 0.225284,
+          "maximum": 0.462586,
+          "severe_ticks": 0.0
+        },
+        "Fatigue": {
+          "average": 0.172555,
+          "maximum": 0.357358,
+          "severe_ticks": 0.0
+        },
+        "Hunger": {
+          "average": 0.14901,
+          "maximum": 0.596232,
+          "severe_ticks": 0.0
+        },
+        "Loneliness": {
+          "average": 0.064913,
+          "maximum": 0.481457,
+          "severe_ticks": 0.0
+        }
+      },
+      "path": [],
+      "position": [
+        21,
+        26
+      ],
+      "ready": 1000200,
+      "room_ticks": {
+        "0": 100,
+        "1": 1100,
+        "2": 998800
+      },
+      "room_visits": {
+        "0": 1,
+        "1": 1,
+        "2": 1
+      },
+      "selections": {
+        "Company": 91,
+        "Eat": 76,
+        "Rest": 48
+      },
+      "target": null,
+      "unavailable_options": 23907,
+      "unreachable_options": 973,
+      "weights": [
+        1.16,
+        0.827,
+        0.816,
+        0.911
+      ]
+    },
+    {
+      "abandonments": {
+        "Company": 2
+      },
+      "blocked_moves": 0,
+      "company_ticks": 916100,
+      "completions": {
+        "Company": 90,
+        "Eat": 65,
+        "Rest": 67
+      },
+      "current_needs": [
+        0.0576,
+        0.0,
+        0.262408,
+        0.0616
+      ],
+      "decisions": 2525,
+      "destination": null,
+      "failed_routes": 0,
+      "furnishing_ticks": {
+        "armchair": 19800,
+        "chair": 100800,
+        "worktable": 58500
+      },
+      "growth_per_tick": [
+        24,
+        24,
+        38,
+        22
+      ],
+      "id": 5,
+      "mode": "Idle",
+      "mode_ticks": {
+        "Company": 108000,
+        "Eat": 58500,
+        "Idle": 690600,
+        "Rest": 120600,
+        "Travel": 22300
+      },
+      "name": "Felix",
+      "needs": {
+        "Boredom": {
+          "average": 0.19132,
+          "maximum": 0.494608,
+          "severe_ticks": 0.0
+        },
+        "Fatigue": {
+          "average": 0.141802,
+          "maximum": 0.365372,
+          "severe_ticks": 0.0
+        },
+        "Hunger": {
+          "average": 0.170714,
+          "maximum": 0.4488,
+          "severe_ticks": 0.0
+        },
+        "Loneliness": {
+          "average": 0.038949,
+          "maximum": 0.682119,
+          "severe_ticks": 0.0
+        }
+      },
+      "path": [],
+      "position": [
+        20,
+        25
+      ],
+      "ready": 1000300,
+      "room_ticks": {
+        "0": 100,
+        "2": 996700,
+        "3": 3200
+      },
+      "room_visits": {
+        "0": 1,
+        "2": 1,
+        "3": 1
+      },
+      "selections": {
+        "Company": 92,
+        "Eat": 65,
+        "Rest": 67
+      },
+      "target": null,
+      "unavailable_options": 22791,
+      "unreachable_options": 484,
+      "weights": [
+        0.908,
+        1.154,
+        0.997,
+        1.176
+      ]
+    }
+  ],
+  "missing_activities": [
+    "Read"
+  ],
+  "population": 6,
+  "recent_events": [
+    " 9799.0 Edith: finished eat",
+    " 9799.0 Felix: finished company",
+    " 9818.0 Ada: seeks rest at chair 2:9 (19, 27)",
+    " 9818.0 Ada: starts rest at chair 2:9",
+    " 9825.0 Celia: seeks company at inhabitant 4 (21, 25)",
+    " 9825.0 Celia: starts company at inhabitant 4",
+    " 9829.0 Edith: seeks company at inhabitant 1 (21, 27)",
+    " 9830.0 Edith: starts company at inhabitant 1",
+    " 9836.0 Ada: finished rest",
+    " 9836.0 Dorian: seeks eat at worktable 2:4 (18, 25)",
+    " 9837.0 Celia: finished company",
+    " 9837.0 Dorian: starts eat at worktable 2:4",
+    " 9839.0 Basil: seeks company at inhabitant 1 (17, 27)",
+    " 9840.0 Basil: starts company at inhabitant 1",
+    " 9842.0 Edith: finished company",
+    " 9844.0 Felix: seeks rest at chair 2:5 (17, 26)",
+    " 9845.0 Felix: starts rest at chair 2:5",
+    " 9846.0 Dorian: finished eat",
+    " 9849.0 Celia: seeks eat at worktable 2:4 (20, 25)",
+    " 9850.0 Celia: starts eat at worktable 2:4",
+    " 9852.0 Basil: finished company",
+    " 9854.0 Ada: seeks eat at worktable 2:4 (19, 27)",
+    " 9854.0 Ada: starts eat at worktable 2:4",
+    " 9859.0 Celia: finished eat",
+    " 9863.0 Ada: finished eat",
+    " 9863.0 Ada: seeks company at inhabitant 2 (18, 27)",
+    " 9863.0 Felix: finished rest",
+    " 9864.0 Ada: starts company at inhabitant 2",
+    " 9876.0 Ada: finished company",
+    " 9879.0 Dorian: seeks company at inhabitant 2 (17, 25)",
+    " 9880.0 Dorian: starts company at inhabitant 2",
+    " 9885.0 Basil: seeks eat at worktable 2:4 (19, 27)",
+    " 9886.0 Celia: seeks rest at chair 2:7 (20, 25)",
+    " 9886.0 Celia: starts rest at chair 2:7",
+    " 9888.0 Basil: starts eat at worktable 2:4",
+    " 9892.0 Dorian: finished company",
+    " 9897.0 Basil: finished eat",
+    " 9897.0 Basil: seeks rest at chair 2:9 (19, 27)",
+    " 9897.0 Basil: starts rest at chair 2:9",
+    " 9899.0 Felix: seeks company at inhabitant 1 (17, 27)",
+    " 9900.0 Felix: starts company at inhabitant 1",
+    " 9904.0 Celia: finished rest",
+    " 9911.0 Edith: seeks company at inhabitant 2 (21, 27)",
+    " 9911.0 Edith: starts company at inhabitant 2",
+    " 9912.0 Felix: finished company",
+    " 9915.0 Basil: finished rest",
+    " 9916.0 Dorian: seeks rest at chair 2:5 (17, 26)",
+    " 9917.0 Dorian: starts rest at chair 2:5",
+    " 9923.0 Edith: finished company",
+    " 9923.0 Edith: seeks eat at worktable 2:4 (21, 26)",
+    " 9924.0 Edith: starts eat at worktable 2:4",
+    " 9933.0 Edith: finished eat",
+    " 9935.0 Dorian: finished rest",
+    " 9943.0 Celia: seeks company at inhabitant 2 (19, 25)",
+    " 9944.0 Celia: starts company at inhabitant 2",
+    " 9947.0 Dorian: seeks eat at worktable 2:4 (17, 26)",
+    " 9947.0 Dorian: starts eat at worktable 2:4",
+    " 9948.0 Ada: seeks company at inhabitant 2 (18, 27)",
+    " 9948.0 Ada: starts company at inhabitant 2",
+    " 9954.0 Edith: seeks rest at chair 2:8 (21, 26)",
+    " 9954.0 Edith: starts rest at chair 2:8",
+    " 9956.0 Celia: finished company",
+    " 9956.0 Dorian: finished eat",
+    " 9960.0 Ada: finished company",
+    " 9960.0 Felix: seeks eat at worktable 2:4 (20, 25)",
+    " 9963.0 Basil: seeks company at inhabitant 1 (19, 28)",
+    " 9964.0 Basil: starts company at inhabitant 1",
+    " 9966.0 Ada: seeks eat at worktable 2:4 (19, 27)",
+    " 9967.0 Ada: starts eat at worktable 2:4",
+    " 9967.0 Felix: starts eat at worktable 2:4",
+    " 9972.0 Edith: finished rest",
+    " 9976.0 Ada: finished eat",
+    " 9976.0 Basil: finished company",
+    " 9976.0 Felix: finished eat",
+    " 9982.0 Felix: seeks rest at chair 2:7 (20, 25)",
+    " 9982.0 Felix: starts rest at chair 2:7",
+    " 9989.0 Celia: seeks eat at worktable 2:4 (18, 25)",
+    " 9990.0 Celia: starts eat at worktable 2:4",
+    " 9999.0 Celia: finished eat",
+    "10000.0 Felix: finished rest"
+  ],
+  "rooms": {
+    "1": {
+      "area": 77,
+      "intentions": [
+        0.325287578507624,
+        0.09698489844647426,
+        0.5174329063285615,
+        0.0,
+        0.2413523715121217,
+        0.20627960258232392,
+        0.006426969097140495,
+        0.0
+      ],
+      "objects": 3,
+      "person_ticks": 1100,
+      "realized_capacities": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "visits": 1
+    },
+    "2": {
+      "area": 77,
+      "intentions": [
+        0.4957925387072702,
+        0.8165151015535257,
+        0.0,
+        0.5134282079613532,
+        0.06590521001361255,
+        0.0,
+        0.9070730309028595,
+        0.609
+      ],
+      "objects": 9,
+      "person_ticks": 5992600,
+      "realized_capacities": [
+        0,
+        5,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2
+      ],
+      "visits": 6
+    },
+    "3": {
+      "area": 49,
+      "intentions": [
+        0.09241988278510577,
+        0.0,
+        0.09156709367143845,
+        0.09557179203864676,
+        0.6062424184742657,
+        0.40272039741767607,
+        0.0,
+        0.0
+      ],
+      "objects": 4,
+      "person_ticks": 5800,
+      "realized_capacities": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        1,
+        0,
+        1
+      ],
+      "visits": 4
+    }
+  },
+  "seed": 42,
+  "simulation_seconds": 14.760277427005349,
+  "ticks": 1000000,
+  "total_company_ticks": 5612300,
+  "totals": {
+    "abandonments": {
+      "Company": 2
+    },
+    "completions": {
+      "Company": 540,
+      "Eat": 483,
+      "Rest": 327
+    },
+    "furnishing_ticks": {
+      "armchair": 46800,
+      "chair": 541800,
+      "worktable": 434700
+    },
+    "mode_ticks": {
+      "Company": 648000,
+      "Eat": 434700,
+      "Idle": 4198900,
+      "Rest": 588600,
+      "Travel": 129800
+    },
+    "selections": {
+      "Company": 542,
+      "Eat": 483,
+      "Rest": 327
+    }
+  },
+  "traffic": [
+    [
+      17,
+      24,
+      1
+    ],
+    [
+      17,
+      25,
+      82
+    ],
+    [
+      17,
+      26,
+      86
+    ],
+    [
+      17,
+      27,
+      46
+    ],
+    [
+      18,
+      23,
+      1
+    ],
+    [
+      18,
+      24,
+      39
+    ],
+    [
+      18,
+      25,
+      90
+    ],
+    [
+      18,
+      27,
+      52
+    ],
+    [
+      18,
+      28,
+      12
+    ],
+    [
+      19,
+      23,
+      1
+    ],
+    [
+      19,
+      24,
+      15
+    ],
+    [
+      19,
+      25,
+      99
+    ],
+    [
+      19,
+      27,
+      94
+    ],
+    [
+      19,
+      28,
+      36
+    ],
+    [
+      19,
+      29,
+      1
+    ],
+    [
+      20,
+      23,
+      1
+    ],
+    [
+      20,
+      24,
+      42
+    ],
+    [
+      20,
+      25,
+      91
+    ],
+    [
+      20,
+      27,
+      62
+    ],
+    [
+      20,
+      28,
+      25
+    ],
+    [
+      20,
+      29,
+      1
+    ],
+    [
+      21,
+      23,
+      1
+    ],
+    [
+      21,
+      24,
+      9
+    ],
+    [
+      21,
+      25,
+      80
+    ],
+    [
+      21,
+      26,
+      88
+    ],
+    [
+      21,
+      27,
+      62
+    ],
+    [
+      21,
+      28,
+      47
+    ],
+    [
+      21,
+      29,
+      2
+    ],
+    [
+      22,
+      22,
+      1
+    ],
+    [
+      22,
+      25,
+      8
+    ],
+    [
+      22,
+      26,
+      31
+    ],
+    [
+      22,
+      27,
+      16
+    ],
+    [
+      22,
+      28,
+      11
+    ],
+    [
+      22,
+      29,
+      26
+    ],
+    [
+      23,
+      22,
+      1
+    ],
+    [
+      23,
+      26,
+      1
+    ],
+    [
+      23,
+      27,
+      3
+    ],
+    [
+      24,
+      22,
+      1
+    ],
+    [
+      24,
+      27,
+      4
+    ],
+    [
+      25,
+      22,
+      1
+    ],
+    [
+      25,
+      28,
+      4
+    ],
+    [
+      25,
+      29,
+      1
+    ],
+    [
+      26,
+      22,
+      1
+    ],
+    [
+      26,
+      25,
+      1
+    ],
+    [
+      26,
+      26,
+      1
+    ],
+    [
+      26,
+      27,
+      1
+    ],
+    [
+      26,
+      28,
+      2
+    ],
+    [
+      26,
+      29,
+      2
+    ],
+    [
+      26,
+      30,
+      2
+    ],
+    [
+      27,
+      22,
+      1
+    ],
+    [
+      27,
+      28,
+      1
+    ],
+    [
+      27,
+      29,
+      1
+    ],
+    [
+      27,
+      30,
+      1
+    ],
+    [
+      27,
+      31,
+      1
+    ],
+    [
+      28,
+      16,
+      1
+    ],
+    [
+      28,
+      17,
+      1
+    ],
+    [
+      28,
+      18,
+      1
+    ],
+    [
+      28,
+      22,
+      1
+    ],
+    [
+      28,
+      27,
+      1
+    ],
+    [
+      28,
+      31,
+      1
+    ],
+    [
+      29,
+      19,
+      1
+    ],
+    [
+      29,
+      22,
+      1
+    ],
+    [
+      29,
+      27,
+      1
+    ],
+    [
+      30,
+      20,
+      1
+    ],
+    [
+      30,
+      22,
+      1
+    ],
+    [
+      30,
+      27,
+      1
+    ],
+    [
+      31,
+      21,
+      1
+    ],
+    [
+      31,
+      27,
+      1
+    ]
+  ],
+  "walkable_cells": 176
+}
