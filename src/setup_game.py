@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import traceback
 from functools import lru_cache
+from pathlib import Path
 from typing import Optional
 
 import numpy as np
@@ -120,15 +121,18 @@ class MainMenu(input_handlers.BaseEventHandler):
     def ev_keydown(
         self, event: tcod.event.KeyDown
     ) -> Optional[input_handlers.BaseEventHandler]:
+        if event.repeat:
+            return None
         if event.sym in (tcod.event.KeySym.Q, tcod.event.KeySym.ESCAPE):
             raise SystemExit()
         elif event.sym == tcod.event.KeySym.C:
             try:
                 engine = load_game(SAVE_FILENAME)
+                if engine.outcome is not RunOutcome.IN_PROGRESS:
+                    Path(SAVE_FILENAME).unlink(missing_ok=True)
+                    return input_handlers.PopupMessage(self, "No saved game to load.")
                 if getattr(engine, "game_world", None) is None:
                     raise SaveError("This snapshot has no tower to continue.")
-                if engine.outcome is not RunOutcome.IN_PROGRESS:
-                    return input_handlers.GameOverEventHandler(engine)
                 if engine.player.level.requires_level_up:
                     return input_handlers.LevelUpEventHandler(engine)
                 return input_handlers.MainGameEventHandler(engine)

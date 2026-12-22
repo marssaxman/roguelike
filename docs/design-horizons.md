@@ -110,6 +110,6 @@ The test for all these ideas is the same. Did something happen that Mars and Mal
 
 ## Further furnishing and spatial composition
 
-Investigate spatial pressure and balanced clearance, particularly unintended adjacency of large tables and uneven distribution of free space around furniture. Better compositional relationships among furniture may produce more convincing ensembles without room templates. Changes to room dimensions belong in a separate architecture experiment.
+Investigate spatial pressure and balanced clearance, particularly unintended adjacency of large tables and uneven distribution of free space around furniture. Better compositional relationships among furniture may produce more convincing ensembles without room templates. [Future-work ticket rog-8nv0](../.tickets/rog-8nv0.md) records the spatial pressure, subdivision and reflow research directions and the historical review cases. Changes to room dimensions belong in a separate architecture experiment.
 
 Gameplay may later permit deliberate traversal of furniture through slower or costlier actions, while ordinary walking retains clear-floor connectivity. Furniture graphics and procedural stylistic variation can give individual households character without changing functional footprints. These remain future design possibilities.

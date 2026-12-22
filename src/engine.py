@@ -140,7 +140,7 @@ class Engine:
             dungeon_level=self.game_world.current_floor,
             location=(0, log_y + 2),
         )
-        controls = "[E] Inventory" if self.outcome is RunOutcome.IN_PROGRESS else "[Q] Quit"
+        controls = "[E] Inventory" if self.outcome is RunOutcome.IN_PROGRESS else "[Q/Esc] Main menu"
         console.print(0, console.height - 1, controls)
 
         render_functions.render_names_at_mouse_location(

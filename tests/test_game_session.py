@@ -1,0 +1,174 @@
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import call, patch
+
+import numpy as np
+from tcod.console import Console
+from tcod.event import Event, KeyDown, KeySym, Modifier, Quit, Scancode
+
+from engine import Engine, RunOutcome
+import entity_factories
+from game_map import GameMap
+from game_world import GameWorld
+from input_handlers import EventHandler, GameOverEventHandler, PopupMessage
+import main
+from maze.basemap import BaseMap, Tile
+from maze.towermap import TowerMap
+from savegame import load_game
+from sdl_game import SDLGame
+from sdl_support import software_video
+from setup_game import MainMenu
+
+
+def key(sym: KeySym, *, repeat: bool = False) -> KeyDown:
+    return KeyDown(sym=sym, scancode=Scancode.UNKNOWN, mod=Modifier.NONE, repeat=repeat)
+
+
+def small_run() -> Engine:
+    """A small saveable castle for exercising the real launcher and actions."""
+    engine = Engine(deepcopy(entity_factories.player), rng=np.random.default_rng(42))
+    tiles = np.full((7, 7), Tile.WALL, dtype=object)
+    tiles[1:-1, 1:-1] = Tile.FLOOR
+    base = BaseMap(tiles, [], [])
+    base.entry = (3, 5)
+    door = (3, 6)
+    game_map = GameMap(engine, base)
+    entity_factories.door_outside.spawn(game_map, *door)
+    world = GameWorld.__new__(GameWorld)
+    world.engine = engine
+    world.seed = 42
+    world.decoration_variant = 3
+    world.current_floor = 1
+    world.tower = [game_map]
+    world.base_tower = TowerMap([base], door)
+    engine.game_world = world
+    world.go_to_starting_level()
+    engine.update_fov()
+    return engine
+
+
+class GameSessionTests(TestCase):
+    def setUp(self) -> None:
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "savegame.sav"
+
+    def launch(self, events: list[Event]) -> None:
+        batches = [iter((event,)) for event in events]
+        with (
+            software_video(),
+            patch("main.SAVE_FILENAME", str(self.path)),
+            patch("setup_game.SAVE_FILENAME", self.path),
+            patch("tcod.event.wait", side_effect=[*batches, KeyboardInterrupt("Unexpected extra frame")]),
+        ):
+            main.main(seed=42, decoration_variant=3)
+
+    def prepare_ending(self, outcome: RunOutcome) -> tuple[Engine, KeyDown]:
+        engine = small_run()
+        if outcome is RunOutcome.DEFEAT:
+            entity_factories.orc.spawn(engine.game_map, 2, 5)
+            engine.player.fighter.hp = 1
+            finish = key(KeySym.PERIOD)
+        else:
+            self.assertTrue(engine.player.inventory.add(deepcopy(entity_factories.amulet_of_yendor)))
+            finish = key(KeySym.DOWN)
+        engine.save_as(self.path)
+        return engine, finish
+
+    def test_completed_game_returns_to_menu_and_starts_another_run(self) -> None:
+        draw = SDLGame.draw
+        for outcome in (RunOutcome.VICTORY, RunOutcome.DEFEAT):
+            for dismiss in (KeySym.Q, KeySym.ESCAPE):
+                with self.subTest(outcome=outcome, dismiss=dismiss):
+                    engine, finish = self.prepare_ending(outcome)
+                    next_engine = small_run()
+                    terminal_frames = []
+
+                    def record_frame(game: SDLGame, handler: EventHandler, console: Console) -> None:
+                        draw(game, handler, console)
+                        if isinstance(handler, GameOverEventHandler):
+                            self.assertIs(handler.engine, engine)
+                            self.assertIs(engine.outcome, outcome)
+                            self.assertFalse(self.path.exists())
+                            title = "".join(chr(ch) for ch in console.ch[:, 0])
+                            controls = "".join(chr(ch) for ch in console.ch[:20, -1])
+                            self.assertIn(outcome.name.title(), title)
+                            self.assertIn("[Q/Esc] Main menu", controls)
+                            terminal_frames.append((engine.player.x, engine.player.y, engine.player.fighter.hp))
+
+                    with (
+                        patch("setup_game.new_game", side_effect=[engine, next_engine]) as create,
+                        patch.object(SDLGame, "draw", autospec=True, side_effect=record_frame),
+                        self.assertRaises(SystemExit) as exit_game,
+                    ):
+                        self.launch([
+                            key(KeySym.N), key(KeySym.RETURN), finish, key(KeySym.UP),
+                            key(dismiss), key(dismiss, repeat=True), key(KeySym.C), key(KeySym.SPACE), key(KeySym.N),
+                            key(KeySym.RETURN), key(KeySym.Q),
+                        ])
+                    self.assertIsNone(exit_game.exception.code)
+                    self.assertGreaterEqual(len(terminal_frames), 2)
+                    self.assertEqual(len(set(terminal_frames)), 1)
+                    self.assertEqual(create.call_args_list, [call(seed=42, decoration_variant=3, print_seed=True)] * 2)
+                    self.assertIs(load_game(self.path).outcome, RunOutcome.IN_PROGRESS)
+
+    def test_window_close_exits_a_completed_game_without_a_save(self) -> None:
+        for outcome in (RunOutcome.VICTORY, RunOutcome.DEFEAT):
+            with self.subTest(outcome=outcome):
+                engine, finish = self.prepare_ending(outcome)
+                with patch("setup_game.new_game", return_value=engine), self.assertRaises(SystemExit):
+                    self.launch([key(KeySym.N), key(KeySym.RETURN), finish, Quit()])
+                self.assertIs(engine.outcome, outcome)
+                self.assertFalse(self.path.exists())
+
+    def test_active_continue_saves_on_all_exit_controls(self) -> None:
+        for exit_event in (key(KeySym.Q), key(KeySym.ESCAPE), Quit()):
+            with self.subTest(exit_event=exit_event):
+                small_run().save_as(self.path)
+                with self.assertRaises(SystemExit):
+                    self.launch([key(KeySym.C), key(KeySym.UP), exit_event])
+                restored = load_game(self.path)
+                self.assertIs(restored.outcome, RunOutcome.IN_PROGRESS)
+                self.assertEqual((restored.player.x, restored.player.y), (3, 4))
+
+    def test_cancel_new_game_preview_preserves_a_previous_save(self) -> None:
+        small_run().save_as(self.path)
+        previous = self.path.read_bytes()
+        with patch("setup_game.new_game", return_value=small_run()), self.assertRaises(SystemExit):
+            self.launch([key(KeySym.N), key(KeySym.ESCAPE), Quit()])
+        self.assertEqual(self.path.read_bytes(), previous)
+
+    def test_continue_rejects_and_cleans_up_terminal_snapshots(self) -> None:
+        for outcome in (RunOutcome.VICTORY, RunOutcome.DEFEAT):
+            with self.subTest(outcome=outcome):
+                engine = small_run()
+                if outcome is RunOutcome.VICTORY:
+                    engine.win_game()
+                else:
+                    engine.player.fighter.hp = 0
+                engine.save_as(self.path)
+                menu = MainMenu()
+                with patch("setup_game.SAVE_FILENAME", self.path):
+                    for _ in range(2):
+                        result = menu.handle_events(key(KeySym.C))
+                        assert isinstance(result, PopupMessage)
+                        self.assertEqual(result.text, "No saved game to load.")
+                        self.assertIs(result.parent, menu)
+                self.assertFalse(self.path.exists())
+
+    def test_exception_after_defeat_clears_resume_slot(self) -> None:
+        engine, finish = self.prepare_ending(RunOutcome.DEFEAT)
+
+        def interrupt_after_defeat() -> None:
+            engine.player.fighter.hp = 0
+            raise KeyboardInterrupt("Interrupted during terminal turn")
+
+        with (
+            patch("setup_game.new_game", return_value=engine),
+            patch.object(engine, "handle_enemy_turns", side_effect=interrupt_after_defeat),
+            self.assertRaisesRegex(KeyboardInterrupt, "Interrupted during terminal turn"),
+        ):
+            self.launch([key(KeySym.N), key(KeySym.RETURN), finish])
+        self.assertFalse(self.path.exists())

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+from pathlib import Path
 import sys
 import traceback
 import tcod
@@ -10,6 +11,7 @@ import setup_game
 import input_handlers
 import graphics
 from art_pack import ArtPack, BUNDLED
+from engine import RunOutcome
 from generation_seeds import nonnegative_int, parse_seed
 from opening_screen import OpeningScreen
 from savegame import SAVE_FILENAME
@@ -17,10 +19,13 @@ from sdl_game import SDLGame
 
 
 def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
-    """If the current event handler has an active engine, then save it."""
+    """Save an unfinished run or clear the resume slot for a completed run."""
     if isinstance(handler, input_handlers.EventHandler):
-        handler.engine.save_as(filename)
-        print("Game saved.")
+        if handler.engine.outcome is RunOutcome.IN_PROGRESS:
+            handler.engine.save_as(filename)
+            print("Game saved.")
+        else:
+            Path(filename).unlink(missing_ok=True)
 
 
 def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtPack = BUNDLED) -> None:
@@ -32,7 +37,8 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
     screen_height = 32
 
     tileset = graphics.build_ui_tileset()
-    handler: input_handlers.BaseEventHandler = setup_game.MainMenu(seed=seed, decoration_variant=decoration_variant)
+    menu = setup_game.MainMenu(seed=seed, decoration_variant=decoration_variant)
+    handler: input_handlers.BaseEventHandler = menu
 
     # create a terminal window to put the game interface in
     with tcod.context.new(
@@ -87,6 +93,16 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                                 break
                             continue
                         if isinstance(handler, input_handlers.EventHandler):
+                            if (
+                                isinstance(handler, input_handlers.GameOverEventHandler)
+                                and isinstance(event, tcod.event.KeyDown)
+                                and event.sym in (tcod.event.KeySym.Q, tcod.event.KeySym.ESCAPE)
+                            ):
+                                if not event.repeat:
+                                    save_game(handler, SAVE_FILENAME)
+                                    handler = menu
+                                    break
+                                continue
                             if isinstance(event, tcod.event.KeyDown) and event.sym == tcod.event.KeySym.F10:
                                 if not event.repeat:
                                     sdl_game.toggle_zoom()
@@ -96,7 +112,11 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                                 "WindowResized", "PixelSizeChanged", "DisplayScaleChanged",
                             }:
                                 break
+                            previous_handler = handler
                             handler = sdl_game.handle_event(handler, event)
+                            if handler is not previous_handler and isinstance(handler, input_handlers.GameOverEventHandler):
+                                save_game(handler, SAVE_FILENAME)
+                                break
                             continue
                         if not isinstance(handler, OpeningScreen):
                             event = context.convert_event(event)

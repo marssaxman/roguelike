@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from typing import Callable, Optional, Tuple, TYPE_CHECKING, Union
 
 from tcod import libtcodpy
@@ -16,7 +14,6 @@ from actions import (
 )
 import color
 from engine import RunOutcome
-import exceptions
 from render_functions import HUD_HEIGHT
 
 if TYPE_CHECKING:
@@ -121,8 +118,8 @@ class PopupMessage(BaseEventHandler):
     def on_render(self, console: tcod.Console) -> None:
         """Render the parent and dim the result, then print the message on top."""
         self.parent.on_render(console)
-        console.tiles_rgb["fg"] //= 8
-        console.tiles_rgb["bg"] //= 8
+        console.rgb["fg"] //= 8
+        console.rgb["bg"] //= 8
 
         console.print(
             console.width // 2,
@@ -516,21 +513,6 @@ class GameOverEventHandler(EventHandler):
             fg=color.welcome_text if victory else color.player_die,
             bg=color.black, alignment=libtcodpy.CENTER,
         )
-
-    def on_quit(self) -> None:
-        """Handle exiting out of a finished game."""
-        from savegame import SAVE_FILENAME
-
-        Path(SAVE_FILENAME).unlink(missing_ok=True)
-        raise exceptions.QuitWithoutSaving()
-
-    def ev_quit(self, event: tcod.event.Quit) -> None:
-        self.on_quit()
-
-    def ev_keydown(self, event: tcod.event.KeyDown)  -> Optional[ActionOrHandler]:
-        if event.sym in (tcod.event.KeySym.Q, tcod.event.KeySym.ESCAPE):
-            self.on_quit()
-        return None
 
 
 CURSOR_Y_KEYS = {
