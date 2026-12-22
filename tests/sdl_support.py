@@ -6,7 +6,12 @@ import tcod
 
 @contextmanager
 def software_video() -> Iterator[None]:
-    """Open a headless SDL video session for software rendering tests."""
+    """Keep the headless video subsystem alive for software rendering tests.
+
+    CFFI windows, renderers and textures may remain referenced by test locals
+    and callback cycles after the context exits. SDL teardown would destroy
+    these native objects while their Python owners are still alive.
+    """
     lib = tcod.lib
     if lib.SDL_WasInit(lib.SDL_INIT_VIDEO):
         yield
@@ -19,10 +24,7 @@ def software_video() -> Iterator[None]:
     try:
         if not lib.SDL_InitSubSystem(lib.SDL_INIT_VIDEO):
             raise RuntimeError(tcod.ffi.string(lib.SDL_GetError()).decode())
-        try:
-            yield
-        finally:
-            lib.SDL_QuitSubSystem(lib.SDL_INIT_VIDEO)
+        yield
     finally:
         if previous_value is None:
             lib.SDL_ResetHint(hint)

@@ -1,14 +1,19 @@
 """Headless summaries for the same event simulation used by the viewer."""
 
 from collections import Counter
+from dataclasses import asdict
 from hashlib import sha256
+import gzip
 import json
 from pathlib import Path
 from time import perf_counter
 
 from furnishing import FURNISHING_REVISION
 from generation_seeds import GENERATOR_REVISION
-from household.decision import MOVE_TICKS, NEED_SCALE
+from household.decision import MOVE_TICKS, NEED_SCALE, NEEDS
+from household.discomfort import ORIGINAL, Scoring
+from household.trace import Trace
+from household.urgency_metrics import SUBSTANTIAL
 from household.environment import Activity, Scene, generate_scene
 from household.habituation import ACTIVITIES, BASELINE, HabituationConfig
 from household.metrics import SELECTION_COLUMNS
@@ -55,7 +60,7 @@ def report(scene: Scene, simulation: Simulation, *, experiment2: bool = False) -
         "recent_events": list(simulation.events),
     }
     data["fingerprint"] = sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
-    if experiment2 or simulation.config.enabled:
+    if experiment2 or simulation.config.enabled or simulation.diagnostics:
         config = simulation.config
         room_ticks: Counter[int] = Counter()
         for person in simulation.people:
@@ -74,20 +79,48 @@ def report(scene: Scene, simulation: Simulation, *, experiment2: bool = False) -
                              **p.metrics.variation_report()} for p in simulation.people],
         }
         data["experiment2_fingerprint"] = sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+    if simulation.diagnostics:
+        people = [{"id": p.id, "name": p.name, **p.urgency_metrics.report(simulation.time)}
+                  for p in simulation.people]
+        data["experiment3"] = {
+            "scoring": simulation.scoring.name,
+            "curves": {name: asdict(curve) for name, curve in zip(NEEDS, simulation.scoring.curves)}
+                      if simulation.scoring != ORIGINAL else None,
+            "substantial_net_relief": SUBSTANTIAL,
+            "inhabitants": people,
+        }
+        data["experiment3_fingerprint"] = sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     return data
 
 
 def run_headless(seed: int, floor: int, population: int, duration: int, output: Path | None = None,
-                 config: HabituationConfig | None = None) -> None:
+                 config: HabituationConfig | None = None, scoring: Scoring | None = None,
+                 trace_path: Path | None = None, trace_person: str = "Edith") -> None:
     started = perf_counter()
     scene = generate_scene(seed, floor)
-    simulation = Simulation(scene.environment, make_people(scene.environment, seed, floor, population), config or BASELINE)
+    people = make_people(scene.environment, seed, floor, population)
+    trace = None
+    if trace_path is not None:
+        matches = [p.id for p in people if p.name.casefold() == trace_person.casefold()]
+        if not matches:
+            raise ValueError(f"Unknown trace person {trace_person!r}. Choose from {', '.join(p.name for p in people)}.")
+        trace = Trace(matches[0])
+    simulation = Simulation(scene.environment, people, config or BASELINE, scoring or ORIGINAL,
+                            diagnostics=scoring is not None, trace=trace)
     generation_seconds = perf_counter() - started
     started = perf_counter()
     simulation.advance_to(duration * MOVE_TICKS)
     elapsed = perf_counter() - started
     data = report(scene, simulation, experiment2=config is not None)
     data.update(generation_seconds=generation_seconds, simulation_seconds=elapsed)
+    if trace is not None and trace_path is not None:
+        content = json.dumps({"seed": seed, "floor": floor, "population": population,
+                              **trace.report(simulation)}, separators=(",", ":")) + "\n"
+        if trace_path.suffix == ".gz":
+            trace_path.write_bytes(gzip.compress(content.encode(), mtime=0))
+        else:
+            trace_path.write_text(content)
+        print(f"Wrote trace {trace_path}")
     total = max(1, simulation.time * population)
     print(f"Household Lab | seed {seed} floor {floor} | {population} inhabitants | {duration:,} movement units")
     if config is not None:
@@ -119,8 +152,10 @@ def run_headless(seed: int, floor: int, population: int, duration: int, output: 
               f"{sum(p.metrics.abandonments[name] for p in simulation.people):5d}")
     print(f"{simulation.actions:,} actor events in {elapsed:.3f}s (generation {generation_seconds:.3f}s)")
     print("Fingerprint:", data["fingerprint"])
-    if config is not None:
+    if config is not None or scoring is not None:
         print("Experiment 2 fingerprint:", data["experiment2_fingerprint"])
+    if scoring is not None:
+        print(f"Scoring {scoring.name} | Experiment 3 fingerprint: {data['experiment3_fingerprint']}")
     if output is not None:
         output.write_text(json.dumps(data, indent=2 if config is None else None, sort_keys=True) + "\n")
         print(f"Wrote {output}")

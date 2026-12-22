@@ -18,7 +18,8 @@ from art_ids import FloorMaterial, SpriteId
 from art_pack import BUNDLED, Frame, load_atlas
 from furniture_art import furniture_frames
 from generation_seeds import GenerationSeeds, Stream, parse_seed
-from household.decision import MOVE_TICKS, NEEDS
+from household.decision import MOVE_TICKS, NEEDS, TRAVEL_COST, contributions
+from household.discomfort import ORIGINAL, SCORING, Scoring
 from household.environment import Scene, generate_scene
 from household.habituation import ACTIVITIES, BASELINE, CONFIGURATIONS, HabituationConfig
 from household.simulation import Inhabitant, Simulation, make_people
@@ -82,13 +83,14 @@ class Button:
 
 class Lab:
     def __init__(self, window: Window, canvas: Canvas, seed: int, floor: int, population: int,
-                 config: HabituationConfig = BASELINE) -> None:
+                 config: HabituationConfig = BASELINE, scoring: Scoring = ORIGINAL) -> None:
         self.window = window
         self.canvas = canvas
         self.seed = seed
         self.floor = floor
         self.population = population
         self.config = config
+        self.scoring = scoring
         self.seed_text = str(seed)
         self.focus = False
         self.replace_text = False
@@ -112,7 +114,7 @@ class Lab:
 
     def build(self, seed: int, floor: int) -> tuple[Scene, Simulation, Texture]:
         scene = generate_scene(seed, floor)
-        simulation = Simulation(scene.environment, make_people(scene.environment, seed, floor, self.population), self.config)
+        simulation = Simulation(scene.environment, make_people(scene.environment, seed, floor, self.population), self.config, self.scoring)
         return scene, simulation, self.texture(floor_image(scene))
 
     def fit(self) -> None:
@@ -161,7 +163,15 @@ class Lab:
         self.playing = False
         self.simulation = Simulation(self.scene.environment,
                                      make_people(self.scene.environment, self.seed, self.floor, self.population),
-                                     self.config)
+                                     self.config, self.scoring)
+
+    def change_scoring(self) -> None:
+        names = tuple(SCORING)
+        self.scoring = SCORING[names[(names.index(self.scoring.name) + 1) % len(names)]]
+        self.playing = False
+        self.simulation = Simulation(self.scene.environment,
+                                     make_people(self.scene.environment, self.seed, self.floor, self.population),
+                                     self.config, self.scoring)
 
     def toggle_play(self) -> None:
         self.playing = not self.playing
@@ -266,17 +276,20 @@ class Lab:
         y += 19
         c.label(self.target_label(person), left, y, TEXT, 13, max_width=width-24)
         y += 23
-        c.label("Need                       Level     Rate/step   Weight", left, y, MUTED, 12)
+        c.label("Need                  Level     Rate/step   Wt     Pressure", left, y, MUTED, 12)
         y += 20
-        for name, value, rate, weight in zip(NEEDS, person.needs, person.growth, person.weights):
+        for name, value, rate, weight, pressure in zip(
+                NEEDS, person.needs, person.growth, person.weights, self.scoring.pressures(person.needs, person.weights)):
             c.label(name, left, y, TEXT, 13)
-            c.fill((left+91, y+3, 104, 13), INSET)
-            c.fill((left+91, y+3, 104*value, 13), GOLD if value >= .8 else self.color(person.id))
-            c.label(f"{value:.2f}", left+201, y, TEXT, 13)
-            c.label(f"{rate/10000:.4f}", left+243, y, MUTED, 12)
-            c.label(f"{weight:.2f}", left+306, y, MUTED, 12)
+            c.fill((left+91, y+3, 60, 13), INSET)
+            c.fill((left+91, y+3, 60*value, 13), GOLD if value >= .8 else self.color(person.id))
+            c.label(f"{value:.2f}", left+157, y, TEXT, 13)
+            c.label(f"{rate/10000:.4f}", left+199, y, MUTED, 12)
+            c.label(f"{weight:.2f}", left+258, y, MUTED, 12)
+            c.label(f"{pressure:.2f}", left+310, y, TEXT, 13)
             y += 21
-        y += 6
+        c.label("Pressure: weighted marginal discomfort" if self.scoring != ORIGINAL else "Pressure: original weighted need", left, y, MUTED, 11)
+        y += 18
         c.label("Habituation by activity", left, y, TEXT, 14)
         y += 22
         for index, (activity, value) in enumerate(zip(ACTIVITIES, person.habituation.values_at(self.simulation.time, self.config))):
@@ -295,6 +308,17 @@ class Lab:
             baseline_label = baseline.activity.value if baseline else "Idle"
             c.label(f"Without habituation: {baseline_label} · {person.decision.baseline_chosen.baseline_utility:+.3f}", left, y, MUTED, 12)
             y += 17
+            chosen = person.decision.chosen
+            if chosen.opportunity is not None:
+                benefits = contributions(person.decision.needs, person.weights, chosen.opportunity,
+                                         chosen.effectiveness, self.scoring)
+                c.label("Benefits H/F/B/L: " + " / ".join(f"{b:.3f}" for b in benefits), left, y, TEXT, 12)
+                y += 16
+                c.label(f"Travel −{chosen.steps*TRAVEL_COST:.3f}  =  {chosen.utility:+.3f}", left, y, TEXT, 12)
+            else:
+                c.label(f"Idle fixed utility {chosen.utility:+.3f}", left, y, TEXT, 12)
+                y += 16
+            y += 16
             c.label("Adjusted / baseline  ·  steps", x+width-178, y, MUTED, 11)
             y += 16
             for index, alternative in enumerate(person.decision.alternatives):
@@ -318,6 +342,7 @@ class Lab:
         c.fill((0, 0, width, height), BG)
         c.label("Household Lab", 12, 7, TEXT, 22)
         c.label(f"{self.simulation.time/MOVE_TICKS:,.1f} movement units   ·   {self.simulation.actions:,} events", 200, 12, MUTED, 14)
+        self.button((width-365, 5, 140, 29), f"{self.scoring.name} (U)", self.change_scoring, active=self.scoring != ORIGINAL)
         self.button((width-219, 5, 206, 29), f"{self.config.name}  (H)", self.change_configuration, active=self.config.enabled)
         self.button((12, 38, 88, 29), "Pause" if self.playing else "Play", self.toggle_play, active=self.playing)
         self.button((106, 38, 65, 29), "Step", self.single_step)
@@ -390,6 +415,8 @@ class Lab:
             self.fit()
         elif key == events.KeySym.P:
             self.toggle_path()
+        elif key == events.KeySym.U:
+            self.change_scoring()
         elif key == events.KeySym.H:
             self.change_configuration()
         elif key == events.KeySym.TAB:
@@ -429,11 +456,11 @@ class Lab:
 
 
 def run_viewer(seed: int, floor: int, population: int, screenshot: Path | None, at: int,
-               config: HabituationConfig = BASELINE) -> None:
+               config: HabituationConfig = BASELINE, scoring: Scoring = ORIGINAL) -> None:
     window = new_window(1280, 850, title="Household Lab", flags=lib.SDL_WINDOW_RESIZABLE)
     window.min_size = (1050, 780)
     renderer = new_renderer(window, vsync=True)
-    lab = Lab(window, Canvas(renderer), seed, floor, population, config)
+    lab = Lab(window, Canvas(renderer), seed, floor, population, config, scoring)
     if screenshot is not None:
         lab.simulation.advance_to(at * MOVE_TICKS)
         lab.draw(present=False)

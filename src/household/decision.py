@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from household.discomfort import ORIGINAL, Scoring
 from household.environment import Activity, Environment, Opportunity
 from household.habituation import BASELINE, HabituationConfig
 from maze.basemap import Position
@@ -54,13 +55,24 @@ class Decision:
     unavailable: int
     unreachable: int
     baseline_chosen: Candidate
+    needs: tuple[float, ...] = ()
+    # For each physiological need: nominal, unhabituated reachable, and predicted net relief.
+    relief_options: tuple[tuple[float, float, float], ...] = ()
 
     @property
     def chosen(self) -> Candidate:
         return self.alternatives[0]
 
 
-def utility(actor: "Inhabitant", opportunity: Opportunity, steps: int, effectiveness: float = 1.) -> float:
+def contributions(needs: tuple[float, ...], weights: tuple[float, ...],
+                  opportunity: Opportunity, effectiveness: float, scoring: Scoring) -> tuple[float, ...]:
+    return tuple(scoring.benefit(i, need, weight, amount * opportunity.quality * effectiveness)
+                 for i, (need, weight, amount) in enumerate(zip(needs, weights, RULES[opportunity.activity].satisfaction)))
+
+
+def utility(actor: "Inhabitant", opportunity: Opportunity, steps: int, effectiveness: float = 1., scoring: Scoring = ORIGINAL) -> float:
+    if scoring != ORIGINAL:
+        return sum(contributions(actor.needs, actor.weights, opportunity, effectiveness, scoring)) - steps * TRAVEL_COST
     relief = RULES[opportunity.activity].satisfaction
     return sum(need * weight * min(need, amount * opportunity.quality * effectiveness)
                for need, weight, amount in zip(actor.needs, actor.weights, relief)) - steps * TRAVEL_COST
@@ -81,7 +93,8 @@ def company_opportunities(environment: Environment, others: list["Inhabitant"]) 
 
 
 def decide(actor: "Inhabitant", people: list["Inhabitant"], environment: Environment,
-           config: HabituationConfig = BASELINE, tick: int = 0) -> tuple[Decision, list[Position]]:
+           config: HabituationConfig = BASELINE, tick: int = 0, scoring: Scoring = ORIGINAL,
+           diagnostics: bool = False) -> tuple[Decision, list[Position]]:
     others = [other for other in people if other is not actor]
     occupied = {other.position for other in others}
     reservations = [other.plan for other in others if other.plan is not None]
@@ -92,7 +105,13 @@ def decide(actor: "Inhabitant", people: list["Inhabitant"], environment: Environ
     best: dict[Activity, Candidate] = {}
     baseline_best: dict[Activity, Candidate] = {}
     effects: dict[tuple[Activity, int], float] = {}
+    relief_options = [[0., 0., 0.] for _ in range(2)]
     for opportunity in candidates:
+        if diagnostics:
+            rule = RULES[opportunity.activity]
+            for i in range(2):
+                net = rule.satisfaction[i] * opportunity.quality - actor.growth[i] * rule.duration / NEED_SCALE
+                relief_options[i][0] = max(relief_options[i][0], net)
         if (opportunity.position in occupied or opportunity.position in reserved_positions
                 or (opportunity.furnishing is not None and
                     sum(goal.furnishing == opportunity.furnishing for goal in reservations) >= opportunity.capacity)):
@@ -104,7 +123,7 @@ def decide(actor: "Inhabitant", people: list["Inhabitant"], environment: Environ
             continue
         steps, point = approach
         activity = opportunity.activity
-        baseline_score = utility(actor, opportunity, steps)
+        baseline_score = utility(actor, opportunity, steps, scoring=scoring)
         effect = 1.
         if config.enabled:
             key = activity, steps
@@ -112,7 +131,14 @@ def decide(actor: "Inhabitant", people: list["Inhabitant"], environment: Environ
                 effects[key] = actor.habituation.predicted(activity, tick, steps * MOVE_TICKS,
                                                            RULES[activity].duration, config)
             effect = effects[key]
-        score = utility(actor, opportunity, steps, effect) if effect != 1. else baseline_score
+        score = utility(actor, opportunity, steps, effect, scoring) if effect != 1. else baseline_score
+        if diagnostics:
+            rule = RULES[activity]
+            for i in range(2):
+                growth = actor.growth[i] * rule.duration / NEED_SCALE
+                gross = rule.satisfaction[i] * opportunity.quality
+                relief_options[i][1] = max(relief_options[i][1], gross - growth)
+                relief_options[i][2] = max(relief_options[i][2], gross * effect - growth)
         candidate = Candidate(opportunity, score, steps, point, baseline_score, effect)
         if opportunity.activity not in best or candidate.utility > best[opportunity.activity].utility:
             best[opportunity.activity] = candidate
@@ -125,4 +151,5 @@ def decide(actor: "Inhabitant", people: list["Inhabitant"], environment: Environ
     chosen = ranked[0]
     path = routes.path(chosen.opportunity, chosen.approach) if chosen.opportunity is not None else []
     baseline_chosen = max([idle, *baseline_best.values()], key=lambda c: c.baseline_utility) if config.enabled else chosen
-    return Decision(ranked, unavailable, unreachable, baseline_chosen), path
+    return Decision(ranked, unavailable, unreachable, baseline_chosen, actor.needs,
+                    tuple((v[0], v[1], v[2]) for v in relief_options) if diagnostics else ()), path

@@ -1,0 +1,6859 @@
+[
+  {
+    "config": "baseline",
+    "floor": 8,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 1,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 952.096,
+        "median_wait_ticks": 919.9670000000001,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": 919.9670000000001,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {
+          "Eat": 32.129,
+          "Travel": 919.967
+        },
+        "severe_selections": {}
+      }
+    },
+    "scoring": "original",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          131,
+          138,
+          205,
+          23,
+          2,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          202,
+          133,
+          156,
+          7,
+          1,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          79,
+          411,
+          1,
+          4,
+          1,
+          4,
+          0,
+          0
+        ],
+        [
+          264,
+          226,
+          2,
+          2,
+          1,
+          4,
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          51,
+          445,
+          2,
+          2,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          162,
+          165,
+          134,
+          41,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          119,
+          188,
+          165,
+          29,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          474,
+          27,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Read": [
+        [
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          107,
+          87,
+          72,
+          25,
+          2,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          175,
+          114,
+          3,
+          0,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          10,
+          110,
+          135,
+          35,
+          2,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          270,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "baseline",
+    "floor": 8,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 1,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 952.096,
+        "median_wait_ticks": 919.9670000000001,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": 919.9670000000001,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {
+          "Eat": 32.129,
+          "Travel": 919.967
+        },
+        "severe_selections": {}
+      }
+    },
+    "scoring": "uniform",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          155,
+          162,
+          165,
+          1,
+          2,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          304,
+          108,
+          66,
+          6,
+          1,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          74,
+          401,
+          1,
+          4,
+          1,
+          4,
+          0,
+          0
+        ],
+        [
+          253,
+          223,
+          2,
+          2,
+          1,
+          4,
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          210,
+          319,
+          1,
+          2,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          174,
+          203,
+          146,
+          11,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          110,
+          207,
+          177,
+          39,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          475,
+          58,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Read": [
+        [
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          149,
+          115,
+          57,
+          0,
+          2,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          281,
+          38,
+          3,
+          0,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          84,
+          192,
+          43,
+          2,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          317,
+          7,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "baseline",
+    "floor": 8,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      }
+    },
+    "scoring": "urgency",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          97,
+          157,
+          209,
+          37,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          225,
+          158,
+          110,
+          6,
+          1,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          175,
+          315,
+          3,
+          4,
+          1,
+          3,
+          1,
+          0
+        ],
+        [
+          259,
+          232,
+          3,
+          0,
+          2,
+          3,
+          1,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          0,
+          470,
+          4,
+          1,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          141,
+          144,
+          155,
+          37,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          139,
+          174,
+          137,
+          26,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          458,
+          18,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          136,
+          97,
+          52,
+          17,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          199,
+          101,
+          2,
+          0,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          89,
+          141,
+          70,
+          1,
+          3,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          280,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "strong",
+    "floor": 8,
+    "maximum_need_pct": {
+      "Boredom": 1.43149,
+      "Fatigue": 0.01436,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 69,
+        "episodes_without_relief_start": 8,
+        "ineffective_completions": {
+          "Company (other)": 27,
+          "Eat (other)": 29,
+          "Read (other)": 33,
+          "Rest (relieving)": 16
+        },
+        "longest_ineffective_streak": 10,
+        "longest_severe_ticks": 28021.542,
+        "median_wait_ticks": 3515.75,
+        "ongoing_at_horizon": 1,
+        "p90_wait_ticks": 9533.578999999998,
+        "severe_decision_reasons": {
+          "effective_option_lost": 432,
+          "habituated_options": 24,
+          "occupied_or_unreachable": 45,
+          "selected_effective": 42,
+          "selected_habituated": 16
+        },
+        "severe_mode_ticks": {
+          "Company": 36962.85,
+          "Eat": 23323.256999999998,
+          "Idle": 133231.91999999998,
+          "Read": 45693.600000000006,
+          "Rest": 37504.886,
+          "Sleep": 8070.197,
+          "Travel": 90017.696
+        },
+        "severe_selections": {
+          "Company": 27,
+          "Eat": 24,
+          "Idle": 421,
+          "Read": 29,
+          "Rest": 46,
+          "Sleep": 12
+        }
+      },
+      "Hunger": {
+        "episodes": 7,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {
+          "Read (other)": 1
+        },
+        "longest_ineffective_streak": 1,
+        "longest_severe_ticks": 4494.913,
+        "median_wait_ticks": 2370.3699999999953,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": 4300.0,
+        "severe_decision_reasons": {
+          "selected_effective": 3
+        },
+        "severe_mode_ticks": {
+          "Company": 1042.857,
+          "Eat": 635.706,
+          "Read": 1770.37,
+          "Travel": 12004.325
+        },
+        "severe_selections": {
+          "Eat": 3
+        }
+      }
+    },
+    "scoring": "original",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          136,
+          153,
+          154,
+          74,
+          69,
+          13,
+          10,
+          4,
+          0,
+          0
+        ],
+        [
+          3,
+          15,
+          32,
+          112,
+          153,
+          131,
+          85,
+          55,
+          23,
+          4
+        ],
+        [
+          0,
+          0,
+          1,
+          6,
+          13,
+          57,
+          103,
+          157,
+          176,
+          100
+        ],
+        [
+          205,
+          231,
+          113,
+          39,
+          15,
+          8,
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          49,
+          137,
+          102,
+          73,
+          31,
+          12,
+          3,
+          0
+        ],
+        [
+          2,
+          5,
+          19,
+          46,
+          116,
+          96,
+          58,
+          41,
+          17,
+          7
+        ],
+        [
+          0,
+          1,
+          4,
+          7,
+          25,
+          74,
+          93,
+          114,
+          66,
+          23
+        ],
+        [
+          277,
+          88,
+          27,
+          11,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Read": [
+        [
+          53,
+          76,
+          144,
+          116,
+          53,
+          13,
+          8,
+          4,
+          0,
+          0
+        ],
+        [
+          4,
+          11,
+          24,
+          83,
+          110,
+          110,
+          54,
+          42,
+          28,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          3,
+          9,
+          41,
+          69,
+          125,
+          128,
+          92
+        ],
+        [
+          344,
+          91,
+          24,
+          7,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          167,
+          101,
+          74,
+          25,
+          10,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          4,
+          15,
+          61,
+          105,
+          92,
+          55,
+          35,
+          11
+        ],
+        [
+          0,
+          0,
+          3,
+          6,
+          17,
+          56,
+          80,
+          97,
+          88,
+          31
+        ],
+        [
+          289,
+          61,
+          23,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          5,
+          9,
+          20,
+          21,
+          7,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          3,
+          12,
+          17,
+          19,
+          6,
+          6
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          9,
+          9,
+          24,
+          13,
+          8,
+          0
+        ],
+        [
+          40,
+          14,
+          6,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "strong",
+    "floor": 8,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 1,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 952.901,
+        "median_wait_ticks": 919.9670000000001,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": 919.9670000000001,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {
+          "Eat": 32.934,
+          "Travel": 919.967
+        },
+        "severe_selections": {}
+      }
+    },
+    "scoring": "uniform",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          196,
+          200,
+          131,
+          87,
+          39,
+          3,
+          2,
+          2,
+          0,
+          0
+        ],
+        [
+          1,
+          40,
+          144,
+          237,
+          133,
+          89,
+          14,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          14,
+          110,
+          243,
+          239,
+          48,
+          6,
+          0,
+          0
+        ],
+        [
+          321,
+          226,
+          62,
+          32,
+          10,
+          7,
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          68,
+          147,
+          117,
+          73,
+          14,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          11,
+          72,
+          133,
+          119,
+          66,
+          19,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          19,
+          62,
+          133,
+          133,
+          64,
+          10,
+          0,
+          0,
+          0
+        ],
+        [
+          302,
+          80,
+          27,
+          9,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Read": [
+        [
+          33,
+          92,
+          138,
+          116,
+          54,
+          9,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          4,
+          28,
+          101,
+          129,
+          102,
+          60,
+          18,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          16,
+          81,
+          141,
+          162,
+          39,
+          3,
+          0,
+          0
+        ],
+        [
+          337,
+          78,
+          16,
+          11,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          242,
+          147,
+          126,
+          40,
+          19,
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          28,
+          141,
+          195,
+          140,
+          71,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          11,
+          59,
+          157,
+          219,
+          118,
+          11,
+          1,
+          0,
+          0
+        ],
+        [
+          468,
+          75,
+          26,
+          6,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          1,
+          5,
+          13,
+          7,
+          1,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          4,
+          1,
+          9,
+          13,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          8,
+          10,
+          7,
+          4,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          14,
+          10,
+          3,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "strong",
+    "floor": 8,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 3,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 2459.571,
+        "median_wait_ticks": 467.13000000000466,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": 2232.347999999998,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {
+          "Rest": 0.847,
+          "Sleep": 277.902,
+          "Travel": 2706.741
+        },
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 2,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 932.661,
+        "median_wait_ticks": 881.4814999999944,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": 900.0,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {
+          "Eat": 63.728,
+          "Travel": 1762.963
+        },
+        "severe_selections": {}
+      }
+    },
+    "scoring": "urgency",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          165,
+          195,
+          171,
+          116,
+          73,
+          16,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          35,
+          153,
+          277,
+          181,
+          82,
+          5,
+          4,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          7,
+          74,
+          155,
+          239,
+          177,
+          72,
+          14,
+          0
+        ],
+        [
+          377,
+          220,
+          96,
+          26,
+          12,
+          4,
+          1,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          17,
+          137,
+          107,
+          115,
+          18,
+          3,
+          0,
+          0
+        ],
+        [
+          0,
+          13,
+          65,
+          134,
+          123,
+          57,
+          4,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          33,
+          74,
+          112,
+          109,
+          50,
+          15,
+          1,
+          0
+        ],
+        [
+          314,
+          57,
+          16,
+          9,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Read": [
+        [
+          37,
+          86,
+          133,
+          115,
+          66,
+          2,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          17,
+          84,
+          148,
+          117,
+          66,
+          8,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          41,
+          81,
+          112,
+          146,
+          50,
+          10,
+          0
+        ],
+        [
+          339,
+          83,
+          16,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          197,
+          119,
+          120,
+          63,
+          28,
+          3,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          10,
+          118,
+          207,
+          170,
+          25,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          34,
+          83,
+          153,
+          155,
+          76,
+          25,
+          3,
+          0
+        ],
+        [
+          453,
+          61,
+          17,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          5,
+          10,
+          11,
+          14,
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          3,
+          22,
+          13,
+          3,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          11,
+          16,
+          6,
+          6,
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          25,
+          12,
+          3,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "social",
+    "floor": 8,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 1,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 848.603,
+        "median_wait_ticks": 819.9670000000001,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": 819.9670000000001,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {
+          "Eat": 28.637,
+          "Travel": 819.967
+        },
+        "severe_selections": {}
+      }
+    },
+    "scoring": "original",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          142,
+          159,
+          142,
+          56,
+          30,
+          2,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          327,
+          160,
+          36,
+          7,
+          1,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          4,
+          34,
+          107,
+          184,
+          152,
+          50,
+          1
+        ],
+        [
+          207,
+          254,
+          53,
+          11,
+          2,
+          4,
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          144,
+          170,
+          89,
+          41,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          196,
+          176,
+          65,
+          9,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          3,
+          28,
+          65,
+          129,
+          125,
+          79,
+          17,
+          0
+        ],
+        [
+          363,
+          61,
+          20,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Read": [
+        [
+          28,
+          50,
+          83,
+          49,
+          29,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          82,
+          136,
+          21,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          20,
+          57,
+          82,
+          36,
+          44,
+          2
+        ],
+        [
+          187,
+          53,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          191,
+          92,
+          101,
+          24,
+          4,
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          50,
+          207,
+          133,
+          21,
+          1,
+          0,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          4,
+          34,
+          86,
+          119,
+          132,
+          38,
+          0
+        ],
+        [
+          372,
+          38,
+          3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "social",
+    "floor": 8,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 1,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 952.096,
+        "median_wait_ticks": 919.9670000000001,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": 919.9670000000001,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {
+          "Eat": 32.129,
+          "Travel": 919.967
+        },
+        "severe_selections": {}
+      }
+    },
+    "scoring": "uniform",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          269,
+          241,
+          120,
+          17,
+          3,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          506,
+          125,
+          10,
+          8,
+          1,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          12,
+          106,
+          397,
+          133,
+          1,
+          3,
+          0,
+          0
+        ],
+        [
+          429,
+          173,
+          33,
+          8,
+          3,
+          4,
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          293,
+          164,
+          33,
+          14,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          291,
+          198,
+          14,
+          3,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          60,
+          191,
+          213,
+          42,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          386,
+          94,
+          21,
+          6,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Read": [
+        [
+          1,
+          13,
+          29,
+          20,
+          16,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          23,
+          54,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          36,
+          7,
+          35,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          40,
+          35,
+          3,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          284,
+          121,
+          199,
+          54,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          286,
+          324,
+          39,
+          5,
+          3,
+          0,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          12,
+          107,
+          397,
+          140,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          617,
+          38,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "social",
+    "floor": 8,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      }
+    },
+    "scoring": "urgency",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          246,
+          240,
+          174,
+          67,
+          17,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          501,
+          213,
+          20,
+          7,
+          1,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          61,
+          223,
+          367,
+          88,
+          3,
+          1,
+          0
+        ],
+        [
+          537,
+          154,
+          41,
+          4,
+          2,
+          3,
+          1,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          56,
+          302,
+          66,
+          27,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          249,
+          179,
+          20,
+          5,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          10,
+          99,
+          192,
+          126,
+          26,
+          1,
+          0,
+          0
+        ],
+        [
+          383,
+          48,
+          21,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Read": [
+        [
+          2,
+          13,
+          52,
+          30,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          42,
+          68,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          13,
+          45,
+          20,
+          35,
+          0,
+          0,
+          0
+        ],
+        [
+          79,
+          32,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          193,
+          114,
+          186,
+          58,
+          2,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          152,
+          302,
+          86,
+          10,
+          2,
+          0,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          26,
+          145,
+          284,
+          98,
+          0,
+          0,
+          0
+        ],
+        [
+          542,
+          11,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "strong-long",
+    "floor": 8,
+    "maximum_need_pct": {
+      "Boredom": 50.35429,
+      "Fatigue": 29.77616,
+      "Hunger": 18.72226,
+      "Loneliness": 0.10675
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 118,
+        "episodes_without_relief_start": 2,
+        "ineffective_completions": {
+          "Company (other)": 413,
+          "Eat (other)": 565,
+          "Read (other)": 229,
+          "Rest (relieving)": 191,
+          "Sleep (relieving)": 36
+        },
+        "longest_ineffective_streak": 51,
+        "longest_severe_ticks": 177904.72,
+        "median_wait_ticks": 6127.272500000006,
+        "ongoing_at_horizon": 6,
+        "p90_wait_ticks": 15700.0,
+        "severe_decision_reasons": {
+          "effective_option_lost": 3321,
+          "habituated_options": 3898,
+          "occupied_or_unreachable": 380,
+          "selected_effective": 106,
+          "selected_habituated": 226
+        },
+        "severe_mode_ticks": {
+          "Company": 501091.948,
+          "Eat": 510643.96099999995,
+          "Idle": 1933492.37,
+          "Read": 343869.643,
+          "Rest": 384714.64499999996,
+          "Sleep": 171616.253,
+          "Travel": 472542.36299999995
+        },
+        "severe_selections": {
+          "Company": 416,
+          "Eat": 559,
+          "Idle": 6398,
+          "Read": 226,
+          "Rest": 235,
+          "Sleep": 97
+        }
+      },
+      "Hunger": {
+        "episodes": 162,
+        "episodes_without_relief_start": 2,
+        "ineffective_completions": {
+          "Company (other)": 160,
+          "Eat (relieving)": 18,
+          "Read (other)": 97,
+          "Rest (other)": 12,
+          "Sleep (other)": 98
+        },
+        "longest_ineffective_streak": 15,
+        "longest_severe_ticks": 54174.818,
+        "median_wait_ticks": 6669.52350000001,
+        "ongoing_at_horizon": 2,
+        "p90_wait_ticks": 30703.332999999984,
+        "severe_decision_reasons": {
+          "effective_option_lost": 2733,
+          "habituated_options": 21,
+          "occupied_or_unreachable": 318,
+          "selected_effective": 143,
+          "selected_habituated": 18
+        },
+        "severe_mode_ticks": {
+          "Company": 205168.69400000002,
+          "Eat": 76857.497,
+          "Idle": 824816.045,
+          "Read": 159445.69,
+          "Rest": 26045.268,
+          "Sleep": 349598.2679999999,
+          "Travel": 298831.786
+        },
+        "severe_selections": {
+          "Company": 163,
+          "Eat": 161,
+          "Idle": 2713,
+          "Read": 94,
+          "Rest": 11,
+          "Sleep": 91
+        }
+      }
+    },
+    "scoring": "original",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          6,
+          9,
+          12,
+          27,
+          80,
+          102,
+          117,
+          68,
+          40,
+          123
+        ],
+        [
+          0,
+          1,
+          2,
+          12,
+          8,
+          14,
+          43,
+          88,
+          89,
+          327
+        ],
+        [
+          0,
+          0,
+          1,
+          4,
+          2,
+          5,
+          7,
+          10,
+          69,
+          486
+        ],
+        [
+          15,
+          77,
+          91,
+          106,
+          109,
+          94,
+          44,
+          26,
+          14,
+          8
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          3,
+          13,
+          44,
+          135,
+          171,
+          171,
+          63,
+          98
+        ],
+        [
+          0,
+          0,
+          1,
+          7,
+          12,
+          14,
+          24,
+          81,
+          123,
+          436
+        ],
+        [
+          0,
+          0,
+          2,
+          2,
+          4,
+          4,
+          5,
+          8,
+          53,
+          620
+        ],
+        [
+          138,
+          151,
+          137,
+          106,
+          81,
+          44,
+          22,
+          12,
+          4,
+          3
+        ]
+      ],
+      "Read": [
+        [
+          3,
+          2,
+          9,
+          12,
+          31,
+          59,
+          51,
+          45,
+          28,
+          66
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          8,
+          6,
+          25,
+          40,
+          43,
+          183
+        ],
+        [
+          0,
+          0,
+          0,
+          2,
+          2,
+          1,
+          2,
+          12,
+          82,
+          205
+        ],
+        [
+          74,
+          60,
+          52,
+          55,
+          25,
+          21,
+          12,
+          1,
+          5,
+          1
+        ]
+      ],
+      "Rest": [
+        [
+          2,
+          6,
+          12,
+          14,
+          72,
+          74,
+          70,
+          16,
+          10,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          5,
+          8,
+          6,
+          23,
+          45,
+          190
+        ],
+        [
+          0,
+          0,
+          0,
+          3,
+          2,
+          2,
+          3,
+          1,
+          15,
+          251
+        ],
+        [
+          54,
+          65,
+          52,
+          46,
+          31,
+          16,
+          5,
+          6,
+          2,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          0,
+          1,
+          3,
+          3,
+          9,
+          8,
+          24,
+          16,
+          75
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          7,
+          34,
+          28,
+          69
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          16,
+          23,
+          97
+        ],
+        [
+          43,
+          19,
+          23,
+          27,
+          7,
+          7,
+          10,
+          2,
+          1,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "strong-long",
+    "floor": 8,
+    "maximum_need_pct": {
+      "Boredom": 43.85701,
+      "Fatigue": 15.7981,
+      "Hunger": 7.32821,
+      "Loneliness": 0.83112
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 116,
+        "episodes_without_relief_start": 1,
+        "ineffective_completions": {
+          "Company (other)": 600,
+          "Eat (other)": 676,
+          "Read (other)": 313,
+          "Rest (relieving)": 285,
+          "Sleep (relieving)": 25
+        },
+        "longest_ineffective_streak": 50,
+        "longest_severe_ticks": 233057.391,
+        "median_wait_ticks": 4517.390999999945,
+        "ongoing_at_horizon": 5,
+        "p90_wait_ticks": 9300.0,
+        "severe_decision_reasons": {
+          "effective_option_lost": 203,
+          "habituated_options": 1555,
+          "occupied_or_unreachable": 75,
+          "selected_effective": 103,
+          "selected_habituated": 309
+        },
+        "severe_mode_ticks": {
+          "Company": 747147.452,
+          "Eat": 614464.302,
+          "Idle": 85298.05099999999,
+          "Read": 472413.89800000004,
+          "Rest": 492720.126,
+          "Sleep": 273981.103,
+          "Travel": 822296.184
+        },
+        "severe_selections": {
+          "Company": 633,
+          "Eat": 660,
+          "Idle": 236,
+          "Read": 304,
+          "Rest": 295,
+          "Sleep": 117
+        }
+      },
+      "Hunger": {
+        "episodes": 293,
+        "episodes_without_relief_start": 1,
+        "ineffective_completions": {
+          "Company (other)": 273,
+          "Eat (relieving)": 67,
+          "Read (other)": 137,
+          "Rest (other)": 43,
+          "Sleep (other)": 88
+        },
+        "longest_ineffective_streak": 8,
+        "longest_severe_ticks": 28224.441,
+        "median_wait_ticks": 4221.429000000004,
+        "ongoing_at_horizon": 2,
+        "p90_wait_ticks": 11659.375,
+        "severe_decision_reasons": {
+          "effective_option_lost": 530,
+          "habituated_options": 46,
+          "occupied_or_unreachable": 75,
+          "selected_effective": 328,
+          "selected_habituated": 65
+        },
+        "severe_mode_ticks": {
+          "Company": 371995.417,
+          "Eat": 212142.863,
+          "Idle": 48574.348,
+          "Read": 254931.79799999998,
+          "Rest": 107304.674,
+          "Sleep": 352555.248,
+          "Travel": 567357.604
+        },
+        "severe_selections": {
+          "Company": 294,
+          "Eat": 393,
+          "Idle": 116,
+          "Read": 130,
+          "Rest": 38,
+          "Sleep": 73
+        }
+      }
+    },
+    "scoring": "uniform",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          6,
+          14,
+          24,
+          30,
+          49,
+          124,
+          239,
+          238,
+          157,
+          137
+        ],
+        [
+          1,
+          2,
+          10,
+          20,
+          29,
+          68,
+          94,
+          161,
+          210,
+          423
+        ],
+        [
+          0,
+          0,
+          2,
+          6,
+          6,
+          14,
+          7,
+          9,
+          77,
+          897
+        ],
+        [
+          42,
+          78,
+          107,
+          132,
+          155,
+          153,
+          102,
+          78,
+          91,
+          80
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          7,
+          21,
+          48,
+          93,
+          202,
+          282,
+          225,
+          168
+        ],
+        [
+          0,
+          1,
+          4,
+          18,
+          36,
+          78,
+          102,
+          147,
+          187,
+          473
+        ],
+        [
+          0,
+          3,
+          4,
+          6,
+          8,
+          4,
+          6,
+          3,
+          55,
+          957
+        ],
+        [
+          109,
+          134,
+          143,
+          184,
+          167,
+          105,
+          59,
+          62,
+          56,
+          27
+        ]
+      ],
+      "Read": [
+        [
+          1,
+          3,
+          15,
+          27,
+          46,
+          96,
+          117,
+          124,
+          65,
+          65
+        ],
+        [
+          0,
+          2,
+          9,
+          17,
+          20,
+          56,
+          68,
+          83,
+          95,
+          209
+        ],
+        [
+          0,
+          0,
+          1,
+          2,
+          6,
+          7,
+          8,
+          10,
+          41,
+          484
+        ],
+        [
+          99,
+          90,
+          78,
+          84,
+          71,
+          49,
+          24,
+          26,
+          27,
+          11
+        ]
+      ],
+      "Rest": [
+        [
+          10,
+          8,
+          12,
+          23,
+          35,
+          81,
+          148,
+          85,
+          31,
+          7
+        ],
+        [
+          0,
+          0,
+          0,
+          9,
+          19,
+          23,
+          48,
+          46,
+          71,
+          224
+        ],
+        [
+          0,
+          0,
+          4,
+          6,
+          3,
+          7,
+          4,
+          4,
+          20,
+          392
+        ],
+        [
+          75,
+          51,
+          61,
+          63,
+          72,
+          39,
+          15,
+          31,
+          27,
+          6
+        ]
+      ],
+      "Sleep": [
+        [
+          1,
+          0,
+          2,
+          4,
+          12,
+          13,
+          41,
+          41,
+          46,
+          27
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          2,
+          10,
+          13,
+          44,
+          32,
+          85
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          1,
+          1,
+          2,
+          1,
+          17,
+          164
+        ],
+        [
+          17,
+          24,
+          31,
+          32,
+          31,
+          23,
+          5,
+          10,
+          11,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "config": "strong-long",
+    "floor": 8,
+    "maximum_need_pct": {
+      "Boredom": 52.55257,
+      "Fatigue": 10.0193,
+      "Hunger": 2.49881,
+      "Loneliness": 14.60727
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 102,
+        "episodes_without_relief_start": 3,
+        "ineffective_completions": {
+          "Company (other)": 268,
+          "Eat (other)": 823,
+          "Read (other)": 119,
+          "Rest (relieving)": 416,
+          "Sleep (relieving)": 16
+        },
+        "longest_ineffective_streak": 52,
+        "longest_severe_ticks": 333454.545,
+        "median_wait_ticks": 3164.4619999999995,
+        "ongoing_at_horizon": 5,
+        "p90_wait_ticks": 7531.579000000027,
+        "severe_decision_reasons": {
+          "effective_option_lost": 27,
+          "habituated_options": 1180,
+          "selected_effective": 102,
+          "selected_habituated": 428
+        },
+        "severe_mode_ticks": {
+          "Company": 334826.69800000003,
+          "Eat": 746018.6039999999,
+          "Idle": 14231.579,
+          "Read": 178096.141,
+          "Rest": 716666.879,
+          "Sleep": 268927.392,
+          "Travel": 1141315.6199999999
+        },
+        "severe_selections": {
+          "Company": 297,
+          "Eat": 792,
+          "Idle": 2,
+          "Read": 116,
+          "Rest": 413,
+          "Sleep": 117
+        }
+      },
+      "Hunger": {
+        "episodes": 433,
+        "episodes_without_relief_start": 3,
+        "ineffective_completions": {
+          "Company (other)": 69,
+          "Eat (relieving)": 465,
+          "Read (other)": 36,
+          "Rest (other)": 102,
+          "Sleep (other)": 70
+        },
+        "longest_ineffective_streak": 38,
+        "longest_severe_ticks": 69015.401,
+        "median_wait_ticks": 2149.0740000000224,
+        "ongoing_at_horizon": 3,
+        "p90_wait_ticks": 6214.815000000002,
+        "severe_decision_reasons": {
+          "effective_option_lost": 26,
+          "habituated_options": 151,
+          "occupied_or_unreachable": 5,
+          "selected_effective": 192,
+          "selected_habituated": 449
+        },
+        "severe_mode_ticks": {
+          "Company": 130382.951,
+          "Eat": 419270.17799999996,
+          "Idle": 7508.75,
+          "Read": 83771.416,
+          "Rest": 303123.88300000003,
+          "Sleep": 273147.059,
+          "Travel": 751921.6299999999
+        },
+        "severe_selections": {
+          "Company": 59,
+          "Eat": 641,
+          "Read": 15,
+          "Rest": 73,
+          "Sleep": 35
+        }
+      }
+    },
+    "scoring": "urgency",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          4,
+          15,
+          29,
+          43,
+          77,
+          91,
+          122,
+          202,
+          59,
+          0
+        ],
+        [
+          0,
+          3,
+          9,
+          23,
+          30,
+          50,
+          110,
+          120,
+          125,
+          172
+        ],
+        [
+          0,
+          0,
+          1,
+          5,
+          6,
+          10,
+          9,
+          11,
+          31,
+          569
+        ],
+        [
+          39,
+          59,
+          28,
+          40,
+          56,
+          48,
+          42,
+          47,
+          55,
+          228
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          1,
+          30,
+          56,
+          99,
+          178,
+          283,
+          521,
+          120
+        ],
+        [
+          0,
+          3,
+          5,
+          19,
+          25,
+          71,
+          158,
+          215,
+          306,
+          486
+        ],
+        [
+          0,
+          0,
+          0,
+          6,
+          5,
+          10,
+          2,
+          15,
+          126,
+          1124
+        ],
+        [
+          81,
+          52,
+          38,
+          64,
+          81,
+          67,
+          104,
+          162,
+          244,
+          395
+        ]
+      ],
+      "Read": [
+        [
+          6,
+          6,
+          11,
+          24,
+          44,
+          66,
+          59,
+          72,
+          15,
+          0
+        ],
+        [
+          0,
+          4,
+          3,
+          16,
+          13,
+          37,
+          48,
+          66,
+          35,
+          81
+        ],
+        [
+          0,
+          0,
+          0,
+          2,
+          4,
+          6,
+          5,
+          5,
+          30,
+          251
+        ],
+        [
+          65,
+          23,
+          23,
+          33,
+          18,
+          24,
+          21,
+          27,
+          33,
+          36
+        ]
+      ],
+      "Rest": [
+        [
+          5,
+          9,
+          13,
+          41,
+          72,
+          97,
+          100,
+          225,
+          72,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          6,
+          18,
+          18,
+          79,
+          101,
+          100,
+          313
+        ],
+        [
+          0,
+          0,
+          1,
+          3,
+          3,
+          7,
+          4,
+          8,
+          66,
+          543
+        ],
+        [
+          83,
+          25,
+          31,
+          31,
+          47,
+          42,
+          47,
+          83,
+          126,
+          120
+        ]
+      ],
+      "Sleep": [
+        [
+          1,
+          1,
+          1,
+          5,
+          12,
+          19,
+          35,
+          54,
+          29,
+          6
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          2,
+          10,
+          11,
+          23,
+          30,
+          87
+        ],
+        [
+          0,
+          0,
+          2,
+          1,
+          0,
+          0,
+          1,
+          0,
+          14,
+          145
+        ],
+        [
+          7,
+          10,
+          11,
+          8,
+          15,
+          11,
+          11,
+          21,
+          29,
+          40
+        ]
+      ]
+    }
+  },
+  {
+    "config": "baseline",
+    "floor": 10,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      }
+    },
+    "scoring": "original",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          179,
+          182,
+          156,
+          23,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          229,
+          139,
+          165,
+          9,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          137,
+          398,
+          5,
+          1,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          289,
+          241,
+          8,
+          1,
+          1,
+          0,
+          2,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          62,
+          395,
+          22,
+          2,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          190,
+          129,
+          140,
+          23,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          96,
+          168,
+          180,
+          37,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          431,
+          49,
+          2,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          128,
+          69,
+          109,
+          20,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          201,
+          125,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          20,
+          129,
+          128,
+          48,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          305,
+          21,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "baseline",
+    "floor": 10,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      }
+    },
+    "scoring": "uniform",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          190,
+          173,
+          148,
+          17,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          334,
+          133,
+          58,
+          4,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          142,
+          379,
+          4,
+          3,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          262,
+          253,
+          12,
+          0,
+          1,
+          0,
+          1,
+          1,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          195,
+          289,
+          14,
+          3,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          191,
+          189,
+          108,
+          14,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          87,
+          170,
+          201,
+          43,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          449,
+          50,
+          3,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          158,
+          95,
+          100,
+          12,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          40,
+          275,
+          49,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          6,
+          76,
+          218,
+          64,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          325,
+          39,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "baseline",
+    "floor": 10,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      }
+    },
+    "scoring": "urgency",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          182,
+          180,
+          138,
+          47,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          262,
+          140,
+          140,
+          6,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          180,
+          359,
+          5,
+          3,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          283,
+          260,
+          3,
+          0,
+          1,
+          0,
+          2,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          11,
+          404,
+          40,
+          2,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          156,
+          145,
+          131,
+          25,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          76,
+          172,
+          169,
+          40,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          416,
+          41,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          119,
+          81,
+          99,
+          27,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          186,
+          140,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          5,
+          105,
+          164,
+          53,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          308,
+          20,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "strong",
+    "floor": 10,
+    "maximum_need_pct": {
+      "Boredom": 46.10983,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      }
+    },
+    "scoring": "original",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          324,
+          275,
+          224,
+          93,
+          17,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          129,
+          277,
+          307,
+          185,
+          34,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          2,
+          4,
+          5,
+          5,
+          8,
+          9,
+          901
+        ],
+        [
+          746,
+          166,
+          18,
+          1,
+          1,
+          0,
+          2,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          102,
+          266,
+          88,
+          3,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          52,
+          126,
+          138,
+          107,
+          36,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          1,
+          3,
+          3,
+          2,
+          7,
+          2,
+          7,
+          435
+        ],
+        [
+          422,
+          35,
+          3,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          155,
+          75,
+          89,
+          12,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          11,
+          110,
+          154,
+          50,
+          6,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          2,
+          1,
+          0,
+          5,
+          2,
+          4,
+          2,
+          315
+        ],
+        [
+          320,
+          9,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          27,
+          32,
+          46,
+          8,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          4,
+          34,
+          72,
+          4,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          112
+        ],
+        [
+          113,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "strong",
+    "floor": 10,
+    "maximum_need_pct": {
+      "Boredom": 46.09526,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      }
+    },
+    "scoring": "uniform",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          779,
+          567,
+          415,
+          77,
+          3,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          415,
+          567,
+          626,
+          219,
+          15,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          2,
+          10,
+          13,
+          14,
+          14,
+          15,
+          1773
+        ],
+        [
+          1781,
+          53,
+          5,
+          0,
+          1,
+          0,
+          2,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          323,
+          181,
+          23,
+          2,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          92,
+          164,
+          182,
+          86,
+          7,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          1,
+          3,
+          5,
+          6,
+          6,
+          3,
+          5,
+          500
+        ],
+        [
+          519,
+          10,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          292,
+          215,
+          123,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          9,
+          138,
+          255,
+          209,
+          21,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          3,
+          2,
+          4,
+          8,
+          10,
+          6,
+          3,
+          596
+        ],
+        [
+          629,
+          2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          22,
+          35,
+          20,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          64,
+          13,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          2,
+          73
+        ],
+        [
+          77,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "strong",
+    "floor": 10,
+    "maximum_need_pct": {
+      "Boredom": 44.15737,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      }
+    },
+    "scoring": "urgency",
+    "seed": 42,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          589,
+          440,
+          389,
+          147,
+          21,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          255,
+          444,
+          524,
+          332,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          2,
+          7,
+          12,
+          12,
+          12,
+          13,
+          1528
+        ],
+        [
+          1511,
+          68,
+          5,
+          0,
+          1,
+          0,
+          2,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          130,
+          277,
+          61,
+          5,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          53,
+          134,
+          150,
+          121,
+          17,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          1,
+          3,
+          4,
+          6,
+          3,
+          5,
+          4,
+          448
+        ],
+        [
+          466,
+          7,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          215,
+          197,
+          119,
+          28,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          48,
+          201,
+          257,
+          52,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          3,
+          0,
+          4,
+          7,
+          7,
+          5,
+          2,
+          531
+        ],
+        [
+          557,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          15,
+          34,
+          27,
+          7,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          46,
+          37,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          1,
+          81
+        ],
+        [
+          84,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "baseline",
+    "floor": 1,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 2,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 1874.962,
+        "median_wait_ticks": 1643.5109999999995,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": 1809.5809999999983,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {
+          "Eat": 124.13300000000001,
+          "Travel": 3287.022
+        },
+        "severe_selections": {}
+      }
+    },
+    "scoring": "original",
+    "seed": 78,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          155,
+          230,
+          97,
+          9,
+          3,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          242,
+          139,
+          112,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          6,
+          238,
+          248,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          88,
+          311,
+          85,
+          3,
+          0,
+          3,
+          1,
+          3,
+          1,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          225,
+          327,
+          4,
+          2,
+          0,
+          3,
+          0,
+          0
+        ],
+        [
+          225,
+          191,
+          131,
+          12,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          150,
+          226,
+          181,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          429,
+          111,
+          18,
+          0,
+          2,
+          0,
+          1,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Read": [
+        [
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          78,
+          107,
+          118,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          241,
+          63,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          35,
+          122,
+          132,
+          17,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          200,
+          102,
+          3,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          1,
+          1,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          2,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "baseline",
+    "floor": 1,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 1,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 288.474,
+        "median_wait_ticks": 277.4410000000007,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": 277.4410000000007,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {
+          "Eat": 11.033,
+          "Travel": 277.441
+        },
+        "severe_selections": {}
+      }
+    },
+    "scoring": "uniform",
+    "seed": 78,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          124,
+          191,
+          159,
+          0,
+          2,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          336,
+          136,
+          3,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          253,
+          219,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          85,
+          285,
+          97,
+          3,
+          1,
+          2,
+          0,
+          3,
+          1,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          321,
+          258,
+          1,
+          1,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          200,
+          231,
+          150,
+          1,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          159,
+          263,
+          156,
+          6,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          456,
+          106,
+          20,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Read": [
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          170,
+          121,
+          58,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          29,
+          316,
+          2,
+          1,
+          0,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          4,
+          82,
+          254,
+          11,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          159,
+          186,
+          2,
+          1,
+          1,
+          0,
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "baseline",
+    "floor": 1,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      }
+    },
+    "scoring": "urgency",
+    "seed": 78,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          187,
+          154,
+          145,
+          24,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          251,
+          148,
+          111,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          16,
+          394,
+          100,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          92,
+          368,
+          45,
+          1,
+          0,
+          1,
+          0,
+          3,
+          1,
+          1
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          42,
+          481,
+          7,
+          2,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          179,
+          173,
+          161,
+          19,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          176,
+          182,
+          168,
+          8,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          406,
+          122,
+          4,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Read": [
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          114,
+          99,
+          89,
+          8,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          205,
+          101,
+          1,
+          0,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          22,
+          147,
+          125,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          202,
+          103,
+          1,
+          1,
+          1,
+          0,
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "strong",
+    "floor": 1,
+    "maximum_need_pct": {
+      "Boredom": 0.07598,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.02676
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 5,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {
+          "Company (other)": 1
+        },
+        "longest_ineffective_streak": 1,
+        "longest_severe_ticks": 3430.786,
+        "median_wait_ticks": 1464.6820000000298,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": 3137.408999999985,
+        "severe_decision_reasons": {
+          "effective_option_lost": 1,
+          "selected_effective": 2
+        },
+        "severe_mode_ticks": {
+          "Company": 1200.0,
+          "Idle": 351.045,
+          "Sleep": 739.6199999999999,
+          "Travel": 6470.590999999999
+        },
+        "severe_selections": {
+          "Idle": 1,
+          "Sleep": 2
+        }
+      },
+      "Hunger": {
+        "episodes": 9,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 5708.437,
+        "median_wait_ticks": 1667.6469999999972,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": 5477.441000000001,
+        "severe_decision_reasons": {
+          "effective_option_lost": 5,
+          "selected_effective": 5
+        },
+        "severe_mode_ticks": {
+          "Company": 1933.323,
+          "Eat": 892.78,
+          "Idle": 1764.136,
+          "Travel": 15863.501999999999
+        },
+        "severe_selections": {
+          "Eat": 5,
+          "Idle": 5
+        }
+      }
+    },
+    "scoring": "original",
+    "seed": 78,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          149,
+          148,
+          106,
+          44,
+          13,
+          3,
+          1,
+          3,
+          0,
+          0
+        ],
+        [
+          9,
+          45,
+          94,
+          133,
+          101,
+          61,
+          21,
+          3,
+          0,
+          0
+        ],
+        [
+          8,
+          34,
+          58,
+          75,
+          94,
+          75,
+          66,
+          37,
+          15,
+          5
+        ],
+        [
+          26,
+          107,
+          151,
+          95,
+          41,
+          28,
+          12,
+          5,
+          1,
+          1
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          123,
+          182,
+          124,
+          20,
+          17,
+          10,
+          5,
+          0
+        ],
+        [
+          10,
+          34,
+          75,
+          117,
+          111,
+          91,
+          34,
+          9,
+          0,
+          0
+        ],
+        [
+          23,
+          53,
+          93,
+          98,
+          79,
+          69,
+          33,
+          22,
+          11,
+          0
+        ],
+        [
+          192,
+          147,
+          90,
+          23,
+          15,
+          10,
+          2,
+          1,
+          0,
+          1
+        ]
+      ],
+      "Read": [
+        [
+          98,
+          80,
+          80,
+          57,
+          25,
+          16,
+          6,
+          1,
+          0,
+          0
+        ],
+        [
+          9,
+          22,
+          78,
+          78,
+          97,
+          55,
+          20,
+          4,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          30,
+          91,
+          74,
+          64,
+          50,
+          26,
+          24,
+          4
+        ],
+        [
+          134,
+          104,
+          77,
+          25,
+          16,
+          4,
+          3,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          167,
+          54,
+          40,
+          10,
+          6,
+          9,
+          4,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          11,
+          57,
+          78,
+          82,
+          46,
+          15,
+          0,
+          0
+        ],
+        [
+          9,
+          31,
+          50,
+          60,
+          51,
+          41,
+          35,
+          8,
+          4,
+          1
+        ],
+        [
+          100,
+          108,
+          50,
+          24,
+          5,
+          1,
+          0,
+          1,
+          1,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          24,
+          26,
+          28,
+          22,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          15,
+          25,
+          25,
+          28,
+          8,
+          2,
+          0
+        ],
+        [
+          3,
+          15,
+          14,
+          19,
+          17,
+          18,
+          9,
+          7,
+          1,
+          0
+        ],
+        [
+          73,
+          16,
+          5,
+          5,
+          3,
+          0,
+          0,
+          1,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "strong",
+    "floor": 1,
+    "maximum_need_pct": {
+      "Boredom": 0.0,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      }
+    },
+    "scoring": "uniform",
+    "seed": 78,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          190,
+          182,
+          117,
+          48,
+          13,
+          5,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          25,
+          109,
+          148,
+          161,
+          103,
+          10,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          11,
+          26,
+          97,
+          157,
+          151,
+          90,
+          22,
+          2,
+          0,
+          0
+        ],
+        [
+          110,
+          172,
+          165,
+          68,
+          17,
+          12,
+          5,
+          7,
+          0,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          162,
+          190,
+          115,
+          25,
+          9,
+          2,
+          0,
+          0
+        ],
+        [
+          20,
+          56,
+          119,
+          141,
+          132,
+          35,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          87,
+          149,
+          111,
+          88,
+          40,
+          4,
+          0,
+          0,
+          0
+        ],
+        [
+          275,
+          147,
+          45,
+          21,
+          7,
+          4,
+          2,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Read": [
+        [
+          94,
+          84,
+          102,
+          58,
+          16,
+          3,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          4,
+          44,
+          85,
+          102,
+          103,
+          20,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          73,
+          137,
+          84,
+          38,
+          26,
+          0,
+          0,
+          0
+        ],
+        [
+          201,
+          106,
+          27,
+          17,
+          4,
+          1,
+          1,
+          1,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          259,
+          102,
+          62,
+          14,
+          0,
+          9,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          65,
+          137,
+          178,
+          61,
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          20,
+          63,
+          132,
+          120,
+          74,
+          32,
+          4,
+          1,
+          0,
+          0
+        ],
+        [
+          233,
+          132,
+          57,
+          12,
+          8,
+          2,
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          12,
+          14,
+          39,
+          12,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          16,
+          10,
+          18,
+          31,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          12,
+          16,
+          27,
+          15,
+          5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          60,
+          14,
+          2,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "config": "strong",
+    "floor": 1,
+    "maximum_need_pct": {
+      "Boredom": 0.02033,
+      "Fatigue": 0.0,
+      "Hunger": 0.0,
+      "Loneliness": 0.0
+    },
+    "physiological": {
+      "Fatigue": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      },
+      "Hunger": {
+        "episodes": 0,
+        "episodes_without_relief_start": 0,
+        "ineffective_completions": {},
+        "longest_ineffective_streak": 0,
+        "longest_severe_ticks": 0.0,
+        "median_wait_ticks": null,
+        "ongoing_at_horizon": 0,
+        "p90_wait_ticks": null,
+        "severe_decision_reasons": {},
+        "severe_mode_ticks": {},
+        "severe_selections": {}
+      }
+    },
+    "scoring": "urgency",
+    "seed": 78,
+    "selection_need_histograms": {
+      "Company": [
+        [
+          217,
+          208,
+          135,
+          83,
+          27,
+          4,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          29,
+          104,
+          186,
+          212,
+          123,
+          20,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          5,
+          27,
+          93,
+          157,
+          171,
+          128,
+          77,
+          15,
+          0,
+          1
+        ],
+        [
+          211,
+          278,
+          110,
+          34,
+          28,
+          7,
+          1,
+          3,
+          2,
+          0
+        ]
+      ],
+      "Eat": [
+        [
+          0,
+          0,
+          77,
+          215,
+          150,
+          30,
+          8,
+          1,
+          0,
+          0
+        ],
+        [
+          14,
+          49,
+          111,
+          146,
+          124,
+          37,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          17,
+          52,
+          111,
+          127,
+          95,
+          47,
+          26,
+          4,
+          2,
+          0
+        ],
+        [
+          316,
+          107,
+          38,
+          14,
+          3,
+          1,
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Read": [
+        [
+          77,
+          67,
+          94,
+          58,
+          20,
+          7,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          7,
+          24,
+          73,
+          110,
+          91,
+          18,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          31,
+          115,
+          74,
+          48,
+          35,
+          16,
+          4,
+          0
+        ],
+        [
+          214,
+          74,
+          23,
+          8,
+          3,
+          0,
+          1,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Rest": [
+        [
+          234,
+          92,
+          90,
+          23,
+          8,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          35,
+          160,
+          177,
+          72,
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          13,
+          47,
+          94,
+          117,
+          107,
+          47,
+          19,
+          2,
+          2,
+          0
+        ],
+        [
+          307,
+          100,
+          26,
+          10,
+          3,
+          0,
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "Sleep": [
+        [
+          10,
+          20,
+          30,
+          14,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          15,
+          27,
+          32,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          13,
+          18,
+          12,
+          11,
+          13,
+          7,
+          0,
+          0,
+          0
+        ],
+        [
+          67,
+          7,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  }
+]
