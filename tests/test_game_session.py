@@ -19,7 +19,7 @@ from maze.towermap import TowerMap
 from savegame import load_game
 from sdl_game import SDLGame
 from sdl_support import software_video
-from setup_game import MainMenu
+from setup_game import ControlsScreen, MainMenu
 
 
 def key(sym: KeySym, *, repeat: bool = False) -> KeyDown:
@@ -138,6 +138,43 @@ class GameSessionTests(TestCase):
         previous = self.path.read_bytes()
         with patch("setup_game.new_game", return_value=small_run()), self.assertRaises(SystemExit):
             self.launch([key(KeySym.N), key(KeySym.ESCAPE), Quit()])
+        self.assertEqual(self.path.read_bytes(), previous)
+
+    def test_controls_reference_can_be_viewed_without_starting_a_run(self) -> None:
+        small_run().save_as(self.path)
+        previous = self.path.read_bytes()
+        frames = []
+        render = ControlsScreen.on_render
+
+        def record_frame(handler: ControlsScreen, console: Console) -> None:
+            render(handler, console)
+            rows = ["".join(chr(ch) for ch in console.ch[:, y]) for y in range(console.height)]
+            self.assertIn("[Q/Esc] Main menu", rows[-3])
+            self.assertIn("Controls", rows[1])
+            self.assertIn("Movement", rows[3])
+            content = "\n".join(rows[3:-3])
+            for label in (
+                "PageDown", "Shift + wait key", "Z: pick up", "E: open inventory",
+                "/: look around", "C: character information", "V: message history",
+                "F10: toggle map zoom", "F11: toggle fullscreen", "Q/Esc: save and quit",
+            ):
+                self.assertIn(label, content)
+            frames.append(rows)
+
+        with (
+            patch("setup_game.new_game") as create,
+            patch("setup_game.load_game") as load,
+            patch.object(ControlsScreen, "on_render", autospec=True, side_effect=record_frame),
+            self.assertRaises(SystemExit),
+        ):
+            self.launch([
+                key(KeySym.H), key(KeySym.F11), key(KeySym.Q), key(KeySym.Q, repeat=True),
+                key(KeySym.H), key(KeySym.ESCAPE), key(KeySym.ESCAPE, repeat=True), key(KeySym.Q),
+            ])
+        self.assertEqual(len(frames), 3)
+        self.assertTrue(all(frame == frames[0] for frame in frames))
+        create.assert_not_called()
+        load.assert_not_called()
         self.assertEqual(self.path.read_bytes(), previous)
 
     def test_continue_rejects_and_cleans_up_terminal_snapshots(self) -> None:

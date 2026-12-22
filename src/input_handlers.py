@@ -4,6 +4,7 @@ from typing import Callable, Optional, Tuple, TYPE_CHECKING, Union
 
 from tcod import libtcodpy
 import tcod.event
+from tcod.event import KeySym
 
 import actions
 from actions import (
@@ -22,34 +23,31 @@ if TYPE_CHECKING:
     from entity import Item
 
 
+# Directional layouts are also displayed in the controls reference.
+MOVEMENT_KEY_GRIDS = (
+    ("Arrows & diagonals", (
+        (KeySym.HOME, KeySym.UP, KeySym.PAGEUP),
+        (KeySym.LEFT, None, KeySym.RIGHT),
+        (KeySym.END, KeySym.DOWN, KeySym.PAGEDOWN),
+    )),
+    ("Keypad", (
+        (KeySym.KP_7, KeySym.KP_8, KeySym.KP_9),
+        (KeySym.KP_4, None, KeySym.KP_6),
+        (KeySym.KP_1, KeySym.KP_2, KeySym.KP_3),
+    )),
+    ("Vi keys", (
+        (KeySym.Y, KeySym.K, KeySym.U),
+        (KeySym.H, None, KeySym.L),
+        (KeySym.B, KeySym.J, KeySym.N),
+    )),
+)
+
 MOVE_KEYS = {
-    # arrow keys
-    tcod.event.KeySym.UP: (0, -1),
-    tcod.event.KeySym.DOWN: (0, 1),
-    tcod.event.KeySym.LEFT: (-1, 0),
-    tcod.event.KeySym.RIGHT: (1, 0),
-    tcod.event.KeySym.HOME: (-1, -1),
-    tcod.event.KeySym.END: (-1, 1),
-    tcod.event.KeySym.PAGEUP: (1, -1),
-    tcod.event.KeySym.PAGEDOWN: (1, 1),
-    # Numpad keys
-    tcod.event.KeySym.KP_1: (-1, 1),
-    tcod.event.KeySym.KP_2: (0, 1),
-    tcod.event.KeySym.KP_3: (1, 1),
-    tcod.event.KeySym.KP_4: (-1, 0),
-    tcod.event.KeySym.KP_6: (1, 0),
-    tcod.event.KeySym.KP_7: (-1, -1),
-    tcod.event.KeySym.KP_8: (0, -1),
-    tcod.event.KeySym.KP_9: (1, -1),
-    # vi keys
-    tcod.event.KeySym.H: (-1, 0),
-    tcod.event.KeySym.J: (0, 1),
-    tcod.event.KeySym.K: (0, -1),
-    tcod.event.KeySym.L: (1, 0),
-    tcod.event.KeySym.Y: (-1, -1),
-    tcod.event.KeySym.U: (1, -1),
-    tcod.event.KeySym.B: (-1, 1),
-    tcod.event.KeySym.N: (1, 1),
+    key: (x - 1, y - 1)
+    for _, grid in MOVEMENT_KEY_GRIDS
+    for y, row in enumerate(grid)
+    for x, key in enumerate(row)
+    if key is not None
 }
 
 WAIT_KEYS = {

@@ -17,7 +17,8 @@ With Python 3.10 or later installed, run these commands from the game directory.
 ```
 
 Press **N** to preview the castle for a new game, then **Enter** to go
-inside or **Esc** to return to the menu. Press **C** to continue a saved run.
+inside or **Esc** to return to the menu. Press **C** to continue a saved run,
+or **H** to view the controls reference.
 
 | Key | Action |
 | --- | --- |

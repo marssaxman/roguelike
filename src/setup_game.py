@@ -104,9 +104,9 @@ class MainMenu(input_handlers.BaseEventHandler):
             alignment=libtcodpy.CENTER,
         )
 
-        menu_width = 24
+        menu_width = 27
         for i, text in enumerate(
-            ["[N] Play a new game", "[C] Continue last game", "[Q] quit like a little baby"]
+            ["[N] Play a new game", "[C] Continue last game", "[H] Controls", "[Q] quit like a little baby"]
         ):
             console.print(
                 console.width // 2,
@@ -148,4 +148,80 @@ class MainMenu(input_handlers.BaseEventHandler):
             engine = new_game(seed=self.seed, decoration_variant=self.decoration_variant, print_seed=True)
             return OpeningScreen(engine, BOB_WELCOME, self, background_image)
 
+        elif event.sym == tcod.event.KeySym.H:
+            return ControlsScreen(self)
+
+        return None
+
+
+def _movement_reference() -> tuple[str, ...]:
+    """Show each set of direction keys in its spatial arrangement."""
+    labels = {tcod.event.KeySym.PAGEUP: "PageUp", tcod.event.KeySym.PAGEDOWN: "PageDown"}
+    columns = []
+    for title, grid in input_handlers.MOVEMENT_KEY_GRIDS:
+        names = [
+            [labels.get(key, key.name.removeprefix("KP_").title()) if key is not None else "" for key in row]
+            for row in grid
+        ]
+        cell_width = max(2, max(len(name) for row in names for name in row))
+        columns.append([
+            title.center(3 * cell_width + 2),
+            *(" ".join(name.center(cell_width) for name in row) for row in names),
+        ])
+    return tuple("   ".join(row) for row in zip(*columns))
+
+
+class ControlsScreen(input_handlers.BaseEventHandler):
+    """Show the essential gameplay controls from the main menu."""
+
+    SECTIONS = (
+        ("Movement", (*_movement_reference(),
+            "Bump creatures to attack, stairs and doors to use.",
+            "Shift + direction: move carefully or climb furniture.",
+        )),
+        ("Waiting and resting", (
+            "Period / keypad 5 / Clear: wait one turn.",
+            "Shift + wait key (also >): rest or wait for events.",
+        )),
+        ("Items and equipment", (
+            "Z: pick up an item at your feet.",
+            "E: open inventory.",
+        )),
+        ("Information", (
+            "/: look around.",
+            "C: character information.",
+            "V: message history.",
+        )),
+        ("Display and saving", (
+            "F10: toggle map zoom. F11: toggle fullscreen.",
+            "Q/Esc: save and quit (or close the window).",
+        )),
+    )
+
+    def __init__(self, menu: MainMenu) -> None:
+        self.menu = menu
+
+    def on_render(self, console: tcod.Console) -> None:
+        console.draw_semigraphics(_fit_menu_background(console.width, console.height), 0, 0)
+        console.draw_frame(1, 1, console.width - 2, console.height - 2, fg=color.menu_title, bg=color.black)
+        console.print(console.width // 2, 1, " Controls ",
+                      fg=color.menu_title, bg=color.black, alignment=libtcodpy.CENTER)
+
+        y = 3
+        for heading, lines in self.SECTIONS:
+            console.print(3, y, heading, fg=color.menu_title)
+            y += 1
+            for line in lines:
+                console.print(3, y, line, fg=color.menu_text)
+                y += 1
+            y += 1
+
+        console.print(console.width // 2, console.height - 3, "[Q/Esc] Main menu",
+                      fg=color.menu_title, alignment=libtcodpy.CENTER)
+
+    def ev_keydown(self, event: tcod.event.KeyDown) -> Optional[input_handlers.BaseEventHandler]:
+        if event.repeat:
+            return None
+        if event.sym in (tcod.event.KeySym.Q, tcod.event.KeySym.ESCAPE):
+            return self.menu
         return None
