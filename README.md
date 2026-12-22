@@ -34,11 +34,19 @@ or **H** to view the controls reference.
 | **.**, keypad 5, Clear | Wait one turn |
 | **Shift + .** or **Shift + keypad 5** (also Shift-Clear) | Rest until healed, interrupted or the time limit. At full health, wait for events. |
 | Any fresh gameplay key or map click during rest | Cancel rest |
-| **F10** | Toggle 2× map zoom |
+| **F10** | Toggle between 1× and 2× map zoom during play |
 | **F11** | Toggle fullscreen |
 | **Q** or **Esc** | Save and quit from normal play |
 
 In targeting and look mode, Shift/Ctrl/Alt move the cursor 5/10/20 cells.
+
+The game initially uses fullscreen and 2× map zoom. F10 and F11 remember
+your choices across games and application launches. Preferences live in
+`$XDG_CONFIG_HOME/bobs-insanity/display.json` (normally
+`~/.config/bobs-insanity/display.json`). On small windows, the map uses
+1× if 2× would leave room for fewer than 20 columns or 12 rows, and
+restores your requested zoom when there is enough room again.
+
 Safe waiting gradually restores health, with faster recovery on seating and
 beds. For the movement costs, recovery rates, and short furniture playtest
 routes, see [Furniture movement and recovery](docs/furniture-movement.md).

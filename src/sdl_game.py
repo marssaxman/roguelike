@@ -33,6 +33,7 @@ _REMEMBERED = (95, 95, 127)
 # The original 60×32 presentation at 16 pixels defines the default map magnification.
 _MAP_REFERENCE_SIZE = (960, 512)
 _DEFAULT_MAP_CELL_PX = 16
+_MIN_ZOOM_VIEW = (20, 12)
 
 
 @dataclass(frozen=True)
@@ -78,7 +79,7 @@ class SDLGame:
 
     def __init__(
         self, renderer: Renderer, ui_tileset: Tileset, columns: int, rows: int,
-        *, cell_px: int | None = None, pack: ArtPack = BUNDLED,
+        *, cell_px: int | None = None, pack: ArtPack = BUNDLED, zoomed: bool = False,
     ) -> None:
         if cell_px is not None and cell_px < 1:
             raise ValueError("Display cell size must be positive.")
@@ -86,7 +87,7 @@ class SDLGame:
         self._pack = pack
         self._fixed_cell_px = cell_px
         self._cell_px = _DEFAULT_MAP_CELL_PX if cell_px is None else cell_px
-        self._zoomed = False
+        self._zoomed = zoomed
         self.columns, self.rows = columns, rows
         self.ui_native_size = columns * ui_tileset.tile_width, rows * ui_tileset.tile_height
         self.ui = SDLConsoleRender(SDLTilesetAtlas(renderer, ui_tileset))
@@ -100,8 +101,9 @@ class SDLGame:
         self._ui_rect = (0, 0, 0, 0)
         self._ui_blocks: NDArray[np.bool_] | None = None
 
-    def toggle_zoom(self) -> None:
+    def toggle_zoom(self) -> bool:
         self._zoomed = not self._zoomed
+        return self._zoomed
 
     def _atlas(self, sheet: Sheet, warm: bool) -> Texture:
         key = sheet, warm
@@ -319,7 +321,10 @@ class SDLGame:
         if size is None:
             reference_width, reference_height = _MAP_REFERENCE_SIZE
             size = _DEFAULT_MAP_CELL_PX * max(1, min(width // reference_width, height // reference_height))
-        if self._zoomed:
+        # Keep the requested zoom, falling back to the normal size when the
+        # available map area is too small to show a useful neighborhood.
+        min_columns, min_rows = _MIN_ZOOM_VIEW
+        if self._zoomed and width // (2 * size) >= min_columns and map_height // (2 * size) >= min_rows:
             size *= 2
         if size != self._cell_px:
             self._cell_px = size

@@ -11,6 +11,7 @@ import setup_game
 import input_handlers
 import graphics
 from art_pack import ArtPack, BUNDLED
+from display_preferences import DisplayPreferences, preferences_path
 from engine import RunOutcome
 from generation_seeds import nonnegative_int, parse_seed
 from opening_screen import OpeningScreen
@@ -36,6 +37,8 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
     screen_width = 60
     screen_height = 32
 
+    config_path = preferences_path()
+    preferences = DisplayPreferences.load(config_path)
     tileset = graphics.build_ui_tileset()
     menu = setup_game.MainMenu(seed=seed, decoration_variant=decoration_variant)
     handler: input_handlers.BaseEventHandler = menu
@@ -59,11 +62,13 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
         )
         renderer = context.sdl_renderer
         assert renderer is not None
-        sdl_game = SDLGame(renderer, tileset, screen_width, screen_height, pack=art_pack)
-        # take over the whole screen - no window chrome
+        sdl_game = SDLGame(
+            renderer, tileset, screen_width, screen_height,
+            pack=art_pack, zoomed=preferences.map_zoom == 2,
+        )
         window = context.sdl_window
         if window:
-            window.fullscreen = True
+            window.fullscreen = preferences.fullscreen
         # run the game loop forever
         try:
             while True:
@@ -93,7 +98,10 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                             and event.sym == tcod.event.KeySym.F11
                         ):
                             if not event.repeat:
-                                window.fullscreen = not window.fullscreen
+                                fullscreen = not window.fullscreen
+                                window.fullscreen = fullscreen
+                                preferences.fullscreen = fullscreen
+                                preferences.save(config_path)
                                 break
                             continue
                         if isinstance(handler, input_handlers.EventHandler):
@@ -109,7 +117,8 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                                 continue
                             if isinstance(event, tcod.event.KeyDown) and event.sym == tcod.event.KeySym.F10:
                                 if not event.repeat:
-                                    sdl_game.toggle_zoom()
+                                    preferences.map_zoom = 2 if sdl_game.toggle_zoom() else 1
+                                    preferences.save(config_path)
                                     break
                                 continue
                             if isinstance(event, tcod.event.WindowEvent) and event.type in {

@@ -334,6 +334,23 @@ class SDLGameTests(TestCase):
                 position=point, button=MouseButton.LEFT,
             )), MainGameEventHandler)
 
+    def test_requested_zoom_survives_small_window_fallback(self) -> None:
+        engine = new_game(seed=42)
+        look = LookHandler(engine)
+        game = SDLGame(self.renderer, self.ui_tileset, 60, 32, zoomed=True)
+        for width, height, cell_size in ((1920, 1080, 64), (640, 360, 16), (960, 512, 32)):
+            with self.subTest(size=(width, height)):
+                self.window.size = width, height
+                game.draw(look, self.console)
+                layout = self.layout(game)
+                self.assertEqual(layout.cell_px, cell_size)
+                self.assertTrue(game._zoomed)
+                player = (engine.player.x, engine.player.y)
+                x, y, _, _ = layout.cell_rect(*player)
+                point = self.renderer.coordinates_to_window((x + cell_size / 2, y + cell_size / 2))
+                self.assertEqual(game.pick(point, engine.game_map), player)
+                self.assertEqual(engine.time, 0)
+
     def test_layout_and_picking_at_each_display_size(self) -> None:
         engine = new_game(seed=78)
         game_map = engine.game_map

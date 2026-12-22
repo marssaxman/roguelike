@@ -52,9 +52,21 @@ space to center a 50-wide floor. Scroll the map to keep the character
 visible as they approach the edge of the view. Test different display cell
 sizes with the same interface font and layout.
 
-[Evaluate player-controlled zoom](../.tickets/rog-u8rk.md) in fullscreen
-playtests. Check how different scales affect awareness of nearby threats
-and whether an overview or off-screen cues would help.
+The default presentation is 2× map zoom and fullscreen. F10 and F11
+persist the requested choices in the XDG configuration directory. If 2×
+would fit fewer than 20 columns or 12 rows of map, use 1× until the window
+has enough space again. The HUD retains its own scale.
+
+At 1920×1080 on seed 14, the 1× view showed 50×26 cells at 32 pixels per
+cell and the 2× view showed 30×13 cells at 64 pixels per cell. In a scripted
+exploration and combat comparison, both scales showed the two visible rats
+at the encounter and the adjacent furniture. Enlarging the sprites made the
+rats, player, chairs and table easier to distinguish, while the bottom of
+the dining room left the viewport. Keyboard targeting scrolled at both
+scales and mouse picking agreed with the cursor at the edge. The display
+changes did not advance the simulation. Continue checking the tradeoff
+between local legibility and awareness of more distant threats during
+playtests. [Display preferences ticket](../.tickets/rog-u8rk.md)
 
 ### Mapping the pointer
 

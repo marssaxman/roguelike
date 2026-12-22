@@ -5,10 +5,12 @@ from unittest import TestCase
 from unittest.mock import call, patch
 
 import numpy as np
+import tcod
 from tcod.console import Console
 from tcod.event import Event, KeyDown, KeySym, Modifier, Quit, Scancode
 
 from engine import Engine, RunOutcome
+from display_preferences import DisplayPreferences
 import entity_factories
 from game_map import GameMap
 from game_world import GameWorld
@@ -54,6 +56,10 @@ class GameSessionTests(TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "savegame.sav"
+        self.config_path = Path(directory.name) / "config/bobs-insanity/display.json"
+        config = patch("main.preferences_path", return_value=self.config_path)
+        config.start()
+        self.addCleanup(config.stop)
 
     def launch(self, events: list[Event]) -> None:
         batches = [iter((event,)) for event in events]
@@ -133,6 +139,52 @@ class GameSessionTests(TestCase):
                 self.assertIs(restored.outcome, RunOutcome.IN_PROGRESS)
                 self.assertEqual((restored.player.x, restored.player.y), (3, 4))
 
+    def test_display_preferences_follow_new_games_continue_and_restart(self) -> None:
+        frames = []
+        draw = SDLGame.draw
+
+        def record_frame(game: SDLGame, handler: EventHandler, console: Console) -> None:
+            draw(game, handler, console)
+            window = tcod.lib.SDL_GetRenderWindow(game.renderer.p)
+            fullscreen = bool(tcod.lib.SDL_GetWindowFlags(window) & tcod.lib.SDL_WINDOW_FULLSCREEN)
+            frames.append((game._zoomed, fullscreen, handler.engine.time))
+            assert game._map is not None
+            width, height = game.renderer.output_size
+            base_size = 16 * max(1, min(width // 960, height // 512))
+            self.assertEqual(game._map.cell_px, base_size * (2 if game._zoomed else 1))
+
+        with (
+            patch("setup_game.new_game", return_value=small_run()),
+            patch.object(SDLGame, "draw", autospec=True, side_effect=record_frame),
+        ):
+            with self.assertRaises(SystemExit):
+                self.launch([
+                    key(KeySym.N), key(KeySym.RETURN), key(KeySym.F10),
+                    key(KeySym.F10, repeat=True), key(KeySym.F11),
+                    key(KeySym.F11, repeat=True), key(KeySym.Q),
+                ])
+            self.assertEqual(frames, [(True, True, 0), (False, True, 0), (False, True, 0),
+                                      (False, False, 0), (False, False, 0)])
+            self.assertEqual(DisplayPreferences.load(self.config_path), DisplayPreferences(1, False))
+            frames.clear()
+
+            with self.assertRaises(SystemExit):
+                self.launch([key(KeySym.C), key(KeySym.F10), key(KeySym.Q)])
+            self.assertEqual(frames, [(False, False, 0), (True, False, 0)])
+            self.assertEqual(DisplayPreferences.load(self.config_path), DisplayPreferences(2, False))
+            frames.clear()
+
+            previous = self.path.read_bytes()
+            with self.assertRaises(SystemExit):
+                self.launch([key(KeySym.F11), key(KeySym.F11, repeat=True), key(KeySym.Q)])
+            self.assertEqual(self.path.read_bytes(), previous)
+            self.assertEqual(DisplayPreferences.load(self.config_path), DisplayPreferences(2, True))
+
+            with self.assertRaises(SystemExit):
+                self.launch([key(KeySym.C), key(KeySym.Q)])
+            self.assertEqual(frames, [(True, True, 0)])
+            self.assertEqual(load_game(self.path).time, 0)
+
     def test_cancel_new_game_preview_preserves_a_previous_save(self) -> None:
         small_run().save_as(self.path)
         previous = self.path.read_bytes()
@@ -157,6 +209,7 @@ class GameSessionTests(TestCase):
                 "PageDown", "Shift + wait key", "Z: pick up", "E: open inventory",
                 "/: look around", "C: character information", "V: message history",
                 "F10: toggle map zoom", "F11: toggle fullscreen", "Q/Esc: save and quit",
+                "Defaults: 2x zoom and fullscreen", "Choices are saved",
             ):
                 self.assertIn(label, content)
             frames.append(rows)

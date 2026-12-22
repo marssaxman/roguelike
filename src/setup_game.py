@@ -194,6 +194,7 @@ class ControlsScreen(input_handlers.BaseEventHandler):
         )),
         ("Display and saving", (
             "F10: toggle map zoom. F11: toggle fullscreen.",
+            "Defaults: 2x zoom and fullscreen. Choices are saved.",
             "Q/Esc: save and quit (or close the window).",
         )),
     )
