@@ -12,6 +12,9 @@ from household.discomfort import ORIGINAL, Scoring
 from household.environment import Activity, Environment, Opportunity
 from household.habituation import BASELINE, Habituation, HabituationConfig
 from household.metrics import PersonMetrics, Selection, integrate_need
+from household.motivation import (EXERCISE, EXERCISE_RATE, LEGACY_NEEDS, SPECIFIC_NEEDS, Variant,
+                                  activity_relief, configure_people, scoring_for, room_novelty)
+from household.spatial import SpatialMetrics
 from household.trace import Trace
 from household.urgency_metrics import UrgencyMetrics, net_relief, SUBSTANTIAL
 from maze.basemap import Position
@@ -40,6 +43,16 @@ class Inhabitant:
     activity_started: int = 0
     relief_blocks: tuple[tuple[int, ...], ...] = ()
     urgency_metrics: UrgencyMetrics = field(default_factory=UrgencyMetrics)
+    variant: Variant | None = None
+    present: tuple[bool, ...] = (True,) * 4
+    curiosity_strength: float = 0.
+    last_visits: dict[int, int] = field(default_factory=dict)
+    spatial: SpatialMetrics = field(default_factory=SpatialMetrics)
+    moving: bool = False
+
+    @property
+    def need_names(self) -> tuple[str, ...]:
+        return SPECIFIC_NEEDS if self.variant and self.variant.specific else LEGACY_NEEDS
 
     @property
     def needs(self) -> tuple[float, ...]:
@@ -62,7 +75,8 @@ def make_people(environment: Environment, seed: int, floor: int, population: int
 
 class Simulation:
     def __init__(self, environment: Environment, people: list[Inhabitant], config: HabituationConfig = BASELINE,
-                 scoring: Scoring = ORIGINAL, *, diagnostics: bool = False, trace: Trace | None = None) -> None:
+                 scoring: Scoring = ORIGINAL, *, diagnostics: bool = False, trace: Trace | None = None,
+                 variant: Variant | None = None, profile_seed: tuple[int, int] = (42, 8)) -> None:
         if not people or [p.id for p in people] != list(range(len(people))):
             raise ValueError("Inhabitants require consecutive identities.")
         if len({p.position for p in people}) != len(people) or any(p.position not in environment.walkable for p in people):
@@ -70,10 +84,14 @@ class Simulation:
         self.environment = environment
         self.people = people
         self.config = config
-        self.scoring = scoring
+        self.variant = variant
+        self.scoring = scoring_for(scoring, bool(variant and variant.specific))
         self.diagnostics = diagnostics or scoring != ORIGINAL
         self.trace = trace
         self.initial_people = [(p.id, p.name, p.position, tuple(p.levels), p.growth, p.weights) for p in people]
+        if variant is not None:
+            configure_people(people, variant, *profile_seed)
+        self.initial_motivations = [(p.id, p.present, tuple(p.levels), p.growth, p.weights, p.curiosity_strength) for p in people]
         self.time = 0
         self.actions = 0
         self.queue = [(p.ready, p.id) for p in people]
@@ -84,6 +102,13 @@ class Simulation:
             self.traffic[person.position] += 1
             person.metrics.room_visits[environment.room_at.get(person.position, 0)] += 1
             person.metrics.need_maxima[:] = person.levels
+            if variant is not None:
+                person.metrics.need_integrals = [0.] * len(person.levels)
+                person.metrics.severe_ticks = [0.] * len(person.levels)
+                person.urgency_metrics.maximum_ticks = [0.] * len(person.levels)
+                room = environment.room_at.get(person.position, 0)
+                person.last_visits[room] = 0
+                person.spatial.entries.append((0, room, "Initial", False))
 
     def log(self, person: Inhabitant, message: str) -> None:
         self.events.append(f"{self.time / MOVE_TICKS:7.1f} {person.name}: {message}")
@@ -104,6 +129,8 @@ class Simulation:
                 goal = person.plan if person.plan and person.mode == person.plan.activity.value else None
                 capable = i < 2 and net_relief(goal, person.growth, i) >= SUBSTANTIAL
                 person.urgency_metrics.integrate(i, person.levels[i], rate, now, elapsed, severe, person.mode, capable)
+            if self.variant is not None and i == EXERCISE and rate < 0:
+                person.spatial.exercise_relief += person.levels[i] - end
             person.levels[i] = end
             metrics.need_integrals[i] += integral
             metrics.need_maxima[i] = max(metrics.need_maxima[i], end)
@@ -115,8 +142,13 @@ class Simulation:
         if not person.relief_blocks:
             # Original fixed-point path, including activities with zero strength.
             rule = RULES[goal.activity]
-            for i, relief in enumerate(rule.satisfaction):
-                rates[i] -= round(relief * goal.quality * NEED_SCALE / rule.duration)
+            if self.variant and self.variant.selective:
+                amounts = activity_relief(person, goal, rule.satisfaction, 1.)
+                for i, relief in enumerate(amounts):
+                    rates[i] -= round(relief * NEED_SCALE / rule.duration)
+            else:
+                for i, relief in enumerate(rule.satisfaction):
+                    rates[i] -= round(relief * goal.quality * NEED_SCALE / rule.duration)
             self._integrate_needs(person, rates, tick - self.time, self.time)
             return
         # Block boundaries are tied to activity start, never to another actor's
@@ -137,8 +169,15 @@ class Simulation:
             metrics = person.metrics
             together = self.nearby(person)
             rates = list(person.growth)
+            if self.variant is not None:
+                nearby = {other.id for other in self.people if other is not person
+                          and self.environment.near(person.position, other.position)}
+                person.spatial.observe(person.position, elapsed, nearby)
+                if len(rates) > EXERCISE and person.moving and person.present[EXERCISE]:
+                    rates[EXERCISE] = -EXERCISE_RATE
             if together:
-                rates[3] -= PASSIVE_COMPANY_RATE
+                if person.present[3]:
+                    rates[3] -= PASSIVE_COMPANY_RATE
                 metrics.company_ticks += elapsed
             goal = person.plan
             if goal is not None and person.mode == goal.activity.value:
@@ -154,17 +193,23 @@ class Simulation:
             metrics.room_ticks[self.environment.room_at.get(person.position, 0)] += elapsed
         self.time = tick
 
-    def _schedule(self, person: Inhabitant, duration: int, mode: str) -> None:
+    def _schedule(self, person: Inhabitant, duration: int, mode: str, *, moved: bool = False) -> None:
         goal = person.plan
         activity = goal.activity if goal is not None and mode == goal.activity.value else None
-        person.habituation.transition(activity, self.time, self.config)
+        person.habituation.transition(activity if activity is not Activity.WALK else None, self.time, self.config)
+        person.moving = moved
         person.relief_blocks = ()
         if activity is not None and goal is not None and self.config.strength(activity):
             person.activity_started = self.time
             factors = person.habituation.relief_factors(activity, self.time, duration, MOVE_TICKS, self.config)
             relief = RULES[activity].satisfaction
-            person.relief_blocks = tuple(tuple(round(amount * goal.quality * NEED_SCALE / duration * effect)
-                                               for amount in relief) for effect in factors)
+            if self.variant and self.variant.selective:
+                person.relief_blocks = tuple(tuple(round(amount * NEED_SCALE / duration)
+                                                   for amount in activity_relief(person, goal, relief, effect))
+                                             for effect in factors)
+            else:
+                person.relief_blocks = tuple(tuple(round(amount * goal.quality * NEED_SCALE / duration * effect)
+                                                   for amount in relief) for effect in factors)
         person.mode = mode
         person.ready = self.time + duration
         heappush(self.queue, (person.ready, person.id))
@@ -189,6 +234,8 @@ class Simulation:
         if self.trace is not None and self.trace.identity == person.id:
             self.trace.decision(self, person, decision)
         person.decision = decision
+        if self.variant is not None:
+            person.spatial.decision(person)
         person.decision_tick = self.time
         person.metrics.decisions += 1
         person.metrics.unavailable_options += decision.unavailable
@@ -227,13 +274,27 @@ class Simulation:
                 return
             person.path = routes.path(goal, approach[1])
         previous_room = self.environment.room_at.get(person.position, 0)
-        person.position = person.path.pop(0)
+        next_position = person.path.pop(0)
+        if self.variant is not None:
+            next_room = self.environment.room_at.get(next_position, 0)
+            if next_room != previous_room:
+                if previous_room:
+                    person.last_visits[previous_room] = self.time
+                if next_room:
+                    person.spatial.curiosity_realized += person.curiosity_strength * room_novelty(
+                        person, next_room, self.time, self.environment)
+                    person.last_visits[next_room] = self.time
+                person.spatial.entries.append((self.time, next_room, goal.activity.value,
+                                               next_room == self.environment.room_at.get(goal.position, 0)))
+            person.spatial.traffic[next_position] += 1
+            person.spatial.movement[goal.activity.value] += 1
+        person.position = next_position
         person.blocked_attempts = 0
         self.traffic[person.position] += 1
         room = self.environment.room_at.get(person.position, 0)
         if room != previous_room:
             person.metrics.room_visits[room] += 1
-        self._schedule(person, MOVE_TICKS, "Travel")
+        self._schedule(person, MOVE_TICKS, "Travel", moved=True)
 
     def step(self) -> None:
         """Advance exactly one ready actor. Ties are resolved by stable identity."""

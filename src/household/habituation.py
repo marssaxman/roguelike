@@ -5,8 +5,8 @@ from math import exp, expm1
 
 from household.environment import Activity
 
-ACTIVITIES = tuple(Activity)
-ACTIVITY_INDEX = {activity: i for i, activity in enumerate(ACTIVITIES)}
+ACTIVITIES: tuple[Activity, ...] = tuple(a for a in Activity if a is not Activity.WALK)
+ACTIVITY_INDEX: dict[Activity, int] = {activity: i for i, activity in enumerate(ACTIVITIES)}
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,7 @@ class HabituationConfig:
         return any(self.strengths)
 
     def strength(self, activity: Activity) -> float:
-        return self.strengths[ACTIVITY_INDEX[activity]]
+        return self.strengths[ACTIVITY_INDEX[activity]] if activity in ACTIVITY_INDEX else 0.
 
 
 BASELINE = HabituationConfig("baseline", (0.,) * len(ACTIVITIES))

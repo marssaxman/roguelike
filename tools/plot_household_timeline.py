@@ -21,7 +21,8 @@ from household.habituation import ACTIVITIES
 
 NEED_COLORS = ("#c83d3d", "#335db5", "#ce8200", "#178574")
 MODE_COLORS = {"Idle": "#d6d9df", "Travel": "#606d80", "Eat": "#c83d3d",
-               "Rest": "#73a5df", "Sleep": "#335db5", "Read": "#ce8200", "Company": "#178574"}
+               "Rest": "#73a5df", "Sleep": "#335db5", "Read": "#ce8200", "Company": "#178574", "Walk": "#a15dc0"}
+EXTRA_COLORS = ("#ce8200", "#936229", "#a15dc0")
 
 
 def curves(output: Path) -> None:
@@ -106,29 +107,34 @@ def timeline(data: dict[str, Any], start: float, end: float, output: Path) -> No
                                      if activity.value == mode else h * exp(-dt / data["recovery_ticks"])
                                      for h, activity in zip(hab, ACTIVITIES)))
     pressures = np.array([model.pressures(n, tuple(data["weights"])) for n in needs])
-    for i, (name, color) in enumerate(zip(NEEDS, NEED_COLORS)):
+    names = data.get("need_names", NEEDS)
+    present = data.get("present", (True,)*len(names))
+    for i, (name, color) in enumerate(zip(names, (*NEED_COLORS, *EXTRA_COLORS))):
+        if not present[i]:
+            continue
         need_ax.plot(times, np.array(needs)[:, i], color=color, label=name, linewidth=1.2)
         pressure_ax.plot(times, pressures[:, i], color=color, linewidth=1.2)
     need_ax.set(ylabel="Need magnitude", ylim=(-.025, 1.025))
     need_ax.axhline(.8, color="#888888", linestyle="--", linewidth=.8)
-    need_ax.legend(loc="lower center", bbox_to_anchor=(.5, 1.01), ncol=4, fontsize=9)
-    pressure_ax.set(ylabel="Weighted need\n(original)" if model == ORIGINAL else "Weighted marginal\nurgency (w·dD/dn)", ylim=(0, None))
+    need_ax.legend(loc="lower center", bbox_to_anchor=(.5, 1.01), ncol=min(6,sum(present)), fontsize=9)
+    pressure_ax.set(ylabel="Weighted need\n(original)" if model.name == "original" else "Weighted marginal\nurgency (w·dD/dn)", ylim=(0, None))
     if hab_ax is not None:
         for i, activity in enumerate(ACTIVITIES):
             hab_ax.plot(times, np.array(habituation)[:, i], color=MODE_COLORS[activity.value],
                         label=activity.value, linewidth=1.2)
         hab_ax.set(ylabel="Habituation", ylim=(-.025, 1.025))
         hab_ax.legend(loc="lower center", bbox_to_anchor=(.5, 1.01), ncol=5, fontsize=8)
+    mode_colors = {name: color for name, color in MODE_COLORS.items() if name != "Walk" or "variant" in data}
     mode_runs = runs(segments, start, end, 6)
     travel_runs = runs([s for s in segments if s[6] == "Travel"], start, end, 7)
-    for mode, color in MODE_COLORS.items():
+    for mode, color in mode_colors.items():
         mode_ax.broken_barh([(a, b-a) for a, b, label in mode_runs if label == mode],
                             (1, .8), facecolors=color, linewidth=0)
         mode_ax.broken_barh([(a, b-a) for a, b, label in travel_runs if label == mode],
                             (0, .8), facecolors=color, linewidth=0)
     mode_ax.set(yticks=[.4, 1.4], yticklabels=["Travel goal", "Activity"], ylim=(0, 1.8))
-    mode_ax.legend(handles=[Patch(color=c, label=m) for m, c in MODE_COLORS.items()],
-                   loc="lower center", bbox_to_anchor=(.5, 1.01), ncol=7, fontsize=8)
+    mode_ax.legend(handles=[Patch(color=c, label=m) for m, c in mode_colors.items()],
+                   loc="lower center", bbox_to_anchor=(.5, 1.01), ncol=len(mode_colors), fontsize=8)
     decisions = [d for d in data["decisions"] if start <= d["tick"] / MOVE_TICKS <= end]
     chosen_times = [d["tick"] / MOVE_TICKS for d in decisions]
     chosen = [d["alternatives"][0] for d in decisions]
@@ -156,7 +162,8 @@ def timeline(data: dict[str, Any], start: float, end: float, output: Path) -> No
     for ax in axes:
         ax.grid(axis="x", alpha=.18)
         ax.spines[["top", "right"]].set_visible(False)
-    fig.suptitle(f"{data['person']} · seed {data['seed']}, floor {data['floor']} · "
+    variant = f"{data['variant']} · " if "variant" in data else ""
+    fig.suptitle(f"{data['person']} · seed {data['seed']}, floor {data['floor']} · {variant}"
                  f"{data['scoring']} / {data['habituation']} · {start:g}–{end:g} movement units")
     fig.savefig(output, dpi=145)
     plt.close(fig)
@@ -164,6 +171,8 @@ def timeline(data: dict[str, Any], start: float, end: float, output: Path) -> No
 
 def print_decisions(data: dict[str, Any], start: float, end: float) -> None:
     """Print actual ranked decisions and actual start/completion/abandon events."""
+    if "need_names" in data:
+        print("Benefit order: " + " / ".join(data["need_names"]))
     records = [(d["tick"], "decision", d) for d in data["decisions"]]
     records.extend((event[0], "event", event) for event in data["events"])
     def ordering(record: tuple[int, str, Any]) -> tuple[int, int]:
@@ -180,10 +189,13 @@ def print_decisions(data: dict[str, Any], start: float, end: float) -> None:
             continue
         print(f"{tick/MOVE_TICKS:8.2f}  Decision in room {record['room']}  needs={record['needs']}")
         for i, candidate in enumerate(record["alternatives"]):
+            benefit_label = "benefits" if "need_names" in data else "H/F/B/L"
             details = " / ".join(f"{v:.3f}" for v in candidate["benefits"])
             print(f"  {'*' if i == 0 else ' '} {candidate['activity']:8} {candidate['target'] or '':24} "
                   f"room {str(candidate['destination_room']):>3}  U={candidate['utility']:+.3f} "
-                  f"travel={candidate['travel_cost']:.3f}  effect={candidate['effectiveness']:.3f}  H/F/B/L={details}")
+                  f"travel={candidate['travel_cost']:.3f}  effect={candidate['effectiveness']:.3f}  {benefit_label}={details}"
+                  + (f"  exercise={candidate['exercise_benefit']:.3f}  curiosity={candidate['curiosity_benefit']:.3f}"
+                     if "exercise_benefit" in candidate else ""))
 
 
 def main() -> None:

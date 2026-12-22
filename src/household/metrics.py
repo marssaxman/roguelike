@@ -80,7 +80,7 @@ class PersonMetrics:
     changed_choices: int = 0
     changed_activity_choices: int = 0
 
-    def report(self, ticks: int) -> dict[str, object]:
+    def report(self, ticks: int, names: tuple[str, ...] = NEEDS, present: tuple[bool, ...] = (True,)*4) -> dict[str, object]:
         return {
             "mode_ticks": dict(self.mode_ticks), "room_ticks": dict(self.room_ticks),
             "room_visits": dict(self.room_visits), "selections": dict(self.selections),
@@ -92,7 +92,7 @@ class PersonMetrics:
             "needs": {name: {"average": round(self.need_integrals[i] / max(1, ticks) / NEED_SCALE, 6),
                              "maximum": self.need_maxima[i] / NEED_SCALE,
                              "severe_ticks": round(self.severe_ticks[i], 3)}
-                      for i, name in enumerate(NEEDS)},
+                      for i, name in enumerate(names) if present[i]},
         }
 
     def variation_report(self) -> dict[str, object]:
@@ -111,7 +111,7 @@ class PersonMetrics:
                 streak = 1
             longest = max(longest, streak)
             if activity in last_ticks:
-                intervals[activity].append(tick - last_ticks[activity])
+                intervals.setdefault(activity, []).append(tick - last_ticks[activity])
             last_ticks[activity] = tick
             previous = activity
         diversity = exp(-sum((count / total) * log(count / total) for count in counts.values())) if total else 0.

@@ -147,7 +147,7 @@ class HouseholdCoreTests(TestCase):
         occupied = {p for item in scene.furnished.placements for p in occupied_tiles(item.site)}
         self.assertFalse(env.walkable & occupied)
         self.assertEqual(env.walkable, scene.furnished.architecture.walkable - occupied)
-        self.assertEqual(set(o.activity for o in env.opportunities), set(Activity) - {Activity.COMPANY})
+        self.assertEqual(set(o.activity for o in env.opportunities), set(Activity) - {Activity.COMPANY, Activity.WALK})
         for option in env.opportunities:
             self.assertIn(option.position, env.seats if option.seated else env.walkable)
         first = Simulation(env, make_people(env,42,8,6))

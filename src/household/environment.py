@@ -18,6 +18,7 @@ class Activity(str, Enum):
     SLEEP = "Sleep"
     READ = "Read"
     COMPANY = "Company"
+    WALK = "Walk"
 
 
 CARDINAL = ((-1, 0), (0, -1), (0, 1), (1, 0))
@@ -57,6 +58,20 @@ class Environment:
     seats: frozenset[Position]
     opportunities: tuple[Opportunity, ...]
     room_at: dict[Position, int]
+
+    @cached_property
+    def room_destinations(self) -> dict[int, tuple[Position, ...]]:
+        rooms: dict[int, list[Position]] = {}
+        for p in sorted(self.walkable):
+            room = self.room_at.get(p, 0)
+            if room:
+                rooms.setdefault(room, []).append(p)
+        destinations = {}
+        for room, points in rooms.items():
+            cx = sum(p[0] for p in points) / len(points)
+            cy = sum(p[1] for p in points) / len(points)
+            destinations[room] = tuple(sorted(points, key=lambda p: ((p[0]-cx)**2+(p[1]-cy)**2, p))[:3])
+        return destinations
 
     @cached_property
     def neighbors(self) -> dict[Position, tuple[Position, ...]]:

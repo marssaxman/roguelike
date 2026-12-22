@@ -19,11 +19,12 @@ from art_pack import BUNDLED, Frame, load_atlas
 from furniture_art import furniture_frames
 from generation_seeds import GenerationSeeds, Stream, parse_seed
 from household.decision import MOVE_TICKS, NEEDS, TRAVEL_COST, contributions
-from household.discomfort import ORIGINAL, SCORING, Scoring
+from household.discomfort import ORIGINAL, SCORING, URGENCY, Scoring
 from household.environment import Scene, generate_scene
 from household.habituation import ACTIVITIES, BASELINE, CONFIGURATIONS, HabituationConfig
 from household.simulation import Inhabitant, Simulation, make_people
 from household.poses import ResidentPose, resident_poses
+from household.motivation import Variant, VARIANTS, room_novelty
 from map_painter import MaterialTile, paint_terrain
 from maze.basemap import Position, Tile
 from maze.create import TOWER_STORIES
@@ -101,7 +102,7 @@ class Button:
 
 class Lab:
     def __init__(self, window: Window, canvas: Canvas, seed: int, floor: int, population: int,
-                 config: HabituationConfig = BASELINE, scoring: Scoring = ORIGINAL) -> None:
+                 config: HabituationConfig = BASELINE, scoring: Scoring = ORIGINAL, variant: Variant | None = None) -> None:
         self.window = window
         self.canvas = canvas
         self.seed = seed
@@ -109,6 +110,8 @@ class Lab:
         self.population = population
         self.config = config
         self.scoring = scoring
+        self.variant = variant
+        self.show_novelty = False
         self.seed_text = str(seed)
         self.focus = False
         self.replace_text = False
@@ -132,7 +135,8 @@ class Lab:
 
     def build(self, seed: int, floor: int) -> tuple[Scene, Simulation, Texture]:
         scene = generate_scene(seed, floor)
-        simulation = Simulation(scene.environment, make_people(scene.environment, seed, floor, self.population), self.config, self.scoring)
+        simulation = Simulation(scene.environment, make_people(scene.environment, seed, floor, self.population), self.config, self.scoring,
+                                variant=self.variant, profile_seed=(seed, floor))
         return scene, simulation, self.texture(floor_image(scene))
 
     def fit(self) -> None:
@@ -181,7 +185,18 @@ class Lab:
         self.playing = False
         self.simulation = Simulation(self.scene.environment,
                                      make_people(self.scene.environment, self.seed, self.floor, self.population),
-                                     self.config, self.scoring)
+                                     self.config, self.scoring, variant=self.variant, profile_seed=(self.seed, self.floor))
+
+    def change_variant(self) -> None:
+        names = ("legacy", *VARIANTS)
+        name = self.variant.name if self.variant else "legacy"
+        self.variant = VARIANTS.get(names[(names.index(name)+1) % len(names)])
+        self.config = CONFIGURATIONS[self.variant.habituation] if self.variant else BASELINE
+        self.scoring = URGENCY if self.variant else ORIGINAL
+        self.playing = False
+        self.simulation = Simulation(self.scene.environment,
+                                     make_people(self.scene.environment, self.seed, self.floor, self.population),
+                                     self.config, self.scoring, variant=self.variant, profile_seed=(self.seed, self.floor))
 
     def change_scoring(self) -> None:
         names = tuple(SCORING)
@@ -189,7 +204,7 @@ class Lab:
         self.playing = False
         self.simulation = Simulation(self.scene.environment,
                                      make_people(self.scene.environment, self.seed, self.floor, self.population),
-                                     self.config, self.scoring)
+                                     self.config, self.scoring, variant=self.variant, profile_seed=(self.seed, self.floor))
 
     def toggle_play(self) -> None:
         self.playing = not self.playing
@@ -206,6 +221,9 @@ class Lab:
 
     def toggle_path(self) -> None:
         self.show_path = not self.show_path
+
+    def toggle_novelty(self) -> None:
+        self.show_novelty = not self.show_novelty
 
     def tick(self, seconds: float) -> bool:
         if not self.playing:
@@ -244,6 +262,16 @@ class Lab:
         cell = self.view.cell
         c.renderer.copy(self.floor_texture, dest=(ox, oy, width * cell, height * cell))
         person = self.person
+        if self.show_novelty and self.variant:
+            env = self.scene.environment
+            for room, data in self.scene.furnished.architecture.analysis.rooms.items():
+                n = room_novelty(person, room, self.simulation.time, env)
+                color = (round(45 + 200*n), round(95 + 92*n), round(190 - 125*n))
+                for tile in data.tiles:
+                    c.translucent(self.view.tile_rect(tile), color)
+                if cell >= 13 and room in env.room_destinations:
+                    x, y = self.center(env.room_destinations[room][0])
+                    c.label(f"{room}: {n:.2f}", x, y, TEXT, 12, center=True)
         poses = resident_poses(self.scene.furnished.rooms, self.simulation.people)
         if self.show_path and person.plan is not None and poses[person.id].sprite == "standing":
             path = [person.position, *person.path]
@@ -276,6 +304,8 @@ class Lab:
         if goal is None:
             return "No destination"
         name = self.simulation.people[goal.companion].name if goal.companion is not None else goal.label
+        if goal.activity.value == "Walk":
+            name = f"room {self.scene.environment.room_at.get(goal.position,0)}"
         return f"{goal.activity.value} · {name} at {goal.position}"
 
     def draw_inspector(self, x: int, y: int, width: int, height: int) -> None:
@@ -308,8 +338,10 @@ class Lab:
         y += 23
         c.label("Need                  Level     Rate/step   Wt     Pressure", left, y, MUTED, 12)
         y += 20
-        for name, value, rate, weight, pressure in zip(
-                NEEDS, person.needs, person.growth, person.weights, self.scoring.pressures(person.needs, person.weights)):
+        for i, (name, value, rate, weight, pressure) in enumerate(zip(
+                person.need_names, person.needs, person.growth, person.weights, self.simulation.scoring.pressures(person.needs, person.weights))):
+            if not person.present[i]:
+                continue
             c.label(name, left, y, TEXT, 13)
             c.fill((left+91, y+3, 60, 13), INSET)
             c.fill((left+91, y+3, 60*value, 13), GOLD if value >= .8 else self.color(person.id))
@@ -317,9 +349,13 @@ class Lab:
             c.label(f"{rate/10000:.4f}", left+199, y, MUTED, 12)
             c.label(f"{weight:.2f}", left+258, y, MUTED, 12)
             c.label(f"{pressure:.2f}", left+310, y, TEXT, 13)
-            y += 21
+            y += 18 if self.variant else 21
         c.label("Pressure: weighted marginal discomfort" if self.scoring != ORIGINAL else "Pressure: original weighted need", left, y, MUTED, 11)
         y += 18
+        if self.variant and self.variant.specific:
+            absent = [name for i, name in enumerate(person.need_names) if not person.present[i] and name != "Boredom"]
+            c.label(f"Curiosity {person.curiosity_strength:.2f} · absent: {', '.join(absent) or 'none'}", left, y, MUTED, 11)
+            y += 15
         c.label("Habituation by activity", left, y, TEXT, 14)
         y += 22
         for index, (activity, value) in enumerate(zip(ACTIVITIES, person.habituation.values_at(self.simulation.time, self.config))):
@@ -328,7 +364,7 @@ class Lab:
             c.fill((column, y+18, 57, 8), INSET)
             c.fill((column, y+18, 57*value, 8), GOLD)
             c.label(f"{value:.2f}", column, y+29, TEXT, 12)
-        y += 53
+        y += 48 if self.variant else 53
         c.label("Last decision · best available per activity", left, y, TEXT, 14)
         y += 22
         if person.decision is not None:
@@ -340,9 +376,17 @@ class Lab:
             y += 17
             chosen = person.decision.chosen
             if chosen.opportunity is not None:
-                benefits = contributions(person.decision.needs, person.weights, chosen.opportunity,
-                                         chosen.effectiveness, self.scoring)
-                c.label("Benefits H/F/B/L: " + " / ".join(f"{b:.3f}" for b in benefits), left, y, TEXT, 12)
+                benefits = chosen.benefits or contributions(person.decision.needs, person.weights, chosen.opportunity,
+                                                           chosen.effectiveness, self.scoring)
+                if self.variant:
+                    c.label(f"Activity {sum(benefits):+.3f}  Exercise {chosen.exercise:+.3f}  Novelty {chosen.curiosity:+.3f}",
+                            left, y, TEXT, 12)
+                    if any(benefits):
+                        y += 14
+                        c.label(" ".join(f"{name[:3]} {value:.2f}" for name,value in zip(person.need_names,benefits) if value > 0),
+                                left,y,MUTED,11,max_width=width-24)
+                else:
+                    c.label("Benefits H/F/B/L: " + " / ".join(f"{b:.3f}" for b in benefits), left, y, TEXT, 12)
                 y += 16
                 c.label(f"Travel −{chosen.steps*TRAVEL_COST:.3f}  =  {chosen.utility:+.3f}", left, y, TEXT, 12)
             else:
@@ -357,6 +401,8 @@ class Lab:
                     label = "Idle"
                 else:
                     target = self.simulation.people[goal.companion].name if goal.companion is not None else goal.label
+                    if goal.activity.value == "Walk":
+                        target = f"room {self.scene.environment.room_at.get(goal.position,0)}"
                     label = f"{goal.activity.value}: {target}"
                 c.label(label, left, y, GOLD if index == 0 else TEXT, 12, max_width=width-180)
                 c.label(f"{alternative.utility:+.3f} / {alternative.baseline_utility:+.3f}  {alternative.steps:2d}m", x+width-166, y, GOLD if index == 0 else MUTED, 12)
@@ -371,7 +417,8 @@ class Lab:
         self.buttons.clear()
         c.fill((0, 0, width, height), BG)
         c.label("Household Lab", 12, 7, TEXT, 22)
-        c.label(f"{self.simulation.time/MOVE_TICKS:,.1f} movement units   ·   {self.simulation.actions:,} events", 200, 12, MUTED, 14)
+        c.label(f"{self.simulation.time/MOVE_TICKS:,.1f} movement units   ·   {self.simulation.actions:,} events", 200, 12, MUTED, 14, max_width=width-740)
+        self.button((width-535, 5, 164, 29), f"{self.variant.name if self.variant else 'legacy'} (V)", self.change_variant, active=self.variant is not None)
         self.button((width-365, 5, 140, 29), f"{self.scoring.name} (U)", self.change_scoring, active=self.scoring != ORIGINAL)
         self.button((width-219, 5, 206, 29), f"{self.config.name}  (H)", self.change_configuration, active=self.config.enabled)
         self.button((12, 38, 88, 29), "Pause" if self.playing else "Play", self.toggle_play, active=self.playing)
@@ -388,6 +435,8 @@ class Lab:
         self.button((793, 38, 30, 29), "−", partial(self.change_floor, -1))
         c.label(f"Floor {self.floor}", 829, 44, TEXT, 14)
         self.button((902, 38, 30, 29), "+", partial(self.change_floor, 1))
+        if self.variant:
+            self.button((938,38,104,29), "Novelty (N)", self.toggle_novelty, active=self.show_novelty)
         if self.error:
             c.label(self.error, 12, 69, (255, 125, 132), 12, max_width=width-24)
         sidebar = 390
@@ -447,6 +496,10 @@ class Lab:
             self.fit()
         elif key == events.KeySym.P:
             self.toggle_path()
+        elif key == events.KeySym.V:
+            self.change_variant()
+        elif key == events.KeySym.N:
+            self.toggle_novelty()
         elif key == events.KeySym.U:
             self.change_scoring()
         elif key == events.KeySym.H:
@@ -488,11 +541,11 @@ class Lab:
 
 
 def run_viewer(seed: int, floor: int, population: int, screenshot: Path | None, at: int,
-               config: HabituationConfig = BASELINE, scoring: Scoring = ORIGINAL) -> None:
+               config: HabituationConfig = BASELINE, scoring: Scoring = ORIGINAL, variant: Variant | None = None) -> None:
     window = new_window(1280, 850, title="Household Lab", flags=lib.SDL_WINDOW_RESIZABLE)
     window.min_size = (1050, 780)
     renderer = new_renderer(window, vsync=True)
-    lab = Lab(window, Canvas(renderer), seed, floor, population, config, scoring)
+    lab = Lab(window, Canvas(renderer), seed, floor, population, config, scoring, variant)
     if screenshot is not None:
         lab.simulation.advance_to(at * MOVE_TICKS)
         lab.draw(present=False)

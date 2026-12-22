@@ -66,7 +66,7 @@ class UrgencyMetrics:
         goal = chosen.opportunity
         name = goal.activity.value if goal else "Idle"
         if goal:
-            histograms = self.activity_histograms.setdefault(name, [[0] * 10 for _ in NEEDS])
+            histograms = self.activity_histograms.setdefault(name, [[0] * 10 for _ in decision.needs])
             for histogram, need in zip(histograms, decision.needs):
                 histogram[min(9, int(need * 10))] += 1
         for i in range(2):
@@ -74,7 +74,7 @@ class UrgencyMetrics:
                 continue
             self.severe_choices[i][name] += 1
             nominal, reachable, effective = decision.relief_options[i]
-            if net_relief(goal, growth, i, chosen.effectiveness) >= SUBSTANTIAL:
+            if net_relief(goal, growth, i, 1. if decision.selective else chosen.effectiveness) >= SUBSTANTIAL:
                 reason = "selected_effective"
             elif net_relief(goal, growth, i) >= SUBSTANTIAL:
                 reason = "selected_habituated"
@@ -104,7 +104,7 @@ class UrgencyMetrics:
             else:
                 self.ineffective_streak[i] = 0
 
-    def report(self, horizon: int) -> dict[str, object]:
+    def report(self, horizon: int, names: tuple[str, ...] = NEEDS, present: tuple[bool, ...] = (True,)*4) -> dict[str, object]:
         physiological = {}
         for i, name in enumerate(NEEDS[:2]):
             episodes = self.episodes[i]
@@ -124,5 +124,5 @@ class UrgencyMetrics:
                 "ineffective_completions": dict(self.ineffective_completions[i]),
                 "longest_ineffective_streak": self.longest_ineffective_streak[i],
             }
-        return {"maximum_ticks": {name: round(t, 3) for name, t in zip(NEEDS, self.maximum_ticks)},
+        return {"maximum_ticks": {name: round(t, 3) for name, t in zip(names, self.maximum_ticks) if present[names.index(name)]},
                 "selection_need_histograms": self.activity_histograms, "physiological": physiological}

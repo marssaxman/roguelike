@@ -11,7 +11,8 @@ from generation_seeds import parse_seed
 from maze.create import TOWER_STORIES
 from household.report import run_headless
 from household.habituation import BASELINE, CONFIGURATIONS
-from household.discomfort import ORIGINAL, SCORING
+from household.discomfort import ORIGINAL, SCORING, URGENCY
+from household.motivation import VARIANTS
 
 
 def positive_int(value: str) -> int:
@@ -29,6 +30,7 @@ def main() -> None:
     parser.add_argument("--population", type=positive_int, default=6)
     parser.add_argument("--config", choices=CONFIGURATIONS, help="Experiment 2 habituation configuration (default: original baseline)")
     parser.add_argument("--scoring", choices=SCORING, help="Experiment 3 scoring (default: original)")
+    parser.add_argument("--variant", choices=VARIANTS, help="Experiment 4 paired motivation variant")
     parser.add_argument("--trace", type=Path, help="Record one person's exact headless timeline as JSON")
     parser.add_argument("--trace-person", default="Edith", help="Name of person to trace")
     parser.add_argument("--duration", type=positive_int, default=10_000, help="Headless duration in ordinary movement units (100 ticks each)")
@@ -38,14 +40,18 @@ def main() -> None:
     args = parser.parse_args()
     config = CONFIGURATIONS[args.config] if args.config is not None else None
     scoring = SCORING[args.scoring] if args.scoring is not None else None
+    variant = VARIANTS[args.variant] if args.variant else None
+    if variant is not None:
+        config = config or CONFIGURATIONS[variant.habituation]
+        scoring = scoring or URGENCY
     if args.trace and not args.headless:
         parser.error("--trace requires --headless")
     try:
         if args.headless:
-            run_headless(args.seed, args.floor, args.population, args.duration, args.json, config, scoring, args.trace, args.trace_person)
+            run_headless(args.seed, args.floor, args.population, args.duration, args.json, config, scoring, args.trace, args.trace_person, variant)
         else:
             from household.viewer import run_viewer
-            run_viewer(args.seed, args.floor, args.population, args.screenshot, args.at, config or BASELINE, scoring or ORIGINAL)
+            run_viewer(args.seed, args.floor, args.population, args.screenshot, args.at, config or BASELINE, scoring or ORIGINAL, variant)
     except ValueError as exc:
         parser.error(str(exc))
 

@@ -17,6 +17,7 @@ from household.urgency_metrics import SUBSTANTIAL
 from household.environment import Activity, Scene, generate_scene
 from household.habituation import ACTIVITIES, BASELINE, HabituationConfig
 from household.metrics import SELECTION_COLUMNS
+from household.motivation import Variant, NOVELTY_RECOVERY, EXERCISE_RATE
 from household.simulation import Simulation, make_people
 
 
@@ -36,9 +37,9 @@ def report(scene: Scene, simulation: Simulation, *, experiment2: bool = False) -
                             "mode": person.mode, "ready": person.ready,
                             "destination": person.plan.position if person.plan else None,
                             "target": person.plan.label if person.plan else None,
-                            "path": person.path, **metrics.report(simulation.time)})
+                            "path": person.path, **metrics.report(simulation.time, person.need_names, person.present)})
     opportunities = {activity.value: sum(o.activity == activity for o in scene.environment.opportunities)
-                     for activity in Activity if activity is not Activity.COMPANY}
+                     for activity in ACTIVITIES if activity is not Activity.COMPANY}
     rooms = {rid: {"area": len(scene.furnished.architecture.analysis.rooms[rid].tiles),
                    "intentions": room.intended, "realized_capacities": scene.realized[rid].capacities,
                    "objects": len(room.placements),
@@ -80,22 +81,36 @@ def report(scene: Scene, simulation: Simulation, *, experiment2: bool = False) -
         }
         data["experiment2_fingerprint"] = sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     if simulation.diagnostics:
-        people = [{"id": p.id, "name": p.name, **p.urgency_metrics.report(simulation.time)}
+        people = [{"id": p.id, "name": p.name, **p.urgency_metrics.report(simulation.time, p.need_names, p.present)}
                   for p in simulation.people]
         data["experiment3"] = {
             "scoring": simulation.scoring.name,
-            "curves": {name: asdict(curve) for name, curve in zip(NEEDS, simulation.scoring.curves)}
+            "curves": {name: asdict(curve) for name, curve in zip(simulation.people[0].need_names, simulation.scoring.curves)}
                       if simulation.scoring != ORIGINAL else None,
             "substantial_net_relief": SUBSTANTIAL,
             "inhabitants": people,
         }
         data["experiment3_fingerprint"] = sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+    if simulation.variant is not None:
+        reachable = set(scene.environment.room_destinations)
+        variant_parameters = asdict(simulation.variant)
+        if simulation.variant.curiosity_multiplier == 1.:
+            del variant_parameters["curiosity_multiplier"]
+        data["experiment4"] = {
+            "variant": variant_parameters,
+            "need_names": simulation.people[0].need_names,
+            "initial_motivations": simulation.initial_motivations,
+            "novelty_recovery_ticks": NOVELTY_RECOVERY, "exercise_rate": EXERCISE_RATE,
+            "people": [{"id": p.id, "name": p.name, "present": p.present, "last_visits": p.last_visits,
+                        **p.spatial.report(simulation.time, reachable)} for p in simulation.people],
+        }
+        data["experiment4_fingerprint"] = sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     return data
 
 
 def run_headless(seed: int, floor: int, population: int, duration: int, output: Path | None = None,
                  config: HabituationConfig | None = None, scoring: Scoring | None = None,
-                 trace_path: Path | None = None, trace_person: str = "Edith") -> None:
+                 trace_path: Path | None = None, trace_person: str = "Edith", variant: Variant | None = None) -> None:
     started = perf_counter()
     scene = generate_scene(seed, floor)
     people = make_people(scene.environment, seed, floor, population)
@@ -106,7 +121,7 @@ def run_headless(seed: int, floor: int, population: int, duration: int, output: 
             raise ValueError(f"Unknown trace person {trace_person!r}. Choose from {', '.join(p.name for p in people)}.")
         trace = Trace(matches[0])
     simulation = Simulation(scene.environment, people, config or BASELINE, scoring or ORIGINAL,
-                            diagnostics=scoring is not None, trace=trace)
+                            diagnostics=scoring is not None, trace=trace, variant=variant, profile_seed=(seed, floor))
     generation_seconds = perf_counter() - started
     started = perf_counter()
     simulation.advance_to(duration * MOVE_TICKS)
@@ -132,12 +147,20 @@ def run_headless(seed: int, floor: int, population: int, duration: int, output: 
     for person in simulation.people:
         modes.update(person.metrics.mode_ticks)
     print("Time allocation (% of person-time):", ", ".join(f"{name} {100*ticks/total:.1f}%" for name, ticks in sorted(modes.items())))
-    print("Name           Mean needs (H/F/B/L)    Max needs            Severe %              Company %")
+    if variant is not None:
+        print("Name           Active motivations: mean (maximum, severe %) | Company %")
+    else:
+        print("Name           Mean needs (H/F/B/L)    Max needs            Severe %              Company %")
     for person in simulation.people:
         m = person.metrics
         average = [value / max(1, simulation.time) / NEED_SCALE for value in m.need_integrals]
         maxima = [value / NEED_SCALE for value in m.need_maxima]
         severe = [value * 100 / max(1, simulation.time) for value in m.severe_ticks]
+        if variant is not None:
+            details = ", ".join(f"{name} {average[i]:.2f} ({maxima[i]:.2f}, {severe[i]:.1f}%)"
+                                for i,name in enumerate(person.need_names) if person.present[i])
+            print(f"{person.name:<14} {details} | {100*m.company_ticks/max(1, simulation.time):.1f}%")
+            continue
         print(f"{person.name:<14} {' '.join(f'{v:.2f}' for v in average):<23} "
               f"{' '.join(f'{v:.2f}' for v in maxima):<20} {' '.join(f'{v:5.1f}' for v in severe):<23} "
               f"{100*m.company_ticks/max(1, simulation.time):6.1f}")
@@ -145,7 +168,7 @@ def run_headless(seed: int, floor: int, population: int, duration: int, output: 
           f"blocked moves {sum(p.metrics.blocked_moves for p in simulation.people):,}, "
           f"failed routes {sum(p.metrics.failed_routes for p in simulation.people):,}")
     print("Selections/completions/abandonments:")
-    for activity in Activity:
+    for activity in (Activity if variant is not None else ACTIVITIES):
         name = activity.value
         print(f"  {name:<9} {sum(p.metrics.selections[name] for p in simulation.people):5d} / "
               f"{sum(p.metrics.completions[name] for p in simulation.people):5d} / "
@@ -156,6 +179,8 @@ def run_headless(seed: int, floor: int, population: int, duration: int, output: 
         print("Experiment 2 fingerprint:", data["experiment2_fingerprint"])
     if scoring is not None:
         print(f"Scoring {scoring.name} | Experiment 3 fingerprint: {data['experiment3_fingerprint']}")
+    if variant is not None:
+        print("Experiment 4 fingerprint:", data["experiment4_fingerprint"])
     if output is not None:
         output.write_text(json.dumps(data, indent=2 if config is None else None, sort_keys=True) + "\n")
         print(f"Wrote {output}")
