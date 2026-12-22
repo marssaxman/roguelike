@@ -23,6 +23,7 @@ from household.discomfort import ORIGINAL, SCORING, Scoring
 from household.environment import Scene, generate_scene
 from household.habituation import ACTIVITIES, BASELINE, CONFIGURATIONS, HabituationConfig
 from household.simulation import Inhabitant, Simulation, make_people
+from household.poses import ResidentPose, resident_poses
 from map_painter import MaterialTile, paint_terrain
 from maze.basemap import Position, Tile
 from maze.create import TOWER_STORIES
@@ -47,6 +48,23 @@ def frame_image(frame: Frame, warm: bool = False) -> Image.Image:
     if frame.flip_x:
         pixels = pixels[:, ::-1]
     return Image.fromarray(pixels)
+
+
+def resident_images() -> dict[str, Image.Image]:
+    standing = frame_image(BUNDLED.sprite(SpriteId.PLAYER).frames[0])
+    # Keep the head and torso intact and shorten the legs into a seated pose.
+    seated = Image.new("RGBA", (16, 14))
+    seated.alpha_composite(standing.crop((0, 0, 16, 12)))
+    seated.alpha_composite(standing.crop((0, 12, 16, 16)).resize((16, 2), Image.Resampling.NEAREST), (0, 12))
+    return {
+        "standing": standing,
+        "seated": seated,
+        "seated east": seated.transpose(Image.Transpose.FLIP_LEFT_RIGHT),
+        "sleep north": standing,
+        "sleep south": standing.transpose(Image.Transpose.ROTATE_180),
+        "sleep west": standing.transpose(Image.Transpose.ROTATE_90),
+        "sleep east": standing.transpose(Image.Transpose.ROTATE_270),
+    }
 
 
 def material_image(tile: MaterialTile) -> Image.Image:
@@ -102,7 +120,7 @@ class Lab:
         self.buttons: list[Button] = []
         self.error = ""
         self.view = Viewport((0, 0, 1, 1), (0, 0, 1, 1))
-        self.person_texture = self.texture(frame_image(BUNDLED.sprite(SpriteId.PLAYER).frames[0]))
+        self.person_textures = {name: self.texture(image) for name, image in resident_images().items()}
         self.scene, self.simulation, self.floor_texture = self.build(seed, floor)
         self.fit()
 
@@ -211,6 +229,12 @@ class Lab:
         x, y, w, h = self.view.tile_rect(point)
         return x + w / 2, y + h / 2
 
+    def display_rect(self, pose: ResidentPose) -> Rect:
+        x, y, w, h = pose.bounds
+        ox, oy = self.view.origin
+        cell = self.view.cell
+        return ox + x * cell, oy + y * cell, w * cell, h * cell
+
     def draw_map(self) -> None:
         c = self.canvas
         c.clip(self.view.rect)
@@ -220,18 +244,22 @@ class Lab:
         cell = self.view.cell
         c.renderer.copy(self.floor_texture, dest=(ox, oy, width * cell, height * cell))
         person = self.person
-        if self.show_path and person.plan is not None:
+        poses = resident_poses(self.scene.furnished.rooms, self.simulation.people)
+        if self.show_path and person.plan is not None and poses[person.id].sprite == "standing":
             path = [person.position, *person.path]
             for first, second in zip(path, path[1:]):
                 c.line(self.center(first), self.center(second), GOLD)
             x, y, w, h = self.view.tile_rect(person.plan.position)
             c.outline((x+1, y+1, max(1,w-2), max(1,h-2)), GOLD)
         for resident in self.simulation.people:
-            rect = self.view.tile_rect(resident.position)
+            pose = poses[resident.id]
+            rect = self.display_rect(pose)
             tint = self.color(resident.id)
-            c.translucent(rect, tint)
-            self.person_texture.color_mod = tint
-            c.renderer.copy(self.person_texture, dest=rect)
+            if pose.sprite == "standing":
+                c.translucent(rect, tint)
+            texture = self.person_textures[pose.sprite]
+            texture.color_mod = tint
+            c.renderer.copy(texture, dest=rect)
             c.outline(rect, tint)
             if resident.id == self.selected:
                 x, y, w, h = rect
@@ -239,6 +267,8 @@ class Lab:
             if cell >= 28:
                 x, y, w, h = rect
                 c.label(str(resident.id + 1), x+w-3, y-10, tint, 13, center=True)
+                if pose.sprite.startswith("sleep"):
+                    c.label("z", x+w-6, y+2, TEXT, 12, center=True)
         c.clip(None)
 
     def target_label(self, person: Inhabitant) -> str:
@@ -384,9 +414,11 @@ class Lab:
             if contains(button.rect, point):
                 button.action()
                 return
-        tile = self.view.pick(*point)
-        for person in self.simulation.people:
-            if person.position == tile:
+        if not contains(self.view.rect, point):
+            return
+        poses = resident_poses(self.scene.furnished.rooms, self.simulation.people)
+        for person in reversed(self.simulation.people):
+            if contains(self.display_rect(poses[person.id]), point):
                 self.selected = person.id
                 return
 
