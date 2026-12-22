@@ -10,10 +10,12 @@ from furnishing import FURNISHING_REVISION
 from generation_seeds import GENERATOR_REVISION
 from household.decision import MOVE_TICKS, NEED_SCALE
 from household.environment import Activity, Scene, generate_scene
+from household.habituation import ACTIVITIES, BASELINE, HabituationConfig
+from household.metrics import SELECTION_COLUMNS
 from household.simulation import Simulation, make_people
 
 
-def report(scene: Scene, simulation: Simulation) -> dict[str, object]:
+def report(scene: Scene, simulation: Simulation, *, experiment2: bool = False) -> dict[str, object]:
     totals: dict[str, Counter[str]] = {field: Counter() for field in
                                       ("mode_ticks", "selections", "completions", "abandonments", "furnishing_ticks")}
     inhabitants = []
@@ -53,21 +55,43 @@ def report(scene: Scene, simulation: Simulation) -> dict[str, object]:
         "recent_events": list(simulation.events),
     }
     data["fingerprint"] = sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+    if experiment2 or simulation.config.enabled:
+        config = simulation.config
+        room_ticks: Counter[int] = Counter()
+        for person in simulation.people:
+            room_ticks.update(person.metrics.room_ticks)
+        total = max(1, simulation.time * len(simulation.people))
+        data["experiment2"] = {
+            "configuration": config.name, "rise_ticks": config.rise_ticks, "recovery_ticks": config.recovery_ticks,
+            "strengths": {a.value: strength for a, strength in zip(ACTIVITIES, config.strengths)},
+            "activity_order": [a.value for a in ACTIVITIES], "selection_columns": SELECTION_COLUMNS,
+            "initial_people_columns": ("id", "name", "position", "levels_millionths", "growth_per_tick", "weights"),
+            "initial_people": simulation.initial_people,
+            "initial_population_fingerprint": sha256(json.dumps(simulation.initial_people).encode()).hexdigest(),
+            "room_concentration": [[room, round(ticks / total, 8)] for room, ticks in room_ticks.most_common() if room],
+            "inhabitants": [{"id": p.id, "name": p.name,
+                             "habituation": [round(v, 8) for v in p.habituation.values_at(simulation.time, config)],
+                             **p.metrics.variation_report()} for p in simulation.people],
+        }
+        data["experiment2_fingerprint"] = sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     return data
 
 
-def run_headless(seed: int, floor: int, population: int, duration: int, output: Path | None = None) -> None:
+def run_headless(seed: int, floor: int, population: int, duration: int, output: Path | None = None,
+                 config: HabituationConfig | None = None) -> None:
     started = perf_counter()
     scene = generate_scene(seed, floor)
-    simulation = Simulation(scene.environment, make_people(scene.environment, seed, floor, population))
+    simulation = Simulation(scene.environment, make_people(scene.environment, seed, floor, population), config or BASELINE)
     generation_seconds = perf_counter() - started
     started = perf_counter()
     simulation.advance_to(duration * MOVE_TICKS)
     elapsed = perf_counter() - started
-    data = report(scene, simulation)
+    data = report(scene, simulation, experiment2=config is not None)
     data.update(generation_seconds=generation_seconds, simulation_seconds=elapsed)
     total = max(1, simulation.time * population)
     print(f"Household Lab | seed {seed} floor {floor} | {population} inhabitants | {duration:,} movement units")
+    if config is not None:
+        print(f"Configuration {config.name} | rise {config.rise_ticks} ticks, recovery {config.recovery_ticks} ticks")
     print(f"{len(scene.furnished.rooms)} rooms, {len(scene.furnished.placements)} furnishings, "
           f"{len(scene.environment.walkable)} clear cells")
     print("Candidate positions:", data["candidate_positions"], "Missing:", data["missing_activities"])
@@ -95,6 +119,8 @@ def run_headless(seed: int, floor: int, population: int, duration: int, output: 
               f"{sum(p.metrics.abandonments[name] for p in simulation.people):5d}")
     print(f"{simulation.actions:,} actor events in {elapsed:.3f}s (generation {generation_seconds:.3f}s)")
     print("Fingerprint:", data["fingerprint"])
+    if config is not None:
+        print("Experiment 2 fingerprint:", data["experiment2_fingerprint"])
     if output is not None:
-        output.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        output.write_text(json.dumps(data, indent=2 if config is None else None, sort_keys=True) + "\n")
         print(f"Wrote {output}")

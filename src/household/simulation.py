@@ -1,4 +1,4 @@
-"""Deterministic event clock and inhabitants for Household Lab experiment one."""
+"""Deterministic event clock and inhabitants for Household Lab."""
 
 from collections import Counter, deque
 from dataclasses import dataclass, field
@@ -9,7 +9,8 @@ import numpy as np
 from household.decision import (BASE_GROWTH, IDLE_TICKS, MAX_BLOCKED_ATTEMPTS, MOVE_TICKS,
                                 NEED_SCALE, PASSIVE_COMPANY_RATE, RULES, TRAVEL_GRACE_STEPS, Decision, decide)
 from household.environment import Activity, Environment, Opportunity
-from household.metrics import PersonMetrics, integrate_need
+from household.habituation import BASELINE, Habituation, HabituationConfig
+from household.metrics import PersonMetrics, Selection, integrate_need
 from maze.basemap import Position
 
 NAMES = ("Ada", "Basil", "Celia", "Dorian", "Edith", "Felix", "Greta", "Hugh", "Iris", "Jasper", "Kit", "Lucy")
@@ -32,6 +33,9 @@ class Inhabitant:
     decision: Decision | None = None
     decision_tick: int = 0
     metrics: PersonMetrics = field(default_factory=PersonMetrics)
+    habituation: Habituation = field(default_factory=Habituation)
+    activity_started: int = 0
+    relief_blocks: tuple[tuple[int, ...], ...] = ()
 
     @property
     def needs(self) -> tuple[float, ...]:
@@ -53,13 +57,15 @@ def make_people(environment: Environment, seed: int, floor: int, population: int
 
 
 class Simulation:
-    def __init__(self, environment: Environment, people: list[Inhabitant]) -> None:
+    def __init__(self, environment: Environment, people: list[Inhabitant], config: HabituationConfig = BASELINE) -> None:
         if not people or [p.id for p in people] != list(range(len(people))):
             raise ValueError("Inhabitants require consecutive identities.")
         if len({p.position for p in people}) != len(people) or any(p.position not in environment.walkable for p in people):
             raise ValueError("Inhabitants must start on distinct clear floor tiles.")
         self.environment = environment
         self.people = people
+        self.config = config
+        self.initial_people = [(p.id, p.name, p.position, tuple(p.levels), p.growth, p.weights) for p in people]
         self.time = 0
         self.actions = 0
         self.queue = [(p.ready, p.id) for p in people]
@@ -78,6 +84,33 @@ class Simulation:
         return any(other is not person and self.environment.near(person.position, other.position)
                    for other in self.people)
 
+    def _integrate_needs(self, person: Inhabitant, rates: list[int], elapsed: int) -> None:
+        metrics = person.metrics
+        for i, rate in enumerate(rates):
+            end, integral, severe = integrate_need(person.levels[i], rate, elapsed)
+            person.levels[i] = end
+            metrics.need_integrals[i] += integral
+            metrics.need_maxima[i] = max(metrics.need_maxima[i], end)
+            metrics.severe_ticks[i] += severe
+
+    def _relieve_needs(self, person: Inhabitant, goal: Opportunity, rates: list[int], tick: int) -> None:
+        if not person.relief_blocks:
+            # Original fixed-point path, including activities with zero strength.
+            rule = RULES[goal.activity]
+            for i, relief in enumerate(rule.satisfaction):
+                rates[i] -= round(relief * goal.quality * NEED_SCALE / rule.duration)
+            self._integrate_needs(person, rates, tick - self.time)
+            return
+        # Block boundaries are tied to activity start, never to another actor's
+        # ready time or a viewer frame. Rates are fixed integer millionths/tick.
+        now = self.time
+        while now < tick:
+            block = (now - person.activity_started) // MOVE_TICKS
+            end = min(tick, person.activity_started + (block + 1) * MOVE_TICKS)
+            net = [rate - relief for rate, relief in zip(rates, person.relief_blocks[block])]
+            self._integrate_needs(person, net, end - now)
+            now = end
+
     def _advance_clock(self, tick: int) -> None:
         elapsed = tick - self.time
         if not elapsed:
@@ -91,23 +124,29 @@ class Simulation:
                 metrics.company_ticks += elapsed
             goal = person.plan
             if goal is not None and person.mode == goal.activity.value:
-                rule = RULES[goal.activity]
                 if goal.activity is not Activity.COMPANY or together:
-                    for i, relief in enumerate(rule.satisfaction):
-                        rates[i] -= round(relief * goal.quality * NEED_SCALE / rule.duration)
+                    self._relieve_needs(person, goal, rates, tick)
+                else:
+                    self._integrate_needs(person, rates, elapsed)
                 if goal.kind is not None:
                     metrics.furnishing_ticks[goal.kind.value] += elapsed
-            for i, rate in enumerate(rates):
-                end, integral, severe = integrate_need(person.levels[i], rate, elapsed)
-                person.levels[i] = end
-                metrics.need_integrals[i] += integral
-                metrics.need_maxima[i] = max(metrics.need_maxima[i], end)
-                metrics.severe_ticks[i] += severe
+            else:
+                self._integrate_needs(person, rates, elapsed)
             metrics.mode_ticks[person.mode] += elapsed
             metrics.room_ticks[self.environment.room_at.get(person.position, 0)] += elapsed
         self.time = tick
 
     def _schedule(self, person: Inhabitant, duration: int, mode: str) -> None:
+        goal = person.plan
+        activity = goal.activity if goal is not None and mode == goal.activity.value else None
+        person.habituation.transition(activity, self.time, self.config)
+        person.relief_blocks = ()
+        if activity is not None and goal is not None and self.config.strength(activity):
+            person.activity_started = self.time
+            factors = person.habituation.relief_factors(activity, self.time, duration, MOVE_TICKS, self.config)
+            relief = RULES[activity].satisfaction
+            person.relief_blocks = tuple(tuple(round(amount * goal.quality * NEED_SCALE / duration * effect)
+                                               for amount in relief) for effect in factors)
         person.mode = mode
         person.ready = self.time + duration
         heappush(self.queue, (person.ready, person.id))
@@ -125,19 +164,28 @@ class Simulation:
         self._idle(person)
 
     def _choose(self, person: Inhabitant) -> None:
-        decision, path = decide(person, self.people, self.environment)
+        decision, path = decide(person, self.people, self.environment, self.config, self.time)
         person.decision = decision
         person.decision_tick = self.time
         person.metrics.decisions += 1
         person.metrics.unavailable_options += decision.unavailable
         person.metrics.unreachable_options += decision.unreachable
         goal = decision.chosen.opportunity
+        baseline_goal = decision.baseline_chosen.opportunity
+        if goal != baseline_goal:
+            person.metrics.changed_choices += 1
+        if (goal.activity if goal else None) != (baseline_goal.activity if baseline_goal else None):
+            person.metrics.changed_activity_choices += 1
         person.plan = goal
         person.path = path
         person.blocked_attempts = 0
         person.travel_deadline = self.time + (2 * len(path) + TRAVEL_GRACE_STEPS) * MOVE_TICKS
         if goal is not None:
             person.metrics.selections[goal.activity.value] += 1
+            person.metrics.selection_history.append(Selection(
+                self.time, goal.activity, goal.position, goal.label, person.needs,
+                person.habituation.values_at(self.time, self.config), decision.chosen.effectiveness,
+                decision.chosen.utility, decision.chosen.baseline_utility))
             self.log(person, f"seeks {goal.activity.value.lower()} at {goal.label} {goal.position}")
 
     def _travel(self, person: Inhabitant, goal: Opportunity) -> None:
@@ -188,6 +236,7 @@ class Simulation:
             self._abandon(person, "company moved away")
         else:
             self.log(person, f"starts {goal.activity.value.lower()} at {goal.label}")
+            person.metrics.activity_starts.append((self.time, goal.activity))
             self._schedule(person, RULES[goal.activity].duration, goal.activity.value)
 
     def advance_to(self, tick: int, *, max_events: int | None = None) -> None:

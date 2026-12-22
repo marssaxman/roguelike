@@ -2,10 +2,45 @@
 
 from collections import Counter
 from dataclasses import dataclass, field
+from math import exp, log
+from statistics import median
 
 from household.decision import NEED_SCALE, NEEDS
+from household.habituation import ACTIVITIES, ACTIVITY_INDEX
+from household.environment import Activity
+from maze.basemap import Position
 
 SEVERE = 800_000
+
+
+@dataclass(frozen=True)
+class Selection:
+    tick: int
+    activity: Activity
+    destination: Position
+    target: str
+    needs: tuple[float, ...]
+    habituation: tuple[float, ...]
+    effectiveness: float
+    utility: float
+    baseline_utility: float
+
+    def row(self) -> list[object]:
+        return [self.tick, self.activity.value, self.destination, self.target, self.needs,
+                tuple(round(value, 8) for value in self.habituation), round(self.effectiveness, 8),
+                round(self.utility, 8), round(self.baseline_utility, 8)]
+
+
+SELECTION_COLUMNS = ("tick", "activity", "destination", "target", "needs", "habituation",
+                     "effectiveness", "utility", "baseline_utility")
+
+
+def interval_summary(intervals: list[int]) -> dict[str, int | float]:
+    ordered = sorted(intervals)
+    if not ordered:
+        return {"count": 0}
+    return {"count": len(ordered), "min": ordered[0], "median": median(ordered),
+            "p90": ordered[(len(ordered) * 9 - 1) // 10], "max": ordered[-1]}
 
 
 def integrate_need(value: int, rate: int, ticks: int) -> tuple[int, float, float]:
@@ -40,6 +75,10 @@ class PersonMetrics:
     unreachable_options: int = 0
     failed_routes: int = 0
     decisions: int = 0
+    selection_history: list[Selection] = field(default_factory=list)
+    activity_starts: list[tuple[int, Activity]] = field(default_factory=list)
+    changed_choices: int = 0
+    changed_activity_choices: int = 0
 
     def report(self, ticks: int) -> dict[str, object]:
         return {
@@ -54,4 +93,43 @@ class PersonMetrics:
                              "maximum": self.need_maxima[i] / NEED_SCALE,
                              "severe_ticks": round(self.severe_ticks[i], 3)}
                       for i, name in enumerate(NEEDS)},
+        }
+
+    def variation_report(self) -> dict[str, object]:
+        counts = Counter(activity for _, activity in self.activity_starts)
+        total = len(self.activity_starts)
+        repeats: Counter[str] = Counter()
+        intervals: dict[Activity, list[int]] = {a: [] for a in ACTIVITIES}
+        last_ticks: dict[Activity, int] = {}
+        previous: Activity | None = None
+        streak = longest = 0
+        for tick, activity in self.activity_starts:
+            if activity is previous:
+                repeats[activity.value] += 1
+                streak += 1
+            else:
+                streak = 1
+            longest = max(longest, streak)
+            if activity in last_ticks:
+                intervals[activity].append(tick - last_ticks[activity])
+            last_ticks[activity] = tick
+            previous = activity
+        diversity = exp(-sum((count / total) * log(count / total) for count in counts.values())) if total else 0.
+        mean_habituation = {}
+        for activity in ACTIVITIES:
+            selected = [s.habituation[ACTIVITY_INDEX[activity]] for s in self.selection_history if s.activity is activity]
+            if selected:
+                mean_habituation[activity.value] = round(sum(selected) / len(selected), 6)
+        return {
+            "starts": {activity.value: count for activity, count in counts.items()},
+            "distinct_activities": len(counts), "effective_activities": round(diversity, 6),
+            "consecutive_repetitions": dict(repeats), "activity_pairs": max(0, total - 1),
+            "longest_repetition_streak": longest,
+            "repeat_intervals_ticks": {activity.value: interval_summary(values) for activity, values in intervals.items()},
+            "mean_habituation_at_selection": mean_habituation,
+            "room_transitions": max(0, sum(self.room_visits.values()) - 1),
+            "distinct_rooms_visited": sum(room != 0 for room in self.room_visits),
+            "changed_choices": self.changed_choices, "changed_activity_choices": self.changed_activity_choices,
+            "selection_trace": [selection.row() for selection in self.selection_history],
+            "activity_start_trace": [[tick, activity.value] for tick, activity in self.activity_starts],
         }

@@ -20,6 +20,7 @@ from furniture_art import furniture_frames
 from generation_seeds import GenerationSeeds, Stream, parse_seed
 from household.decision import MOVE_TICKS, NEEDS
 from household.environment import Scene, generate_scene
+from household.habituation import ACTIVITIES, BASELINE, CONFIGURATIONS, HabituationConfig
 from household.simulation import Inhabitant, Simulation, make_people
 from map_painter import MaterialTile, paint_terrain
 from maze.basemap import Position, Tile
@@ -80,12 +81,14 @@ class Button:
 
 
 class Lab:
-    def __init__(self, window: Window, canvas: Canvas, seed: int, floor: int, population: int) -> None:
+    def __init__(self, window: Window, canvas: Canvas, seed: int, floor: int, population: int,
+                 config: HabituationConfig = BASELINE) -> None:
         self.window = window
         self.canvas = canvas
         self.seed = seed
         self.floor = floor
         self.population = population
+        self.config = config
         self.seed_text = str(seed)
         self.focus = False
         self.replace_text = False
@@ -109,7 +112,7 @@ class Lab:
 
     def build(self, seed: int, floor: int) -> tuple[Scene, Simulation, Texture]:
         scene = generate_scene(seed, floor)
-        simulation = Simulation(scene.environment, make_people(scene.environment, seed, floor, self.population))
+        simulation = Simulation(scene.environment, make_people(scene.environment, seed, floor, self.population), self.config)
         return scene, simulation, self.texture(floor_image(scene))
 
     def fit(self) -> None:
@@ -150,6 +153,15 @@ class Lab:
         floor = max(1, min(TOWER_STORIES, self.floor + delta))
         if floor != self.floor:
             self.reload(floor)
+
+    def change_configuration(self) -> None:
+        """Restart the paired population on the existing physical floor."""
+        names = tuple(CONFIGURATIONS)
+        self.config = CONFIGURATIONS[names[(names.index(self.config.name) + 1) % len(names)]]
+        self.playing = False
+        self.simulation = Simulation(self.scene.environment,
+                                     make_people(self.scene.environment, self.seed, self.floor, self.population),
+                                     self.config)
 
     def toggle_play(self) -> None:
         self.playing = not self.playing
@@ -265,11 +277,26 @@ class Lab:
             c.label(f"{weight:.2f}", left+306, y, MUTED, 12)
             y += 21
         y += 6
+        c.label("Habituation by activity", left, y, TEXT, 14)
+        y += 22
+        for index, (activity, value) in enumerate(zip(ACTIVITIES, person.habituation.values_at(self.simulation.time, self.config))):
+            column = left + index * (width-24) / len(ACTIVITIES)
+            c.label(f"{activity.value}", column, y, MUTED, 12)
+            c.fill((column, y+18, 57, 8), INSET)
+            c.fill((column, y+18, 57*value, 8), GOLD)
+            c.label(f"{value:.2f}", column, y+29, TEXT, 12)
+        y += 53
         c.label("Last decision · best available per activity", left, y, TEXT, 14)
         y += 22
         if person.decision is not None:
             c.label(f"t={person.decision_tick/MOVE_TICKS:.1f}  |  {person.decision.unavailable} unavailable, {person.decision.unreachable} unreachable", left, y, MUTED, 12, max_width=width-24)
             y += 18
+            baseline = person.decision.baseline_chosen.opportunity
+            baseline_label = baseline.activity.value if baseline else "Idle"
+            c.label(f"Without habituation: {baseline_label} · {person.decision.baseline_chosen.baseline_utility:+.3f}", left, y, MUTED, 12)
+            y += 17
+            c.label("Adjusted / baseline  ·  steps", x+width-178, y, MUTED, 11)
+            y += 16
             for index, alternative in enumerate(person.decision.alternatives):
                 goal = alternative.opportunity
                 if goal is None:
@@ -277,8 +304,8 @@ class Lab:
                 else:
                     target = self.simulation.people[goal.companion].name if goal.companion is not None else goal.label
                     label = f"{goal.activity.value}: {target}"
-                c.label(label, left, y, GOLD if index == 0 else TEXT, 12, max_width=width-110)
-                c.label(f"{alternative.utility:+.3f}  {alternative.steps:2d}m", x+width-92, y, GOLD if index == 0 else MUTED, 12)
+                c.label(label, left, y, GOLD if index == 0 else TEXT, 12, max_width=width-180)
+                c.label(f"{alternative.utility:+.3f} / {alternative.baseline_utility:+.3f}  {alternative.steps:2d}m", x+width-166, y, GOLD if index == 0 else MUTED, 12)
                 y += 17
         else:
             c.label("Waiting for first decision", left, y, MUTED, 13)
@@ -290,7 +317,8 @@ class Lab:
         self.buttons.clear()
         c.fill((0, 0, width, height), BG)
         c.label("Household Lab", 12, 7, TEXT, 22)
-        c.label(f"Experiment 1   ·   {self.simulation.time/MOVE_TICKS:,.1f} movement units   ·   {self.simulation.actions:,} events", 200, 12, MUTED, 14)
+        c.label(f"{self.simulation.time/MOVE_TICKS:,.1f} movement units   ·   {self.simulation.actions:,} events", 200, 12, MUTED, 14)
+        self.button((width-219, 5, 206, 29), f"{self.config.name}  (H)", self.change_configuration, active=self.config.enabled)
         self.button((12, 38, 88, 29), "Pause" if self.playing else "Play", self.toggle_play, active=self.playing)
         self.button((106, 38, 65, 29), "Step", self.single_step)
         self.button((177, 38, 30, 29), "−", partial(self.change_speed, -1))
@@ -362,6 +390,8 @@ class Lab:
             self.fit()
         elif key == events.KeySym.P:
             self.toggle_path()
+        elif key == events.KeySym.H:
+            self.change_configuration()
         elif key == events.KeySym.TAB:
             self.choose_person(self.selected+1)
         elif key == events.KeySym.PAGEUP:
@@ -398,11 +428,12 @@ class Lab:
         return True
 
 
-def run_viewer(seed: int, floor: int, population: int, screenshot: Path | None, at: int) -> None:
+def run_viewer(seed: int, floor: int, population: int, screenshot: Path | None, at: int,
+               config: HabituationConfig = BASELINE) -> None:
     window = new_window(1280, 850, title="Household Lab", flags=lib.SDL_WINDOW_RESIZABLE)
     window.min_size = (1050, 780)
     renderer = new_renderer(window, vsync=True)
-    lab = Lab(window, Canvas(renderer), seed, floor, population)
+    lab = Lab(window, Canvas(renderer), seed, floor, population, config)
     if screenshot is not None:
         lab.simulation.advance_to(at * MOVE_TICKS)
         lab.draw(present=False)
