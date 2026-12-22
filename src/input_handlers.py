@@ -247,7 +247,7 @@ class CharacterScreenEventHandler(AskUserEventHandler):
 
 
 class LevelUpEventHandler(AskUserEventHandler):
-    TITLE = "Level Up"
+    TITLE = "Congratulations! You level up!"
 
     def on_render(self, console: tcod.Console) -> None:
         super().on_render(console)
@@ -262,7 +262,6 @@ class LevelUpEventHandler(AskUserEventHandler):
         y = 1
         _draw_titled_panel(console, x, y, width, height, self.TITLE)
 
-        console.print(x=x + 1, y=1, text="Congratulations! You level up!")
         console.print(x=x + 1, y=2, text="Select an attribute to increase.")
 
         console.print(

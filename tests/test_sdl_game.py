@@ -105,7 +105,7 @@ class SDLGameTests(TestCase):
         engine = new_game(seed=42)
         for handler_type, digest in (
             (CharacterScreenEventHandler, "e05d3bfdad9babf418cded0bbacaa7f836564182fba56ce0f1e560e439971f79"),
-            (LevelUpEventHandler, "2163eefcab2bd28dba011ceb172fa3bcca6733762b77811d0122924e2af5487f"),
+            (LevelUpEventHandler, "bb9eb38deb4ee9ba7ffca7c5ad05a26e7d35241195cb59e861d635cb1e509e90"),
             (HistoryViewer, "d35d778d48844fd267fe5ff9eff04e2773c582a096fb4c479332dff4a0687c6d"),
             (GameOverEventHandler, "3c99ef33b99a7d1f28498ef795dbeb734c5588d4ac5816cd7eababceb7b51b22"),
         ):
