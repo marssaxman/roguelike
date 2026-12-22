@@ -12,7 +12,7 @@ from tempfile import NamedTemporaryFile
 import numpy as np
 
 from art_ids import FloorMaterial, SpriteId, WallMaterial
-from engine import Engine
+from engine import Engine, RunOutcome
 from entity import Actor
 from game_map import GameMap
 from game_world import GameWorld
@@ -20,7 +20,7 @@ from maze.towermap import TowerMap
 
 
 SAVE_FILENAME = "savegame.sav"
-SAVE_VERSION = 2
+SAVE_VERSION = 3
 _MAGIC = b"BOBSAVE\0"
 _HEADER = Struct(">8sH")
 _XZ_MAGIC = b"\xfd7zXZ\0"
@@ -33,9 +33,10 @@ class SaveError(ValueError):
 def load_game(filename: str | Path) -> Engine:
     """Read a versioned save or a compatible unversioned snapshot."""
     data = Path(filename).read_bytes()
+    version = 0
     if data.startswith(_MAGIC) and len(data) >= _HEADER.size:
         _, version = _HEADER.unpack_from(data)
-        if version not in (1, SAVE_VERSION):
+        if version not in (1, 2, SAVE_VERSION):
             raise SaveError(f"Save version {version} is unsupported. This game uses version {SAVE_VERSION}.")
         compressed = data[_HEADER.size:]
     elif data.startswith(_XZ_MAGIC):
@@ -52,14 +53,14 @@ def load_game(filename: str | Path) -> Engine:
         raise SaveError("The compressed save is incomplete or contains trailing data.")
 
     try:
-        return _restore(pickle.loads(payload))
+        return _restore(pickle.loads(payload), version)
     except SaveError:
         raise
     except (pickle.UnpicklingError, EOFError, ImportError, AttributeError, KeyError, TypeError, ValueError) as exc:
         raise SaveError("The saved world could not be read.") from exc
 
 
-def _restore(snapshot: object) -> Engine:
+def _restore(snapshot: object, version: int) -> Engine:
     if not isinstance(snapshot, Engine):
         raise SaveError("The save does not contain a game.")
     engine = snapshot
@@ -100,8 +101,53 @@ def _restore(snapshot: object) -> Engine:
             raise SaveError("The save requires a different art catalog.")
     if world is not None and any(base is not floor.base_map for base, floor in zip(world.base_tower.levels, floors)):
         raise SaveError("The saved tower and its floors disagree.")
+    if version < 3 and not hasattr(engine, "time"):
+        _migrate_clock(engine, floors)
+    _validate_clock(engine, floors)
     engine.update_fov(record_exploration=False)
     return engine
+
+
+def _migrate_clock(engine: Engine, floors: list[GameMap]) -> None:
+    """Old saves were made between rounds, with all living actors ready."""
+    engine.time = 0
+    engine._next_actor_id = 1
+    engine.player.schedule_id = 0
+    engine.player.next_ready = 0
+    for floor in floors:
+        floor.suspended_at = 0
+        actors = [
+            entity for entity in floor.entities
+            if isinstance(entity, Actor) and entity is not engine.player
+        ]
+        for actor in sorted(actors, key=lambda actor: (actor.x, actor.y, actor.name)):
+            actor.next_ready = 0
+            actor.schedule_id = -1
+            if actor.is_alive:
+                actor.schedule_id = engine._next_actor_id
+                engine._next_actor_id += 1
+
+
+def _validate_clock(engine: Engine, floors: list[GameMap]) -> None:
+    if type(engine.time) is not int or engine.time < 0:
+        raise SaveError("The saved game has an invalid simulation time.")
+    if engine.outcome is RunOutcome.IN_PROGRESS and engine.player.next_ready != engine.time:
+        raise SaveError("The saved game is between player decisions.")
+    if type(engine._next_actor_id) is not int or engine._next_actor_id <= 0:
+        raise SaveError("The saved game has an invalid actor identity counter.")
+    identities: set[int] = set()
+    for floor in floors:
+        if type(floor.suspended_at) is not int or not 0 <= floor.suspended_at <= engine.time:
+            raise SaveError("The saved floor has an invalid suspension time.")
+        now = floor.clock_time
+        for actor in floor.actors:
+            if (
+                type(actor.schedule_id) is not int or not 0 <= actor.schedule_id < engine._next_actor_id
+                or actor.schedule_id in identities
+                or type(actor.next_ready) is not int or actor.next_ready < now
+            ):
+                raise SaveError("The saved actor has an invalid schedule.")
+            identities.add(actor.schedule_id)
 
 
 def write_save(engine: Engine, filename: str | Path) -> None:

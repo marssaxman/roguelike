@@ -54,7 +54,10 @@ class GameMap:
         self.base_map = base_map
         shape = base_map.shape
         self.width, self.height = shape
-        self.entities = set(entities)
+        self.suspended_at = engine.time
+        self.entities: set[Entity] = set()
+        for entity in entities:
+            self.add_entity(entity)
         self.floor_plan: FloorPlan | None = None
         self.room_plans: dict[int, RoomPlan] = {}
         self.room_styles: dict[int, RoomStyle] = {}
@@ -114,6 +117,21 @@ class GameMap:
         return self
 
     @property
+    def clock_time(self) -> int:
+        """The time against which actors on this floor measure recovery."""
+        return self.engine.time if self is getattr(self.engine, "game_map", None) else self.suspended_at
+
+    def add_entity(self, entity: Entity) -> None:
+        if isinstance(entity, Actor):
+            if entity.schedule_id < 0:
+                self.engine.register_actor(entity, self)
+            elif entity is not self.engine.player and hasattr(entity, "parent"):
+                # Entity.place can transfer an existing actor between floors.
+                entity.next_ready += self.clock_time - entity.gamemap.clock_time
+        entity.parent = self
+        self.entities.add(entity)
+
+    @property
     def entry_location(self) -> tuple[int, int] | None:
         return self.base_map.entry
 
@@ -123,11 +141,10 @@ class GameMap:
 
     @property
     def actors(self) -> Iterator[Actor]:
-        """Iterate over this map's living actors."""
-        yield from (
-            entity
-            for entity in self.entities
-            if isinstance(entity, Actor) and entity.is_alive
+        """Snapshot living actors in deterministic spatial order."""
+        yield from sorted(
+            (entity for entity in self.entities if isinstance(entity, Actor) and entity.is_alive),
+            key=lambda actor: (actor.x, actor.y, actor.schedule_id),
         )
 
     @property

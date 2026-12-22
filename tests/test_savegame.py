@@ -50,6 +50,8 @@ def _floor_state(game_map: GameMap) -> dict[str, object]:
         "styles": sorted((room, style.floor.value, style.wall.value) for room, style in game_map.room_styles.items()),
         "entities": sorted((entity.name, entity.x, entity.y, entity.appearance.sprite.value)
                            for entity in game_map.entities),
+        "suspended_at": game_map.suspended_at,
+        "schedule": [(actor.schedule_id, actor.next_ready) for actor in game_map.actors],
         "cupboards": sorted(
             (entity.x, entity.y, mechanism.contents is None)
             for entity in game_map.entities if isinstance(entity, Fixture)
@@ -62,6 +64,7 @@ def _run_state(engine: Engine) -> dict[str, object]:
     return {
         "generation": [engine.game_world.seed, engine.game_world.generator_revision, engine.game_world.decoration_variant],
         "floor": engine.game_world.current_floor,
+        "time": engine.time,
         "exterior_door": engine.game_world.base_tower.exterior_door,
         "maps": [_floor_state(floor) for floor in engine.game_world.tower],
         "visible": sha256(engine.game_map.visible.tobytes()).hexdigest(),

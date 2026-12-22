@@ -436,6 +436,33 @@ class SDLGameTests(TestCase):
         np.testing.assert_array_equal(game_map.visible, visible)
         np.testing.assert_array_equal(game_map.explored, explored)
 
+    def test_rendering_and_modal_input_leave_the_game_clock_untouched(self) -> None:
+        engine = new_game(seed=42)
+        main = self.game.handle_event(MainGameEventHandler(engine), key_press(KeySym.PERIOD))
+        assert isinstance(main, MainGameEventHandler)
+        self.assertEqual(engine.time, 100)
+        ready = [(actor.schedule_id, actor.next_ready) for actor in engine.game_map.actors]
+
+        for menu_key, navigation in (
+            (KeySym.E, KeySym.DOWN),
+            (KeySym.SLASH, KeySym.LEFT),
+            (KeySym.V, KeySym.UP),
+            (KeySym.C, KeySym.LSHIFT),
+        ):
+            handler = self.game.handle_event(main, key_press(menu_key))
+            assert isinstance(handler, EventHandler)
+            with patch("game_map.time.monotonic", side_effect=[100.0, 200.0]):
+                self.game.draw(handler, self.console)
+                self.game.toggle_zoom()
+                self.game.draw(handler, self.console)
+            handler = self.game.handle_event(handler, key_press(navigation))
+            assert isinstance(handler, EventHandler)
+            main = self.game.handle_event(handler, key_press(KeySym.ESCAPE))
+            assert isinstance(main, MainGameEventHandler)
+
+        self.assertEqual(engine.time, 100)
+        self.assertEqual([(actor.schedule_id, actor.next_ready) for actor in engine.game_map.actors], ready)
+
     def test_area_outline_tracks_the_map_and_clips_at_the_viewport(self) -> None:
         engine = new_game(seed=78)
         engine.player.place(25, 25)

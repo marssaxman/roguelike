@@ -204,6 +204,40 @@ class TurnResolutionTests(TestCase):
         self.assertEqual((self.player.x, self.player.y), (5, 3))
         self.assertEqual(self.player.fighter.hp, self.player.fighter.max_hp)
 
+    def test_enemy_round_uses_a_snapshot_of_spatial_order(self) -> None:
+        game_map = self.make_map()
+        right = entity_factories.orc.spawn(game_map, 5, 2)
+        middle = entity_factories.orc.spawn(game_map, 4, 2)
+        left = entity_factories.orc.spawn(game_map, 2, 2)
+        handler = self.start_on(game_map, 7, 4)
+        trace: list[str] = []
+
+        def move_middle() -> None:
+            trace.append("middle")
+            middle.place(1, 2)
+
+        assert left.ai and middle.ai and right.ai
+        with (
+            patch.object(left.ai, "perform", side_effect=lambda: trace.append("left")),
+            patch.object(middle.ai, "perform", side_effect=move_middle),
+            patch.object(right.ai, "perform", side_effect=lambda: trace.append("right")),
+        ):
+            self.press(handler, KeySym.PERIOD)
+            self.press(handler, KeySym.PERIOD)
+        self.assertEqual(trace, ["left", "middle", "right", "middle", "left", "right"])
+
+    def test_locked_outside_door_spends_a_turn(self) -> None:
+        game_map = self.make_map()
+        entity_factories.door_outside.spawn(game_map, 5, 4)
+        orc = entity_factories.orc.spawn(game_map, 3, 4)
+        handler = self.start_on(game_map, 4, 4)
+
+        self.press(handler, KeySym.RIGHT)
+
+        self.assertEqual((self.player.x, self.player.y), (4, 4))
+        self.assertLess(self.player.fighter.hp, self.player.fighter.max_hp)
+        self.assertEqual((orc.x, orc.y), (3, 4))
+
     def test_defeat_stops_the_rest_of_the_enemy_turn(self) -> None:
         game_map = self.make_map()
         entity_factories.orc.spawn(game_map, 4, 4)

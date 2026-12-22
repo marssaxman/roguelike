@@ -13,6 +13,7 @@ import exceptions
 from message_log import MessageLog
 import render_functions
 import color
+from actions import ORDINARY_ACTION_TICKS, WaitAction
 
 if TYPE_CHECKING:
     from actions import Action
@@ -41,6 +42,11 @@ class Engine:
         self.player = player
         self.rng = rng
         self._escaped = False
+        self.time = 0
+        self._next_actor_id = 1
+        self._processing_enemy_batch = False
+        player.schedule_id = 0
+        player.next_ready = 0
 
     @property
     def outcome(self) -> RunOutcome:
@@ -53,11 +59,13 @@ class Engine:
     def __getstate__(self) -> dict[str, object]:
         state = vars(self).copy()
         del state["mouse_location"]
+        del state["_processing_enemy_batch"]
         return state
 
     def __setstate__(self, state: dict[str, object]) -> None:
         vars(self).update(state)
         self.mouse_location = (0, 0)
+        self._processing_enemy_batch = False
         if "_escaped" not in state:
             # Older victories cleared the player's AI while leaving their HP intact.
             self._escaped = not self.player.is_alive and self.player.fighter.hp > 0
@@ -72,32 +80,72 @@ class Engine:
         """Resolve a player action and return whether it advanced the turn."""
         if self.outcome is not RunOutcome.IN_PROGRESS:
             return False
+        if action.entity is not self.player or self.player.next_ready != self.time:
+            raise ValueError("The player must be ready to act.")
 
         try:
-            action.perform()
+            duration = action.execute()
         except exceptions.Impossible as exc:
             self.message_log.add_message(exc.args[0], color.impossible)
             return False
 
+        self.player.next_ready = self.time + duration
         if self.outcome is RunOutcome.IN_PROGRESS:
             # Stairs can change the active map. Recompute sight before its actors act.
             self.update_fov()
             self.handle_enemy_turns()
+            if self.outcome is RunOutcome.IN_PROGRESS:
+                self.time = self.player.next_ready
         return True
 
+    def register_actor(self, actor: Actor, floor: GameMap) -> None:
+        """Assign a new actor a persistent identity and initial readiness."""
+        actor.schedule_id = self._next_actor_id
+        self._next_actor_id += 1
+        actor.next_ready = floor.clock_time
+        if floor is getattr(self, "game_map", None) and self._processing_enemy_batch:
+            # An actor created during an enemy batch joins on a later tick.
+            actor.next_ready += ORDINARY_ACTION_TICKS
+
+    def activate_floor(self, floor: GameMap) -> None:
+        """Freeze the old floor and resume the new floor's remaining delays."""
+        previous = getattr(self, "game_map", None)
+        if previous is floor:
+            return
+        if previous is not None:
+            previous.suspended_at = self.time
+        elapsed = self.time - floor.suspended_at
+        for actor in floor.actors:
+            if actor is not self.player:
+                actor.next_ready += elapsed
+        floor.suspended_at = self.time
+        self.game_map = floor
+
     def handle_enemy_turns(self) -> None:
-        enemies = sorted(
-            (actor for actor in self.game_map.actors if actor is not self.player),
-            key=lambda actor: (actor.x, actor.y),
-        )
-        for entity in enemies:
-            if self.outcome is not RunOutcome.IN_PROGRESS:
+        """Advance equal-time batches until the player's next decision."""
+        while self.outcome is RunOutcome.IN_PROGRESS:
+            enemies = [
+                actor for actor in self.game_map.actors
+                if actor is not self.player and actor.next_ready < self.player.next_ready
+            ]
+            if not enemies:
                 return
-            if entity.ai:
-                try:
-                    entity.ai.perform()
-                except exceptions.Impossible:
-                    pass # ignore impossible actions by the AI
+            self.time = min(actor.next_ready for actor in enemies)
+            batch = [actor for actor in enemies if actor.next_ready == self.time]
+            self._processing_enemy_batch = True
+            try:
+                for actor in batch:
+                    if self.outcome is not RunOutcome.IN_PROGRESS:
+                        return
+                    if actor not in self.game_map.entities or actor.ai is None:
+                        continue
+                    try:
+                        duration = actor.ai.execute()
+                    except exceptions.Impossible:
+                        duration = WaitAction(actor).execute()
+                    actor.next_ready = actor.gamemap.clock_time + duration
+            finally:
+                self._processing_enemy_batch = False
 
     def update_fov(self, *, record_exploration: bool = True) -> None:
         """Recompute the visible area based on the player's point of view."""

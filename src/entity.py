@@ -45,8 +45,7 @@ class Entity:
         self.render_order = render_order
         self.mobile = mobile
         if parent:
-            self.parent = parent
-            parent.entities.add(self)
+            parent.add_entity(self)
 
     @property
     def gamemap(self) -> GameMap:
@@ -57,8 +56,9 @@ class Entity:
         clone = copy.deepcopy(self)
         clone.x = x
         clone.y = y
-        clone.parent = gamemap
-        gamemap.entities.add(clone)
+        if isinstance(clone, Actor):
+            clone.schedule_id = -1
+        gamemap.add_entity(clone)
         return clone
 
     def place(self, x: int, y: int, gamemap: Optional[GameMap] = None) -> None:
@@ -69,8 +69,7 @@ class Entity:
             if hasattr(self, "parent"): # possibly uninitialized?
                 if self.parent is self.gamemap:
                     self.gamemap.entities.remove(self)
-            self.parent = gamemap
-            gamemap.entities.add(self)
+            gamemap.add_entity(self)
 
     def distance(self, x: int, y: int) -> float:
         """Return the distance between this entity and the given point."""
@@ -108,6 +107,8 @@ class Actor(Entity):
             mobile=True,
         )
         self.ai: Optional[BaseAI] = ai_cls(self)
+        self.schedule_id = -1
+        self.next_ready = 0
 
         self.equipment: Equipment = equipment
         self.equipment.parent = self
@@ -125,6 +126,10 @@ class Actor(Entity):
     def is_alive(self) -> bool:
         """Returns True as long as this actor can perform actions."""
         return bool(self.ai)
+
+    def action_duration(self, base_ticks: int) -> int:
+        """Adjust an action's base cost for this actor's capabilities."""
+        return base_ticks
 
 
 class Item(Entity):

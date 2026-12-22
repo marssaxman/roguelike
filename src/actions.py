@@ -9,7 +9,13 @@ if TYPE_CHECKING:
     from engine import Engine
     from entity import Actor, Entity, Item
 
+
+ORDINARY_ACTION_TICKS = 100
+
+
 class Action:
+    base_duration = ORDINARY_ACTION_TICKS
+
     def __init__(self, entity: Actor) -> None:
         super().__init__()
         self.entity = entity
@@ -19,11 +25,28 @@ class Action:
         """Return the engine this action belongs to."""
         return self.entity.gamemap.engine
 
-    def perform(self) -> None:
+    def duration(self) -> int:
+        """Cost in simulation ticks, evaluated before applying the action."""
+        return self.entity.action_duration(self.base_duration)
+
+    def execute(self) -> int:
+        """Apply effects and report the recovery duration to the scheduler."""
+        duration = self.duration()
+        if type(duration) is not int or duration <= 0:
+            raise ValueError("Action durations must be positive integer ticks.")
+        delegated_duration = self.perform()
+        if delegated_duration is not None:
+            if type(delegated_duration) is not int or delegated_duration <= 0:
+                raise ValueError("Action durations must be positive integer ticks.")
+            return delegated_duration
+        return duration
+
+    def perform(self) -> int | None:
         """Perform this action with the objects needed to determine its scope.
         `self.engine` is the scope this action is being performed in.
         `self.entity` is the object performing the action.
-        This method must be overridden by Action subclasses.
+        Leaf actions return None. Compound actions return the duration of
+        the delegated action by calling its execute() method.
         """
         raise NotImplementedError()
 
@@ -126,7 +149,7 @@ class ActionWithDirection(Action):
         """Return the actor at this action's destination."""
         return self.engine.game_map.get_actor_at_location(*self.dest_xy)
 
-    def perform(self) -> None:
+    def perform(self) -> int | None:
         raise NotImplementedError()
 
 
@@ -187,15 +210,15 @@ class MovementAction(ActionWithDirection):
 
 
 class BumpAction(ActionWithDirection):
-    def perform(self) -> None:
-        action: Optional[Action] = None
+    def perform(self) -> int:
+        action: Action
         if self.target_actor:
             action = MeleeAction(self.entity, self.dx, self.dy)
         elif self.blocking_entity:
             action = FixtureAction(self.entity, self.dx, self.dy)
         else:
             action = MovementAction(self.entity, self.dx, self.dy)
-        return action.perform() if action else None
+        return action.execute()
 
 class ShootBowAction(ActionWithDirection):
     def perform(self) -> None:

@@ -79,13 +79,15 @@ burglar's half-finished trip.
 | Intended room activities, room-local furniture identity, dimensions, pose and assembly membership, named materials | Wall and movement masks, furniture occupancy index, atlas frames and texture rectangles |
 | Doors, contents, occupants, facing, learned map and defeated residents | Sprite frames, remembered shading and overlays |
 | Inventory, equipment, XP, actor plans, alerts, one-time events and run outcome | HUD, fonts, window dimensions and active pack |
+| Simulation time, actor readiness and identity, floor suspension times | Equal-time scheduling snapshots |
 
 The local save uses a version header followed by a compressed Python object
-snapshot. Version 2 stores the generated castle and its changes including
-physical furnishing records for every floor, independent of artwork.
-The reader accepts version 1 and compatible unversioned snapshots as the
-worlds they already contain. Old fixtures and room plans continue to load.
-Changes to serialized classes may need a migration for older snapshots.
+snapshot. Version 3 adds the [game clock](game-clock.md) to the generated
+castle and physical furnishing records introduced in version 2.
+The reader accepts versions 1 and 2 and compatible unversioned snapshots
+as the worlds they already contain. Older saves without clock data start
+with all living actors ready at tick zero. Old fixtures and room plans
+continue to load.
 
 The writer reads and validates a temporary file in the same directory before
 atomically replacing the previous save. Continue reports unsupported versions

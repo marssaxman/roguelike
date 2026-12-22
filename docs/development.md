@@ -61,6 +61,9 @@ and tcod types. It allows missing
 type information from older supported Pillow releases.
 [Pillow 10.3 release notes](https://pillow.readthedocs.io/en/stable/releasenotes/10.3.0.html#type-hints)
 
+The [game clock design](game-clock.md) documents action costs, actor
+readiness, ordering, floor suspension and save migration.
+
 ## Reproduce and inspect a castle
 
 New Game prints the tower seed and records it in the message history. Seeds

@@ -51,7 +51,7 @@ class GameWorld:
         assert game_map.entry_location is not None
         x, y = game_map.entry_location
         self.engine.player.place(x, y, game_map)
-        self.engine.game_map = game_map
+        self.engine.activate_floor(game_map)
         self.current_floor = 1
 
     def go_to_next_level(self) -> None:
@@ -60,7 +60,7 @@ class GameWorld:
         # that's why we add 1 to the `floor` parameter instead of incrementing
         # `current_floor` before calling `generate_dungeon`.
         game_map = self.tower[self.current_floor]
-        self.engine.game_map = game_map
+        self.engine.activate_floor(game_map)
         assert game_map.entry_location
         x, y = game_map.entry_location
         self.engine.player.place(x, y, game_map)
@@ -69,7 +69,7 @@ class GameWorld:
     def go_to_prev_level(self) -> None:
         self.current_floor -= 1
         game_map = self.tower[self.current_floor-1]
-        self.engine.game_map = game_map
+        self.engine.activate_floor(game_map)
         assert game_map.exit_location
         x, y = game_map.exit_location
         self.engine.player.place(x, y, game_map)
