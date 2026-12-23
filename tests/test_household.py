@@ -1,4 +1,4 @@
-"""Production residents, physical affordances, readiness and warm-up."""
+"""Production residents, physical affordances, readiness and floor suspension."""
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,7 +18,7 @@ from game_map import GameMap
 from household.ai import HouseholdAI
 from household.environment import Environment, Opportunity, Routes, environment, legal_approaches
 from household.motivation import Activity, Capability, CAT, CAT_PERSONALITY, HUMANOID, Need, PROFILES, NEED_SCALE
-from household.population import CAST, HOUSE_CAT, WARMUP_TICKS, create_resident
+from household.population import CAST, HOUSE_CAT, create_resident
 from maze.basemap import BaseMap, Tile
 from savegame import load_game
 from setup_game import new_game
@@ -222,96 +222,85 @@ class HouseholdTests(TestCase):
         self.assertEqual(ai.age, 500)
         self.assertEqual(ai.levels[Need.HUNGER], growth * 500)
 
-    def test_warmup_does_not_touch_player_or_monsters_and_runs_once(self) -> None:
-        floor = self.make_floor()
-        resident = create_resident(floor, (2, 3), CAST[0], HUMANOID, PROFILES[0], self.rng)
-        monster = entity_factories.orc.spawn(floor, 6, 2)
-        player = self.engine.player
-        previous = self.engine.rng.bit_generator.state
-        hp = player.fighter.hp
-        inventory = list(player.inventory.items)
-        messages = list(self.engine.message_log.messages)
-        self.engine.warm_household(floor, WARMUP_TICKS)
-        ai = controller(resident)
-        self.assertEqual(ai.age, WARMUP_TICKS)
-        self.assertGreaterEqual(resident.next_ready, 0)
-        self.assertEqual((monster.x, monster.y, monster.next_ready), (6, 2, 0))
-        self.assertEqual(self.engine.time, 0)
-        self.assertEqual((player.x, player.y, player.next_ready), (1, 1, 0))
-        self.assertIs(player.gamemap, self.floor)
-        self.assertEqual(player.fighter.hp, hp)
-        self.assertEqual(player.inventory.items, inventory)
-        self.assertEqual(self.engine.message_log.messages, messages)
-        self.assertFalse(floor.combat_effects)
-        self.assertEqual(self.engine.rng.bit_generator.state, previous)
-        result = resident_state(floor)
-        self.engine.warm_household(floor, WARMUP_TICKS)
-        self.assertEqual(resident_state(floor), result)
-
-
 class GeneratedHouseholdTests(TestCase):
-    def test_first_arrival_matches_eager_warmup_after_save_and_nonzero_clock(self) -> None:
+    def test_first_visits_and_returns_preserve_state_after_save(self) -> None:
         for seed, demo in ((42, 8), (78, None)):
             with self.subTest(seed=seed, demo=demo):
-                deferred = new_game(seed=seed, household_demo=demo)
-                eager = deepcopy(deferred)
-                eager.update_fov(record_exploration=False)
-                for floor in eager.game_world.tower:
-                    if floor is not eager.game_map:
-                        eager.warm_household(floor, WARMUP_TICKS)
-                for engine in (eager, deferred):
-                    for _ in range(1 if demo else 3):
-                        self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
-                    self.assertGreater(engine.time, 0)
+                engine = new_game(seed=seed, household_demo=demo)
+                initial_floor = engine.game_world.current_floor
+                visited = {initial_floor}
+                for _ in range(1 if demo else 3):
+                    self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
+                self.assertGreater(engine.time, 0)
+                before_save = [resident_state(f) for f in engine.game_world.tower]
+                # Older snapshots could include either value of this obsolete flag.
+                for number, floor in enumerate(engine.game_world.tower, 1):
+                    vars(floor)['household_warmed'] = number in visited
                 with TemporaryDirectory() as tmp:
                     path = Path(tmp) / 'visit.sav'
-                    deferred.save_as(path)
-                    deferred = load_game(path)
-                    eager.save_as(path)  # C1-shaped save with all households already warmed.
-                    eager = load_game(path)
-                self.assertEqual(resident_state(deferred.game_map), resident_state(eager.game_map))
-                # The first demo visit is downward, the ordinary one upward.
+                    engine.save_as(path)
+                    engine = load_game(path)
+                self.assertEqual([resident_state(f) for f in engine.game_world.tower], before_save)
+                self.assertTrue(all('household_warmed' not in vars(f) for f in engine.game_world.tower))
+                # Exercise first arrivals in either direction, then revisit after time passes.
                 directions = (-1, 1, 1, -1) if demo else (1, 1, -1, -1)
-                visited = {deferred.game_world.current_floor}
-                suspended: dict[int, list[object]] = {}
                 for index, direction in enumerate(directions):
-                    suspended[deferred.game_world.current_floor] = resident_state(deferred.game_map)
-                    destination = deferred.game_world.current_floor + direction
-                    visiting = deferred.game_world.tower[destination - 1]
-                    self.assertEqual(visiting.household_warmed, destination in visited)
-                    for engine in (eager, deferred):
-                        before = engine.time, engine.player.next_ready, engine.player.fighter.hp
-                        rng = deepcopy(engine.rng.bit_generator.state)
+                    destination = engine.game_world.current_floor + direction
+                    visiting = engine.game_world.tower[destination - 1]
+                    state = resident_state(visiting)
+                    before = engine.time, engine.player.next_ready, engine.player.fighter.hp
+                    rng = deepcopy(engine.rng.bit_generator.state)
+                    with patch.object(HouseholdAI, 'perform', autospec=True) as perform:
                         if direction == 1:
                             engine.game_world.go_to_next_level()
                         else:
                             engine.game_world.go_to_prev_level()
-                        self.assertEqual((engine.time, engine.player.next_ready, engine.player.fighter.hp), before)
-                        self.assertEqual(engine.rng.bit_generator.state, rng)
-                        self.assertTrue(engine.game_map.household_warmed)
-                    self.assertEqual(resident_state(deferred.game_map), resident_state(eager.game_map))
-                    if destination in suspended:
-                        self.assertEqual(resident_state(deferred.game_map), suspended[destination])
-                    visited.add(destination)
-                    # Let time pass on a different floor before the return.
-                    if index in (0, 1):
-                        for engine in (eager, deferred):
+                        perform.assert_not_called()
+                    self.assertEqual((engine.time, engine.player.next_ready, engine.player.fighter.hp), before)
+                    self.assertEqual(engine.rng.bit_generator.state, rng)
+                    self.assertEqual(resident_state(engine.game_map), state)
+                    if destination not in visited:
+                        residents = [a for a in visiting.actors if isinstance(a.ai, HouseholdAI)]
+                        self.assertTrue(residents)
+                        self.assertTrue(all(a.next_ready == engine.time and controller(a).age == 0
+                                            for a in residents))
+                        # Each resident is ready for exactly one action on the next ordinary turn.
+                        original = HouseholdAI.perform
+                        with patch.object(HouseholdAI, 'perform', autospec=True, side_effect=original) as perform:
                             self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
-                        self.assertEqual(resident_state(deferred.game_map), resident_state(eager.game_map))
+                        self.assertCountEqual([call.args[0].entity for call in perform.call_args_list], residents)
+                    elif index == 1:
+                        self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
+                    visited.add(destination)
 
     def test_seeded_demo_activities_and_save_resume(self) -> None:
         first = new_game(seed=42, household_demo=8)
         second = new_game(seed=42, household_demo=8)
         self.assertEqual(first.game_world.current_floor, 8)
-        self.assertEqual(resident_state(first.game_map), resident_state(second.game_map))
+        self.assertEqual([resident_state(f) for f in first.game_world.tower],
+                         [resident_state(f) for f in second.game_world.tower])
         self.assertEqual(first.time, 0)
         actors = [a for a in first.game_map.actors if isinstance(a.ai, HouseholdAI)]
         self.assertEqual(len(actors), 9)
         self.assertTrue(any(a.appearance.sprite is SpriteId.CAT for a in actors))
-        self.assertGreater(len({controller(a).mode for a in actors}), 2)
-        self.assertTrue(any(len(controller(a).last_visits) > 1 for a in actors))
-        self.assertTrue(any((a.x, a.y) in first.game_map.furniture_at for a in actors))
-        self.assertTrue(all(controller(a).age == WARMUP_TICKS for a in actors))
+        for floor in first.game_world.tower:
+            occupants = [(a.x, a.y) for a in floor.actors]
+            self.assertEqual(len(occupants), len(set(occupants)))
+            for actor in floor.actors:
+                if not isinstance(actor.ai, HouseholdAI):
+                    continue
+                ai = actor.ai
+                self.assertTrue(floor.walkable[ai.position])
+                self.assertNotIn(ai.position, (floor.entry_location, floor.exit_location))
+                self.assertEqual(ai.room, environment(floor).room_at[ai.position])
+                self.assertEqual(ai.last_visits, {ai.room: 0})
+                self.assertEqual(set(ai.levels), set(ai.appetites))
+                self.assertTrue(all(120_000 <= value <= 780_000 for value in ai.levels.values()))
+                self.assertEqual((ai.age, ai.activity_remaining, ai.pending_ticks, actor.next_ready), (0, 0, 0, 0))
+                self.assertEqual(ai.mode, 'idle')
+                self.assertIsNone(ai.goal)
+                self.assertFalse(ai.path)
+                self.assertFalse(ai.decisions)
         with patch("procgen.populate_household"), patch("procgen.build_environment", return_value=None):
             baseline = new_game(seed=42)
         def monsters(floor: GameMap) -> list[tuple[str, int, int, int]]:
@@ -334,6 +323,8 @@ class GeneratedHouseholdTests(TestCase):
                         break
             self.assertEqual(resident_state(first.game_map), resident_state(restored.game_map))
             self.assertEqual(first.time, restored.time)
+            self.assertGreater(first.time, 0)
+            self.assertTrue(any(controller(a).decisions for a in actors))
 
     def test_cast_sprites_have_two_visible_frames_and_mirroring(self) -> None:
         for role in (*CAST, HOUSE_CAT):

@@ -50,7 +50,7 @@ class GameFurnitureTests(TestCase):
     def test_default_world_matches_direct_furnishing_and_population(self) -> None:
         engine = new_game(seed=42)
         world = engine.game_world
-        self.assertEqual(world.generator_revision, 3)
+        self.assertEqual(world.generator_revision, 4)
         self.assertEqual(len(world.tower), 10)
         populated_furnished_rooms = 0
         for level, game_map in enumerate(world.tower, 1):

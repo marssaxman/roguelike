@@ -106,7 +106,7 @@ class HouseholdAI(BaseAI):
         """Integrate only the elapsed portion of the last scheduled action.
 
         Readiness is rebased by the engine when a floor resumes. The remaining
-        delay therefore also works across floor suspension and warm-up.
+        delay therefore also works across floor suspension and activation.
         """
         remaining = max(0, self.entity.next_ready - self.entity.gamemap.clock_time)
         elapsed = max(0, self.pending_ticks - remaining)

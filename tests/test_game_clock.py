@@ -92,22 +92,12 @@ class GameClockTests(TestCase):
             engine.save_as(path)
             return load_game(path)
 
-    def test_new_game_starts_with_hostile_actors_ready_and_player_first(self) -> None:
-        from household.ai import HouseholdAI
-        from household.population import WARMUP_TICKS
+    def test_new_game_starts_with_all_actors_ready_and_player_first(self) -> None:
         engine = new_game(seed=42)
         self.assertEqual(engine.time, 0)
         actors = [actor for floor in engine.game_world.tower for actor in floor.actors]
         self.assertGreater(len(actors), 1)
-        self.assertEqual({a.next_ready for a in actors if not a.peaceful}, {0})
-        for floor in engine.game_world.tower:
-            self.assertEqual(floor.household_warmed, floor is engine.game_map)
-            for actor in floor.actors:
-                if isinstance(actor.ai, HouseholdAI):
-                    self.assertEqual(actor.ai.age, WARMUP_TICKS if floor is engine.game_map else 0)
-                    self.assertGreaterEqual(actor.next_ready, 0)
-                    if floor is not engine.game_map:
-                        self.assertEqual(actor.next_ready, 0)
+        self.assertEqual({a.next_ready for a in actors}, {0})
         self.assertEqual(len({a.schedule_id for a in actors}), len(actors))
 
     def test_uniform_rounds_and_impossible_actions(self) -> None:

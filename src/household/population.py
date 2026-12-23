@@ -19,7 +19,6 @@ if TYPE_CHECKING:
     from game_map import GameMap
     from numpy.random import Generator
 
-WARMUP_TICKS = 10_000
 AREA_PER_RESIDENT = 110
 MAX_RESIDENTS = 6
 

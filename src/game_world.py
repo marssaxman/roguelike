@@ -1,7 +1,6 @@
 from typing import Tuple
 from engine import Engine
 from generation_seeds import GENERATOR_REVISION, GenerationSeeds, Stream
-from household.population import WARMUP_TICKS
 import maze.create
 from maze.basemap import Position
 from procgen import generate_dungeon
@@ -63,10 +62,6 @@ class GameWorld:
     def _arrive(self, floor: int, position: Position | None) -> None:
         game_map = self.tower[floor - 1]
         assert position is not None
-        # The destination is still suspended. Warm it at its own clock, then
-        # rebase readiness to the player's clock before placing the player.
-        if not game_map.household_warmed and game_map is not getattr(self.engine, "game_map", None):
-            self.engine.warm_household(game_map, WARMUP_TICKS)
         self.engine.activate_floor(game_map)
         self.engine.player.place(*position, game_map)
         self.current_floor = floor

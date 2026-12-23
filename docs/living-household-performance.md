@@ -1,5 +1,10 @@
 # Household performance and idle behavior — Milestone C1.1
 
+This is the historical C1.1 report. [C1.2](living-household.md) removed
+household warm-up entirely, retaining the cached approach optimization.
+The measurements and reproduction instructions below describe the C1.1
+implementation at commit `e398c02`.
+
 ## Implementation
 
 Startup still generates all ten floors, their furnishings, monsters, loot and
@@ -316,9 +321,11 @@ and local occupancy invalidation. No idle scheduling policy was changed.
 - Consider further candidate-scoring and path-field optimization before
   expanding the population. Avoid tuning the simulation just to reduce computation.
 
-## Reproduce and validate
+## Historical reproduction and validation (C1.1)
 
-From the repository directory with the existing virtual environment:
+Use the C1.1 source and its original tools from `e398c02` with the existing
+virtual environment. The maintained C1.2 tools have different benchmark
+options and use ordinary scheduling.
 
 ```sh
 PYTHONHASHSEED=0 venv/bin/python tools/benchmark_household.py --trials 5

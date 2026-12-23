@@ -44,8 +44,6 @@ class MapViewport:
 
 
 class GameMap:
-    household_warmed: bool = False
-
     def __init__(
         self,
         engine: Engine,
@@ -106,6 +104,7 @@ class GameMap:
         # Older snapshots may include presentation fields from the console map.
         state.pop("terrain_graphics", None)
         state.pop("render_origin", None)
+        state.pop("household_warmed", None)
         state.setdefault("floor_plan", None)
         state.setdefault("room_plans", {})
         state.setdefault("room_styles", {})

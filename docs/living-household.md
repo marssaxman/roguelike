@@ -12,8 +12,8 @@ actor scheduler. The research implementation remains on `household-lab`.
 ```
 
 Press N, then Enter. The demonstration starts on the eighth floor with the eight
-suggested humanoid roles and a cat, space permitting. On seed 42, the housekeeper
-is eating and the cook is resting in the player's view immediately upon arrival.
+suggested humanoid roles and a cat, space permitting. The residents begin at
+their generated positions and choose activities as the player acts.
 Point at a creature or use `/` look mode to read its identity and activity. Bump
 a peaceful resident to exchange places when both physical steps are legal. A
 resident on furniture may require Shift-direction, just as an empty furnishing
@@ -32,9 +32,9 @@ For a normal run use `./run.sh --seed 42` as before. On ordinary furnished floor
 there is roughly one resident per 110 unoccupied room tiles, up to six per floor,
 with a 30% chance of a cat occupying the first slot. The summit is excluded from
 ordinary household generation. The population stream is independent of geometry,
-monsters, loot, decoration and the runtime simulation RNG. Generator revision 3
-records the additional generation pass. Older saved worlds retain their existing
-population.
+monsters, loot, decoration and the runtime simulation RNG. Generator revision 4
+identifies the generated resident arrival state without warm-up. Older saved
+worlds retain their existing inhabitants, activities, memories and readiness.
 
 ## Behavior and tuning
 
@@ -85,54 +85,75 @@ both frames and mirroring. The two Cat sheets came from the locally available
 original DawnLike v1.81 distribution, verified against its README, using cell 0
 and the existing DragonDePlatino/DawnBringer CC BY 4.0 attribution.
 
-## Warm-up and performance
+## Initial state and performance (C1.2)
 
-`WARMUP_TICKS` in `src/household/population.py` is 10,000, equivalent to 100
-ordinary movements. All floors are generated during startup with their initial
-residents. On the first arrival at any floor, including a demonstration start,
-the destination runs the same equal-time actor batch scheduler with only
-household controllers eligible. The player has not yet entered the destination
-and hostile actors remain as physical obstructions.
-At the horizon the resident's elapsed need effects are integrated and outstanding
-readiness delays are rebased to the original floor clock. This preserves the
-partly completed actions, physical occupancy, motivations, memories and goals
-without using the player's time, RNG, resources or combat effects. The floor
-activates and receives the player after the warm-up. Each floor warms once on
-its first visit. Save/load retains both warmed floors and unvisited households.
-The environment caches static furniture approaches derived from production
-step rules and rebuilds them with the terrain masks.
+All ten floors generate at startup, including their residents. Residents start
+at their seeded positions with their independently sampled profiles and motivation
+levels, aware of their starting room and ready at the initial floor clock. Their
+first activities and subsequent decisions use the ordinary actor scheduler.
+Entering a previously unvisited floor rebases actor readiness to the current
+player clock. Leaving and returning preserves existing progress and remaining
+delays. Loading an earlier save retains the recorded actor state and discards
+the obsolete warm-up flag.
 
-The [C1.1 performance and idle analysis](living-household-performance.md)
-measured a 35–39% startup improvement and explains the time-weighted idle
-patterns. In the original eager-warm-up C1 measurements, full ten-floor
-generation with residents took approximately
-3.5–5.1 seconds for seeds 78 and 42, compared with 2.0–2.3 seconds with the
-household pass bypassed. The timings include the furnishing and population passes
-and vary with concurrent CPU load. Eleven ordinary floor-8 waits with active
-hostiles and residents took 29 ms in total before the player was defeated.
+Experiment 5 compared arrival states after 0, 5, 10, 25, 50, 100 and 200 ordinary
+movement turns in a blind visual gallery. Zero warm-up was among the preferred
+arrival states on seed 42, floor 8. After 25 movement turns the observed
+configurations were subjectively difficult to distinguish. These were visual
+playtest judgments. Production warm-up was removed in favor of seeded initial
+placement followed by ordinary simulation.
 
-For the longer resident-only checks, existing monsters remained as static
-obstructions. Sampled every 1,000 ticks through another 100,000 ticks after warm-up:
+The environment still caches static legal furniture approaches and movement costs
+derived from production step rules. The cache is rebuilt with terrain masks.
+The [C1.1 performance and idle analysis](living-household-performance.md) is a
+historical record of the prior warm-up lifecycle and its measured behavior.
 
-| Seed / floor | Residents | Observed activity modes | Distinct rooms remembered per resident | Simulation time on this machine |
-| --- | ---: | --- | --- | ---: |
-| 42 / 8 demo | 9 | walking, eating, reading, resting, strolling, idle | 4–8 | 2.5 s |
-| 78 / 1 | 6 | walking, eating, reading, resting, sleeping, strolling, idle | 3–40 | 6.6 s |
-| 14 / 1 | 6 | walking, eating, reading, resting, strolling, idle | 4–34 | 5.8 s |
+| Seed | C1.1 startup | C1.2 startup | C1.1 first visit to floor 2 | C1.2 first visit to floor 2 |
+| --- | ---: | ---: | ---: | ---: |
+| 42 | 2.331 s | 2.189 s | 228.3 ms | 0.098 ms |
+| 78 | 2.027 s | 1.718 s | 141.6 ms | 0.071 ms |
+| 14 | 1.895 s | 1.706 s | 158.3 ms | 0.089 ms |
 
-There were no overlapping living actors or illegal furniture occupancies in these
-samples. On 42/8 four residents occupied furniture at the end of warm-up, and
-480 of 900 resident samples were on furnishing cells in the longer run. The cat
-remembered all eight rooms. On 78/1 the cat was asleep at arrival and visited 40
-rooms during the longer run. The selected floor-8 launcher smoke test confirmed
-visible inspection, F9, and Save/Continue without spending a turn.
+C1.2 values are medians of three runs on this machine through `new_game` and the
+first transition at tick zero, using `PYTHONHASHSEED=0 venv/bin/python tools/benchmark_household.py`. The benchmark also measures
+50 ordinary waits with all actors participating. Seeds, initial resident states
+and population RNG were verified against the C1.1 generator. Actual C1 and C1.1
+saved worlds loaded with identical resident state to their respective original
+loaders and retained that state when entering another floor before another turn.
 
-All 172 tests passed with Python warnings treated as errors, including the
-original combat, clock, save and rendering tests. The type check passed on
-106 source files. The two render reference frames affected by the extra
-residents were updated for generator revision 3. Repeated launcher testing
-also exposed an SDL resource lifetime issue, corrected by explicitly releasing
-the game textures and console atlas before closing their renderer.
+### Early gameplay observations
+
+On the first ordinary wait, all six residents moved on each of seeds 42, 78 and
+14, as did all nine on the seed 42 floor-8 demo. This synchronized first step is
+an effect of residents starting ready together. Their destinations and subsequent
+activity durations vary. By turn 25 on the ordinary starting floors, 4–6
+residents were occupying furniture. On seed 42 two were asleep and four resting.
+At turn 50, residents had visited 2–5 distinct room IDs per resident across the
+three starting floors, with walking, reading, eating, resting and idle modes
+present. All three players retained 30 HP after 50 waits.
+
+On the floor-8 demo, waiting exposed the player to the existing monsters and
+ended in defeat during the eleventh attempted wait. By tick 1,000, one resident
+was reading and one resting, while others were walking or idle. In a separate
+resident-only observation with stationary monsters and the player absent, five
+residents occupied furniture at turn 25 (three resting, two reading, two eating,
+two walking in total). At turn 50, three occupied furniture, and every resident
+had moved and visited 2–4 rooms. There were no overlapping living actors or
+illegal resident occupancies at any sampled turn.
+
+The diagnostic uses the ordinary production scheduler with hostile readiness
+held beyond its observation horizon, entirely within development code. It
+starts immediately by default. The optional `--lead-in-ticks` argument supports
+research comparisons with earlier observations. A 10,000-tick lead-in on
+42/8 reproduced C1.1's subsequent 100,000-tick activity, idle, room, decision
+and per-resident history measurements exactly.
+
+The revised reference renders differ only where residents are initially visible.
+Removing peaceful actors from both C1.1 and C1.2 comparison renders produced
+identical pixels in all twelve map and modal views. The full suite passed 173
+tests with warnings treated as errors, and mypy passed on 106 source files.
+Production code is 33 lines shorter, retaining the shared arrival path and the
+cached furniture approaches.
 
 ## Remaining work
 

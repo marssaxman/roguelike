@@ -26,7 +26,6 @@ from household.ai import HouseholdAI
 from household.environment import Routes, environment
 from household.motivation import (Activity, Capability, ESSENTIAL, IDLE_UTILITY, NEED_SCALE,
                                    Need, PROFILES, RULES)
-from household.population import WARMUP_TICKS
 from maze.basemap import Tile
 from maze.create import TOWER_SHAPE, TOWER_STORIES
 
@@ -147,6 +146,19 @@ def severe_intervals(segments, need):
     return {'ticks': sum(lengths), 'longest': max(lengths, default=0)}
 
 
+def advance_residents(floor, until):
+    """Observe the active floor without a player or scheduled hostile actions."""
+    engine = floor.engine
+    assert engine.game_map is floor and engine.player not in floor.entities
+    # Preserve each excluded actor's relative delay across the observation.
+    for actor in floor.actors:
+        if not isinstance(actor.ai, HouseholdAI):
+            actor.next_ready += until - engine.time
+    engine.player.next_ready = until
+    engine.handle_enemy_turns()
+    engine.time = until
+
+
 class Observation:
     def __init__(self, floor, horizon):
         self.floor = floor
@@ -236,8 +248,7 @@ class Observation:
 
         with (patch.object(HouseholdAI, 'perform', perform), patch.object(HouseholdAI, 'choose', choose),
               patch.object(household_ai, 'Routes', self.capture_routes)):
-            self.floor.engine._advance_actors(self.floor, self.end, household_only=True)
-        self.floor.suspended_at = self.end
+            advance_residents(self.floor, self.end)
         for identity, ai in self.actors.items():
             self.finish_interval(identity, self.end)
             ai.sync()
@@ -308,23 +319,29 @@ class Observation:
                     unavailable_activity_decisions=dict(availability), residents=residents)
 
 
-def analyze(seed, number, demo, ticks):
+def analyze(seed, number, demo, ticks, lead_in=0):
     seeds = GenerationSeeds(seed)
     engine = Engine(deepcopy(entity_factories.player), seeds.rng(Stream.SIMULATION))
     engine.game_world = GameWorld(engine=engine, seeds=seeds, map_shape=TOWER_SHAPE,
                                  tower_floors=TOWER_STORIES, household_demo=number if demo else None)
     floor = engine.game_world.tower[number-1]
-    engine.warm_household(floor, WARMUP_TICKS)
-    assert engine.player not in floor.entities and not hasattr(engine, 'game_map')
-    before = [(a.schedule_id, a.x, a.y, a.next_ready) for a in floor.actors if not isinstance(a.ai, HouseholdAI)]
+    engine.activate_floor(floor)
+    if lead_in:
+        advance_residents(floor, lead_in)
+        for actor in floor.actors:
+            if isinstance(actor.ai, HouseholdAI):
+                actor.ai.sync()
+    before = [(a.schedule_id, a.x, a.y, a.next_ready - engine.time)
+              for a in floor.actors if not isinstance(a.ai, HouseholdAI)]
     observation = Observation(floor, ticks)
     start = perf_counter()
     observation.run()
     seconds = perf_counter() - start
-    after = [(a.schedule_id, a.x, a.y, a.next_ready) for a in floor.actors if not isinstance(a.ai, HouseholdAI)]
+    after = [(a.schedule_id, a.x, a.y, a.next_ready - engine.time)
+             for a in floor.actors if not isinstance(a.ai, HouseholdAI)]
     assert before == after
-    assert engine.time == 0
-    return dict(seed=seed, floor=number, demo=demo, elapsed_ticks=ticks, diagnostic_seconds=seconds,
+    assert engine.time == lead_in + ticks
+    return dict(seed=seed, floor=number, demo=demo, lead_in_ticks=lead_in, elapsed_ticks=ticks, diagnostic_seconds=seconds,
                 **observation.summary())
 
 
@@ -333,10 +350,13 @@ def main():
     parser.add_argument('--case', nargs=2, type=int, metavar=('SEED', 'FLOOR'))
     parser.add_argument('--demo', action='store_true', help='use the demonstration population for --case')
     parser.add_argument('--ticks', type=int, default=100_000)
+    parser.add_argument('--lead-in-ticks', type=int, default=0, help='optional resident observation lead-in')
     args = parser.parse_args()
+    if args.ticks <= 0 or args.lead_in_ticks < 0:
+        parser.error('observation must be positive and lead-in nonnegative')
     cases = [(args.case[0], args.case[1], args.demo)] if args.case else CASES
     for case in cases:
-        print(json.dumps(analyze(*case, args.ticks)), flush=True)
+        print(json.dumps(analyze(*case, args.ticks, args.lead_in_ticks)), flush=True)
 
 
 if __name__ == '__main__':

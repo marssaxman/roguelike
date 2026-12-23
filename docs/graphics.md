@@ -193,7 +193,8 @@ SDL caches a cell-to-frame map for the displayed floor. Every cell uses the same
 `./run.sh` draws the map in SDL on the project's minimum tcod version, 21.2.5.
 The renderer draws cached source atlases and uses a transparent tcod overlay
 for the interface. The comparison tests retain reference frames covering the six seed-42 views below, plus the
-entrance and furnished room of seed 78. Current fingerprints cover the furnished generator revision 2.
+entrance and furnished room of seed 78. Current fingerprints cover gameplay
+generator revision 4, including initial household positions.
 
 ## Evidence from the review
 
