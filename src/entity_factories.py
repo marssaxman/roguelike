@@ -1,4 +1,5 @@
-from components.ai import HostileEnemy, Passive, Epic_friend, HostileArcher
+from components.ai import Passive, Epic_friend
+from components.combat import ArcheryCombat, MeleeCombat
 from components import consumable, equippable, mechanism
 from components.equipment import Equipment
 from components.fighter import Fighter
@@ -6,7 +7,7 @@ from components.inventory import Inventory
 from components.level import Level
 from art_ids import SpriteId
 from components.appearance import Appearance
-from entity import Actor, Item, Fixture
+from entity import Actor, CreatureKind, Item, Fixture
 
 
 player = Actor(
@@ -22,7 +23,9 @@ player = Actor(
 orc = Actor(
     appearance=Appearance(SpriteId.ORC),
     name="Orc",
-    ai_cls=HostileEnemy,
+    ai_cls=Passive,
+    combat=MeleeCombat(),
+    hostile_to_player=True,
     equipment=Equipment(),
     fighter=Fighter(hp=10, base_defense=0, base_power=3),
     inventory=Inventory(capacity=0),
@@ -32,7 +35,9 @@ orc = Actor(
 troll=Actor(
     appearance=Appearance(SpriteId.TROLL),
     name="Troll",
-    ai_cls=HostileEnemy,
+    ai_cls=Passive,
+    combat=MeleeCombat(),
+    hostile_to_player=True,
     equipment=Equipment(),
     fighter=Fighter(hp=16, base_defense=0, base_power=4),
     inventory=Inventory(capacity=0),
@@ -42,7 +47,10 @@ troll=Actor(
 rat=Actor(
     appearance=Appearance(SpriteId.RAT),
     name="Rat",
-    ai_cls=HostileEnemy,
+    creature_kind=CreatureKind.RAT,
+    ai_cls=Passive,
+    combat=MeleeCombat(),
+    hostile_to_player=True,
     fighter=Fighter(hp=4, base_defense=0, base_power=3),
     equipment=Equipment(),
     inventory=Inventory(capacity=0),
@@ -52,7 +60,9 @@ rat=Actor(
 archer=Actor(
     appearance=Appearance(SpriteId.ARCHER),
     name="Archer",
-    ai_cls=HostileArcher,
+    ai_cls=Passive,
+    combat=ArcheryCombat(),
+    hostile_to_player=True,
     fighter=Fighter(hp=3, base_defense=0, base_power=2), # This damage is ranged
     equipment=Equipment(),
     inventory=Inventory(capacity=0),
@@ -62,7 +72,9 @@ archer=Actor(
 wizard=Actor(
     appearance=Appearance(SpriteId.WIZARD, tint=(255, 0, 255)),
     name="Wizard",
-    ai_cls=HostileEnemy,
+    ai_cls=Passive,
+    combat=MeleeCombat(),
+    hostile_to_player=True,
     fighter=Fighter(hp=6, base_defense=0, base_power=0), # The power doesn't matter, It's based on the spells she uses.
     equipment=Equipment(),
     inventory=Inventory(capacity=0),
@@ -82,7 +94,10 @@ silly=Actor(
 armored_rat=Actor(
     appearance=Appearance(SpriteId.ARMORED_RAT),
     name="Armored Rat",
-    ai_cls=HostileEnemy,
+    creature_kind=CreatureKind.ARMORED_RAT,
+    ai_cls=Passive,
+    combat=MeleeCombat(),
+    hostile_to_player=True,
     fighter=Fighter(hp=8, base_defense=1, base_power=4),
     equipment=Equipment(),
     inventory=Inventory(capacity=0),
@@ -93,7 +108,9 @@ armored_rat=Actor(
 soldier=Actor(
     appearance=Appearance(SpriteId.SOLDIER),
     name="Soldier",
-    ai_cls=HostileEnemy,
+    ai_cls=Passive,
+    combat=MeleeCombat(),
+    hostile_to_player=True,
     fighter=Fighter(hp=20, base_defense=1, base_power=6),
     equipment=Equipment(),
     inventory=Inventory(capacity=0),
@@ -104,7 +121,9 @@ soldier=Actor(
 giant=Actor(
     appearance=Appearance(SpriteId.GIANT),
     name="Giant",
-    ai_cls=HostileEnemy,
+    ai_cls=Passive,
+    combat=MeleeCombat(),
+    hostile_to_player=True,
     fighter=Fighter(hp=30, base_defense=0, base_power=8),
     equipment=Equipment(),
     inventory=Inventory(capacity=0),

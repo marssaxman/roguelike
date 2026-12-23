@@ -14,7 +14,7 @@ from components.equipment import Equipment
 from components.fighter import Fighter
 from components.inventory import Inventory
 from components.level import Level
-from entity import Actor
+from entity import Actor, CreatureKind
 from generation_seeds import GenerationSeeds, Stream
 from household.ai import HouseholdAI
 from household.casting import (
@@ -123,7 +123,9 @@ def create_resident(floor: GameMap, position: Position, role: Role, appearance: 
                   equipment=Equipment(), fighter=Fighter(hp=10, base_defense=0, base_power=0),
                   inventory=Inventory(capacity=0), level=Level(xp_given=0))
     actor.household_identity = identity
-    actor.peaceful = True
+    if characteristics is CAT:
+        actor.creature_kind = CreatureKind.CAT
+        actor.hostile_kind = CreatureKind.RAT
     actor.place(*position, floor)
     assert isinstance(actor.ai, HouseholdAI)
     actor.ai.configure(characteristics, personality, rng)

@@ -177,9 +177,10 @@ class GameMap:
         if not self.in_bounds(x, y) or not self.visible[x, y]:
             return ""
         at_location = (e for e in self.entities if e.x == x and e.y == y)
-        from household.ai import HouseholdAI
-        names = [f"{entity.name} - {entity.ai.observable_activity}" if isinstance(entity, Actor) and isinstance(entity.ai, HouseholdAI)
-                 else entity.name for entity in at_location]
+        names = []
+        for entity in at_location:
+            household = entity.household_controller if isinstance(entity, Actor) else None
+            names.append(f"{entity.name} - {household.observable_activity}" if household is not None else entity.name)
         furniture = self.furniture_at.get((x, y))
         if furniture is not None:
             names.append(furniture.offering.kind.value)

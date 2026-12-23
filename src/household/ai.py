@@ -139,6 +139,13 @@ class HouseholdAI(BaseAI):
         self.reason = reason
         self.mode = "idle"
 
+    def interrupt(self, mode: str) -> None:
+        """End activity relief and release its reservation at the current tick."""
+        self.sync()
+        self.abandon(mode)
+        self.pending_rates = {need: appetite.growth for need, appetite in self.appetites.items()}
+        self.mode = mode
+
     def displaced(self) -> None:
         """An exchange has interrupted the current activity or journey."""
         self.sync()

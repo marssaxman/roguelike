@@ -46,6 +46,22 @@ placement model. Existing saves keep their previous resident states and cast.
 See [C2 population design and results](living-household-population.md) for the
 complete model, example towers, performance and inspection commands.
 
+## Hostility and ordinary activity (C3.1)
+
+Residents retain their ordinary household AI during an engagement. An actor
+with a combat component can temporarily pursue a visible hostile target and
+then return to its ordinary decisions. Hostility is directional and independent
+of the current target. Existing monsters have their prior initial hostility
+toward the player. A house cat considers an ordinary rat prey, with automatic
+hunting deferred.
+
+Try `./run.sh --seed 42 --hostility-demo 8`. Press N then Enter, wait twice
+with the period key to see the off-duty archer start eating, then F8 to toggle
+hostility. Wait four turns to see a shot, toggle F8 again and wait once to
+see the archer resume eating. F9 displays activity and combat decisions.
+See [Hostility as state](hostility.md) for the architecture, controls and
+behavioral comparisons.
+
 ## Behavior and tuning
 
 The starting point is `household-lab` at `2b34749`, particularly Experiment 4's

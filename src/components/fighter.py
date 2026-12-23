@@ -27,11 +27,14 @@ class Fighter(BaseComponent):
 
     @hp.setter
     def hp(self, value: int) -> None:
+        self._set_hp(value)
+
+    def _set_hp(self, value: int, attacker: Actor | None = None) -> None:
         if value < self._hp:
             self.parent.rest_ticks = 0
         self._hp = max(0, min(value, self.max_hp))
         if self._hp == 0 and self.parent.ai:
-            self.die()
+            self.die(attacker)
 
     @property
     def defense(self) -> int:
@@ -55,7 +58,7 @@ class Fighter(BaseComponent):
         else:
             return 0
 
-    def die(self) -> None:
+    def die(self, attacker: Actor | None = None) -> None:
         if self.engine.player is self.parent:
             death_message = "You are stupid!"
             death_message_color = color.player_die
@@ -65,12 +68,15 @@ class Fighter(BaseComponent):
         self.parent.appearance = Appearance(SpriteId.CORPSE, tint=(191, 0, 0))
         self.parent.blocks_movement = False
         self.parent.ai = None
+        if self.parent.combat is not None:
+            self.parent.combat.clear_target()
         self.parent.name = f"remains of {self.parent.name}"
         self.parent.render_order = RenderOrder.CORPSE
 
         self.engine.message_log.add_message(death_message, death_message_color)
 
-        self.engine.player.level.add_xp(self.parent.level.xp_given)
+        if attacker is self.engine.player and attacker is not self.parent:
+            self.engine.player.level.add_xp(self.parent.level.xp_given)
 
     def heal(self, amount: int) -> int:
         if self.hp == self.max_hp:
@@ -88,5 +94,5 @@ class Fighter(BaseComponent):
         return amount_recovered
 
 
-    def take_damage(self, amount: int) -> None:
-        self.hp -= amount
+    def take_damage(self, amount: int, attacker: Actor | None = None) -> None:
+        self._set_hp(self.hp - amount, attacker)

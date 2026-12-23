@@ -10,7 +10,8 @@ import numpy as np
 from actions import BumpAction, WaitAction
 from art_ids import SpriteId
 from art_pack import BUNDLED, load_atlas
-from components.ai import HostileEnemy, Passive
+from components.ai import Passive
+from components.combat import MeleeCombat
 from engine import Engine
 import entity_factories
 from furnishing import FurnishedRoom, Kind, Placement, Site, SizedOffering
@@ -135,6 +136,7 @@ class HouseholdTests(TestCase):
         self.assertIs(ai.goal.activity, Activity.REST)
         blocker = entity_factories.rat.spawn(self.floor, 3, 3)
         blocker.ai = Passive(blocker)
+        blocker.combat = None
         self.wait(5)
         self.assertNotEqual(ai.position, (3, 3))
         self.assertTrue(ai.goal is None or ai.goal.position != (3, 3))
@@ -197,9 +199,9 @@ class HouseholdTests(TestCase):
         self.assertEqual(resident.position, (2, 3))
         player.place(5, 5)
         enemy = entity_factories.orc.spawn(self.floor, 5, 4)
-        assert isinstance(enemy.ai, HostileEnemy)
+        assert isinstance(enemy.combat, MeleeCombat)
         health = player.fighter.hp
-        enemy.ai.execute()
+        enemy.take_turn()
         self.assertLess(player.fighter.hp, health)
         self.assertEqual(resident.entity.fighter.hp, hp)
 
@@ -403,7 +405,7 @@ class GeneratedHouseholdTests(TestCase):
             baseline = new_game(seed=42)
         def monsters(floor: GameMap) -> list[tuple[str, int, int, int]]:
             return [(a.name, a.x, a.y, a.fighter.hp) for a in floor.actors
-                    if a is not floor.engine.player and not a.peaceful]
+                    if a is not floor.engine.player and a.hostile_toward(floor.engine.player)]
         for populated, original in zip(first.game_world.tower, baseline.game_world.tower):
             # The active player starts on a different floor in the demo.
             self.assertEqual(monsters(populated), monsters(original))

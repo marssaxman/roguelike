@@ -12,7 +12,8 @@ from tcod.event import (
 )
 
 import entity_factories
-from components.ai import ConfusedEnemy, HostileArcher
+from components.ai import ConfusedEnemy
+from components.combat import ArcheryCombat
 from engine import Engine, RunOutcome
 from game_map import GameMap
 from game_world import GameWorld
@@ -131,8 +132,8 @@ class TurnResolutionTests(TestCase):
         game_map = self.make_map()
         rat = entity_factories.rat.spawn(game_map, 3, 3)
         archer = entity_factories.archer.spawn(game_map, 6, 3)
-        assert isinstance(archer.ai, HostileArcher)
-        archer.ai.readybow = 0
+        assert isinstance(archer.combat, ArcheryCombat)
+        archer.combat.readybow = 0
         handler = self.start_on(game_map, 2, 3)
         self.player.fighter.hp = 4
         scroll = deepcopy(entity_factories.Death_Scroll)
@@ -209,6 +210,8 @@ class TurnResolutionTests(TestCase):
         right = entity_factories.orc.spawn(game_map, 5, 2)
         middle = entity_factories.orc.spawn(game_map, 4, 2)
         left = entity_factories.orc.spawn(game_map, 2, 2)
+        for actor in (right, middle, left):
+            actor.combat = None
         handler = self.start_on(game_map, 7, 4)
         trace: list[str] = []
 

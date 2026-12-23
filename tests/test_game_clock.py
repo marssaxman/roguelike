@@ -81,6 +81,8 @@ class GameClockTests(TestCase):
         actor = entity_factories.orc.spawn(floor if floor is not None else self.engine.game_map, x, 8)
         actor.name = name
         actor.ai = RecordingAI(actor, ticks)
+        actor.combat = None
+        actor.clear_hostility_toward(self.player)
         return actor
 
     def wait(self, ticks: int = ORDINARY_ACTION_TICKS) -> None:
@@ -144,6 +146,8 @@ class GameClockTests(TestCase):
         right.place(4, 1)
         below = self.add_actor("below", 1)
         below.place(1, 4)
+        right.become_hostile_toward(self.player)
+        below.become_hostile_toward(self.player)
         self.assertTrue(self.player.inventory.add(deepcopy(entity_factories.Death_Scroll)))
         self.engine.update_fov()
         resumed = self.restore(self.engine)

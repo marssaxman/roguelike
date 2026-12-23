@@ -174,7 +174,7 @@ class MeleeAction(ActionWithDirection):
                 f"{attack_desc} for {damage} hit points.", attack_color
             )
 
-            target.fighter.hp -= damage
+            target.fighter.take_damage(damage, attacker=self.entity)
         else:
             self.engine.message_log.add_message(
                 f"{attack_desc} but missed because they suck", attack_color
@@ -232,21 +232,22 @@ class ExchangeAction(MovementAction):
     """Exchange places with a willing resident using both physical step rules."""
 
     def perform(self) -> None:
-        from household.ai import HouseholdAI
         target = self.target_actor
         floor = self.entity.gamemap
         source = self.entity.x, self.entity.y
-        if (target is None or not target.peaceful or self.step_cost() is None
+        if (target is None or target.hostile_toward(self.entity) or self.entity.hostile_toward(target)
+            or self.step_cost() is None
             or any(e.blocks_movement and e is not self.entity and (e.x, e.y) == source for e in floor.entities)
             or physical.step_ticks(floor, self.dest_xy, source, careful=source in floor.furniture_at,
                                    ordinary_ticks=self.base_duration) is None):
             raise exceptions.Impossible("There isn't room to pass.")
-        if isinstance(target.ai, HouseholdAI):
-            target.ai.sync()
+        household = target.household_controller
+        if household is not None:
+            household.sync()
         self.entity.move(self.dx, self.dy)
         target.move(-self.dx, -self.dy)
-        if isinstance(target.ai, HouseholdAI):
-            target.ai.displaced()
+        if household is not None:
+            household.displaced()
 
 
 class BumpAction(ActionWithDirection):
@@ -258,10 +259,12 @@ class BumpAction(ActionWithDirection):
         action: Action
         target = self.target_actor
         if target:
-            if target.peaceful and self.entity is self.engine.player:
+            if self.entity.hostile_toward(target) or (self.entity is self.engine.player and target.hostile_toward(self.entity)):
+                action = MeleeAction(self.entity, self.dx, self.dy)
+            elif self.entity is self.engine.player:
                 action = ExchangeAction(self.entity, self.dx, self.dy, careful=self.careful)
             else:
-                action = MeleeAction(self.entity, self.dx, self.dy)
+                action = MovementAction(self.entity, self.dx, self.dy, careful=self.careful)
         elif self.blocking_entity:
             action = FixtureAction(self.entity, self.dx, self.dy)
         else:
@@ -280,4 +283,4 @@ class ShootBowAction(ActionWithDirection):
         self.engine.message_log.add_message(
             f"{self.entity.name} shoots {target.name} for {damage} damage!", color.enemy_atk,
         )
-        target.fighter.take_damage(damage)
+        target.fighter.take_damage(damage, attacker=self.entity)

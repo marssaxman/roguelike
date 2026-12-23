@@ -19,6 +19,7 @@ from savegame import SAVE_FILENAME
 from sdl_game import SDLGame
 
 HOUSEHOLD_DEMO_SAVE_FILENAME = "household-demo.sav"
+HOSTILITY_DEMO_SAVE_FILENAME = "hostility-demo.sav"
 
 
 def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
@@ -33,7 +34,7 @@ def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
 
 def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtPack = BUNDLED,
          household_demo: int | None = None, household_debug: bool = False,
-         household_floor: int | None = None) -> None:
+         household_floor: int | None = None, hostility_demo: int | None = None) -> None:
     # SDL emits routine driver and application details during startup.
     lib.SDL_SetLogPriorities(lib.SDL_LOG_PRIORITY_WARN)
 
@@ -44,9 +45,12 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
     config_path = preferences_path()
     preferences = DisplayPreferences.load(config_path)
     tileset = graphics.build_ui_tileset()
-    save_filename = HOUSEHOLD_DEMO_SAVE_FILENAME if household_demo is not None or household_floor is not None else SAVE_FILENAME
+    if hostility_demo is not None:
+        save_filename = HOSTILITY_DEMO_SAVE_FILENAME
+    else:
+        save_filename = HOUSEHOLD_DEMO_SAVE_FILENAME if household_demo is not None or household_floor is not None else SAVE_FILENAME
     menu = setup_game.MainMenu(seed=seed, decoration_variant=decoration_variant, household_demo=household_demo,
-                               household_floor=household_floor, save_filename=save_filename)
+                               household_floor=household_floor, save_filename=save_filename, hostility_demo=hostility_demo)
     handler: input_handlers.BaseEventHandler = menu
 
     # create a terminal window to put the game interface in
@@ -111,12 +115,17 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                                 break
                             continue
                         if isinstance(handler, input_handlers.EventHandler):
+                            if hostility_demo is not None and isinstance(event, tcod.event.KeyDown) and event.sym == tcod.event.KeySym.F8:
+                                if not event.repeat:
+                                    from household.hostility_demo import toggle_archer
+                                    print(toggle_archer(handler.engine), flush=True)
+                                continue
                             if household_debug and isinstance(event, tcod.event.KeyDown) and event.sym == tcod.event.KeySym.F9:
                                 if not event.repeat:
-                                    from household.ai import HouseholdAI
+                                    from household.hostility_demo import describe_actor
                                     for actor in handler.engine.game_map.actors:
-                                        if isinstance(actor.ai, HouseholdAI):
-                                            print(actor.ai.describe_decision(), flush=True)
+                                        if actor.household_controller is not None:
+                                            print(describe_actor(actor), flush=True)
                                 continue
                             if (
                                 isinstance(handler, input_handlers.GameOverEventHandler)
@@ -189,10 +198,13 @@ if __name__ == '__main__':
     household = parser.add_mutually_exclusive_group()
     household.add_argument("--household-demo", type=int, choices=range(1, 11), metavar="FLOOR",
                         help="start on a selected floor with a demonstration household")
+    household.add_argument("--hostility-demo", type=int, choices=range(1, 10), metavar="FLOOR",
+                           help="start with a neutral off-duty archer, F8 toggles hostility")
     household.add_argument("--household-floor", type=int, choices=range(1, 11), metavar="FLOOR",
                            help="start on a selected floor with its naturally generated population")
     parser.add_argument("--household-debug", action="store_true", help="F9 prints resident decisions to the terminal")
     args = parser.parse_args()
     main(seed=args.seed, decoration_variant=args.decoration_variant, household_demo=args.household_demo,
-         household_floor=args.household_floor,
-         household_debug=args.household_debug or args.household_demo is not None or args.household_floor is not None)
+         household_floor=args.household_floor, hostility_demo=args.hostility_demo,
+         household_debug=args.household_debug or args.household_demo is not None or args.household_floor is not None
+         or args.hostility_demo is not None)

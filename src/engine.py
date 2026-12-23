@@ -35,6 +35,7 @@ class Engine:
     message_log: MessageLog
     mouse_location: Tuple[int, int] # map coordinates, not console coordinates
     player: Actor
+    hostility_demo_archer: Actor | None = None
     rng: np.random.Generator
 
     def __init__(self, player: Actor, rng: np.random.Generator):
@@ -126,11 +127,10 @@ class Engine:
 
     def visible_threat(self) -> bool:
         """Current production adversaries, using only player-visible actors."""
-        from components.ai import ConfusedEnemy, HostileArcher, HostileEnemy
 
         return any(
             actor is not self.player and self.game_map.visible[actor.x, actor.y]
-            and isinstance(actor.ai, (HostileEnemy, HostileArcher, ConfusedEnemy))
+            and actor.hostile_toward(self.player)
             for actor in self.game_map.actors
         )
 
@@ -176,7 +176,7 @@ class Engine:
                     if actor not in self.game_map.entities or actor.ai is None:
                         continue
                     try:
-                        duration = actor.ai.execute()
+                        duration = actor.take_turn()
                     except exceptions.Impossible:
                         duration = WaitAction(actor).execute()
                     actor.next_ready = actor.gamemap.clock_time + duration

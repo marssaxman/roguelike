@@ -63,7 +63,7 @@ class ConfusionConsumable(Consumable):
             raise Impossible("You must select an enemy to target.")
         if target is consumer:
             raise Impossible("You cannot confuse yourself!")
-        if target.peaceful:
+        if not target.hostile_toward(consumer) and not consumer.hostile_toward(target):
             raise Impossible("That resident is peaceful.")
 
         self.engine.message_log.add_message(
@@ -121,7 +121,7 @@ class FireballDamageConsumable(Consumable):
                 self.engine.message_log.add_message(
                     f"The {actor.name} is engulfed in a fiery explosion, taking {self.damage} damage!"
                 )
-                actor.fighter.take_damage(self.damage)
+                actor.fighter.take_damage(self.damage, attacker=action.entity)
                 targets_hit = True
 
         if not targets_hit:
@@ -140,7 +140,7 @@ class DeathDamageConsumable(Consumable):
         closest_distance = self.maximum_range + 1.0
 
         for actor in self.engine.game_map.actors:
-            if actor is not consumer and not actor.peaceful and self.parent.gamemap.visible[actor.x, actor.y]:
+            if actor is not consumer and (actor.hostile_toward(consumer) or consumer.hostile_toward(actor)) and self.parent.gamemap.visible[actor.x, actor.y]:
                 distance = consumer.distance(actor.x, actor.y)
 
                 if distance < closest_distance:
@@ -152,7 +152,7 @@ class DeathDamageConsumable(Consumable):
             self.engine.message_log.add_message(
                 f"{self.parent.name} hits {target.name} for {self.damage} damage!", color.player_atk,
             )
-            target.fighter.take_damage(self.damage)
+            target.fighter.take_damage(self.damage, attacker=consumer)
             self.consume()
         else:
             raise Impossible("No enemy is close enough to strike.")

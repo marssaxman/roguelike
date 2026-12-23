@@ -9,7 +9,8 @@ import tcod
 import furniture_movement as physical
 from maze.basemap import Position
 
-from actions import ORDINARY_ACTION_TICKS, Action, BumpAction, MeleeAction, MovementAction, ShootBowAction, WaitAction
+from actions import ORDINARY_ACTION_TICKS, Action, BumpAction, MeleeAction, MovementAction, WaitAction
+import exceptions
 
 if TYPE_CHECKING:
     from entity import Actor
@@ -127,6 +128,9 @@ class ConfusedEnemy(BaseAI):
 
         self.previous_ai = previous_ai
         self.turns_remaining = turns_remaining
+        household = entity.household_controller
+        if household is not None:
+            household.interrupt("confused")
 
     def perform(self) -> int | None:
         # Revert the AI back to the original state if the effect has run its course.
@@ -152,7 +156,10 @@ class ConfusedEnemy(BaseAI):
 
             # The actor will either try to move or attack in the chosen random direction.
             # Its possible the actor will just bump into the wall, wasting a turn.
-            return BumpAction(self.entity, direction_x, direction_y,).execute()
+            bump = BumpAction(self.entity, direction_x, direction_y)
+            if bump.target_actor is not None:
+                return MeleeAction(self.entity, direction_x, direction_y).execute()
+            return bump.execute()
         return None
 
 
@@ -165,25 +172,12 @@ class Passive(BaseAI):
         return WaitAction(self.entity).execute()
 
 
-class HostileEnemy(BaseAI):
-    def __init__(self, entity:Actor):
+class HostileEnemy(Passive):
+    """Legacy save identity, migrated to ordinary Passive plus MeleeCombat."""
+    def __init__(self, entity: Actor):
         super().__init__(entity)
-        self.path: List[Tuple[int, int]] = []
+        self.path: list[Position] = []
 
-    def perform(self) -> int:
-        target = self.engine.player
-        dx = target.x - self.entity.x
-        dy = target.y - self.entity.y
-
-        if self.engine.game_map.visible[self.entity.x, self.entity.y]:
-            if physical.contact(self.entity.gamemap, (self.entity.x, self.entity.y), (target.x, target.y)):
-                return MeleeAction(self.entity, dx, dy).execute()
-            self.path = self.get_path_to(target.x, target.y)
-
-        if self.path:
-            return self.follow_step(self.path.pop(0))
-
-        return WaitAction(self.entity).execute()
 
 class Epic_friend(BaseAI):
     def __init__(self, entity:Actor):
@@ -210,30 +204,40 @@ class Epic_friend(BaseAI):
 
         return WaitAction(self.entity).execute()
 
-class HostileArcher(BaseAI):
-    def __init__(self, entity:Actor):
+class HostileArcher(Passive):
+    """Legacy save identity, migrated to ordinary Passive plus ArcheryCombat."""
+    def __init__(self, entity: Actor):
         super().__init__(entity)
-        self.path: List[Tuple[int, int]] = []
+        self.path: list[Position] = []
         self.readybow = 1
 
-    def perform(self) -> int:
-        target = self.engine.player
-        dx = target.x - self.entity.x
-        dy = target.y - self.entity.y
-        distance = max(abs(dx), abs(dy)) # chebyshev distance
 
-        if self.engine.game_map.visible[self.entity.x, self.entity.y]:
-            if physical.contact(self.entity.gamemap, (self.entity.x, self.entity.y), (target.x, target.y)):
-                return MeleeAction(self.entity, dx, dy).execute()
-            elif distance <= 6 and distance > 2 and self.readybow == 0:
-                self.readybow += 1
-                return ShootBowAction(self.entity, dx, dy).execute()
-            elif self.readybow == 1:
-                self.readybow -= 1
-            else:
-                self.path = self.get_path_to(target.x, target.y)
+def take_actor_turn(actor: Actor) -> int:
+    """Temporary effects take priority, then combat, then ordinary behavior."""
+    ai = actor.ai
+    assert ai is not None
+    if isinstance(ai, ConfusedEnemy):
+        action: Action | None = ai
+        mode = "confused"
+    elif actor.combat is not None:
+        action = actor.combat.choose_action(ai)
+        mode = "fighting"
+    else:
+        return ai.execute()
+    if action is None:
+        return ai.execute()
 
-        if self.path:
-            return self.follow_step(self.path.pop(0))
-
-        return WaitAction(self.entity).execute()
+    household = actor.household_controller
+    if household is not None:
+        household.interrupt(mode)
+    origin = actor.x, actor.y
+    try:
+        duration = action.execute()
+    except exceptions.Impossible:
+        duration = WaitAction(actor).execute()
+    if actor.combat is not None and actor.combat.target is not None and not actor.combat.target.is_alive:
+        actor.combat.clear_target()
+    if household is not None:
+        household.observe_room()
+        household.schedule(duration, mode, moving=origin != (actor.x, actor.y))
+    return duration

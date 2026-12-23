@@ -9,7 +9,8 @@ import tcod
 from tcod.event import KeyDown, KeySym, Modifier, Scancode
 
 from actions import BumpAction, ItemAction, MovementAction, WaitAction
-from components.ai import ConfusedEnemy, Epic_friend, HostileArcher, HostileEnemy, Passive
+from components.ai import ConfusedEnemy, Epic_friend, Passive
+from components.combat import ArcheryCombat, MeleeCombat
 from engine import Engine, RunOutcome
 import entity_factories
 from exceptions import Impossible
@@ -87,6 +88,8 @@ class FurnitureMovementTests(TestCase):
         engine = self.scene(chair, walls=((2, 2),))
         observer = entity_factories.rat.spawn(engine.game_map, 9, 9)
         observer.ai = RecordingAI(observer)
+        observer.combat = None
+        observer.clear_hostility_toward(engine.player)
         self.assertFalse(self.bump(engine, 1, 0))
         self.assertFalse(self.bump(engine, 0, -1, careful=True))
         self.assertEqual(engine.time, 0)
@@ -149,6 +152,7 @@ class FurnitureMovementTests(TestCase):
         self.assertEqual(engine.time, 425)
         rat = entity_factories.rat.spawn(engine.game_map, 3, 3)
         rat.ai = Passive(rat)
+        rat.combat = None
         with self.assertRaises(Impossible):
             MovementAction(engine.player, -1, 0, careful=True).execute()
         self.assertTrue(self.bump(engine, -1, 0, careful=True))
@@ -186,8 +190,8 @@ class FurnitureMovementTests(TestCase):
     def test_ranged_and_confusion_against_occupied_furniture(self) -> None:
         engine = self.scene(piece(Kind.CHAIR, (3, 3)), start=(3, 3))
         archer = entity_factories.archer.spawn(engine.game_map, 7, 3)
-        assert isinstance(archer.ai, HostileArcher)
-        archer.ai.readybow = 0
+        assert isinstance(archer.combat, ArcheryCombat)
+        archer.combat.readybow = 0
         engine.perform_player_action(WaitAction(engine.player))
         self.assertEqual(engine.player.fighter.hp, engine.player.fighter.max_hp - 4)
         self.assertIn((3, 3), {position[:2] for position in engine.game_map.combat_effects})
@@ -204,6 +208,7 @@ class FurnitureMovementTests(TestCase):
         engine = self.scene(piece(Kind.CHAIR, (3, 3)), start=(3, 3))
         friend = entity_factories.rat.spawn(engine.game_map, 8, 3)
         friend.ai = Epic_friend(friend)
+        friend.clear_hostility_toward(engine.player)
         for _ in range(5):
             engine.perform_player_action(WaitAction(engine.player))
         self.assertLess(friend.distance(3, 3), 5)
@@ -214,6 +219,9 @@ class FurnitureMovementTests(TestCase):
         scroll = deepcopy(entity_factories.Death_Scroll)
         self.assertTrue(engine.player.inventory.add(scroll))
         engine.update_fov()
+        self.assertFalse(engine.perform_player_action(ItemAction(engine.player, scroll)))
+        self.assertTrue(friend.is_alive)
+        friend.become_hostile_toward(engine.player)
         self.assertTrue(engine.perform_player_action(ItemAction(engine.player, scroll)))
         self.assertFalse(friend.is_alive)
 
@@ -224,6 +232,8 @@ class FurnitureMovementTests(TestCase):
         entity_factories.upward_stairs.spawn(origin, 2, 4)
         observer = entity_factories.rat.spawn(origin, 9, 9)
         observer.ai = RecordingAI(observer)
+        observer.combat = None
+        observer.clear_hostility_toward(engine.player)
         destination = GameMap(engine, BaseMap(np.full((12, 12), Tile.FLOOR, dtype=object), [], []))
         destination.base_map.entry = (2, 2)
         entity_factories.downward_stairs.spawn(destination, 2, 2)
@@ -318,8 +328,9 @@ class FurnitureMovementTests(TestCase):
     def test_rest_visible_enemy_and_newly_visible_enemy(self) -> None:
         engine = self.scene(start=(5, 3), walls=tuple((4, y) for y in range(5)))
         enemy = entity_factories.orc.spawn(engine.game_map, 3, 4)
-        assert isinstance(enemy.ai, HostileEnemy)
-        enemy.ai.path = [(3, 5), (4, 5), (5, 5)]
+        assert isinstance(enemy.combat, MeleeCombat)
+        enemy.combat.set_target(engine.player)
+        enemy.combat.path = [(3, 5), (4, 5), (5, 5)]
         engine.update_fov()
         self.assertFalse(engine.visible_threat())
         rest = self.start_rest(engine)
@@ -340,6 +351,8 @@ class FurnitureMovementTests(TestCase):
             player = engine.player
             attacker = entity_factories.orc.spawn(engine.game_map, 8, 8)
             attacker.ai = Passive(attacker)
+            attacker.combat = None
+            attacker.clear_hostility_toward(player)
             player.fighter.hp -= 2
             player.rest_ticks = 3000
             rest = self.start_rest(engine)

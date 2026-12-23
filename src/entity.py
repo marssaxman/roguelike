@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import math
+from enum import Enum
 from typing import Optional, Tuple, TypeVar, TYPE_CHECKING, Union, Type
 
 from render_order import RenderOrder
@@ -9,6 +10,8 @@ from components.appearance import Appearance
 
 if TYPE_CHECKING:
     from components.ai import BaseAI
+    from components.combat import CombatBehavior
+    from household.ai import HouseholdAI
     from components.consumable import Consumable
     from components.equipment import Equipment
     from components.equippable import Equippable
@@ -84,10 +87,20 @@ class Entity:
         self.appearance.move(dx, dy)
 
 
+class CreatureKind(Enum):
+    RAT = "rat"
+    ARMORED_RAT = "armored rat"
+    CAT = "cat"
+
+
 class Actor(Entity):
     # Old saves have no recovery history.
     rest_ticks: int = 0
-    peaceful: bool = False
+    combat: CombatBehavior | None = None
+    hostile_to_player: bool = False
+    explicit_hostility: Actor | None = None
+    creature_kind: CreatureKind | None = None
+    hostile_kind: CreatureKind | None = None
     household_identity: ResidentIdentity | None = None
 
     def __init__(
@@ -102,6 +115,10 @@ class Actor(Entity):
         fighter: Fighter,
         inventory: Inventory,
         level: Level,
+        combat: CombatBehavior | None = None,
+        hostile_to_player: bool = False,
+        creature_kind: CreatureKind | None = None,
+        hostile_kind: CreatureKind | None = None,
     ):
         super().__init__(
             x=x,
@@ -113,6 +130,11 @@ class Actor(Entity):
             mobile=True,
         )
         self.ai: Optional[BaseAI] = ai_cls(self)
+        self.combat = combat
+        self.hostile_to_player = hostile_to_player
+        self.explicit_hostility = None
+        self.creature_kind = creature_kind
+        self.hostile_kind = hostile_kind
         self.schedule_id = -1
         self.next_ready = 0
         self.rest_ticks = 0
@@ -128,6 +150,49 @@ class Actor(Entity):
 
         self.level = level
         self.level.parent = self
+
+    def _is_player(self, other: Actor) -> bool:
+        return hasattr(self, "parent") and other is self.gamemap.engine.player
+
+    def hostile_toward(self, other: Actor) -> bool:
+        """Directional disposition, independent of sight and selected target."""
+        return (other is not self and self.is_alive and other.is_alive
+                and (self.explicit_hostility is other
+                     or self.hostile_to_player and self._is_player(other)
+                     or self.hostile_kind is not None and self.hostile_kind is other.creature_kind))
+
+    def become_hostile_toward(self, other: Actor) -> None:
+        if other is self:
+            raise ValueError("An actor cannot be hostile toward itself.")
+        if self._is_player(other):
+            self.hostile_to_player = True
+        else:
+            self.explicit_hostility = other
+
+    def clear_hostility_toward(self, other: Actor) -> None:
+        if self._is_player(other):
+            self.hostile_to_player = False
+        if self.explicit_hostility is other:
+            self.explicit_hostility = None
+        if self.combat is not None and self.combat.target is other and not self.hostile_toward(other):
+            self.combat.clear_target()
+            household = self.household_controller
+            if household is not None and household.mode == "fighting":
+                household.sync()
+                household.abandon("engagement ended")
+
+    @property
+    def household_controller(self) -> HouseholdAI | None:
+        from components.ai import ConfusedEnemy
+        from household.ai import HouseholdAI
+        ordinary = self.ai
+        while isinstance(ordinary, ConfusedEnemy):
+            ordinary = ordinary.previous_ai
+        return ordinary if isinstance(ordinary, HouseholdAI) else None
+
+    def take_turn(self) -> int:
+        from components.ai import take_actor_turn
+        return take_actor_turn(self)
 
     def move(self, dx: int, dy: int) -> None:
         super().move(dx, dy)

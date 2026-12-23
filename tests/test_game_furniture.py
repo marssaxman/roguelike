@@ -68,7 +68,7 @@ class GameFurnitureTests(TestCase):
                 self.assertTrue(game_map.terrain_walkable[point])
                 self.assertTrue(game_map.transparent[point])
             for actor in game_map.actors:
-                if actor.peaceful:
+                if actor.household_controller is not None:
                     from furniture_movement import occupiable
                     self.assertTrue(occupiable(game_map, (actor.x, actor.y)))
                     self.assertNotIn((actor.x, actor.y), (game_map.entry_location, game_map.exit_location))
