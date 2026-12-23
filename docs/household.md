@@ -1,5 +1,9 @@
 # A household worth burgling
 
+The first peaceful production residents and their motivation model are described
+in [Living household](living-household.md). The proposal below remains the
+longer-term burglary and household design.
+
 *Proposed first playable household for Tower of Bob. Companion to [game design](design.md), [emergence](emergence.md) and [activities and furnishings](activity-furnishing.md). The counts and prices below are playtest choices. This is a scope proposal, not a backlog of prerequisites.*
 
 You’re halfway down the tower with Bob’s life savings in your pack. You left a silver serving tray near the kitchen on the way up. The guard who used to stand outside has gone in for supper. The door is open. Do you shut it, fetch the tray and risk meeting the guard on the way back? What are you going to put down?

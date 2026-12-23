@@ -86,6 +86,7 @@ class Entity:
 class Actor(Entity):
     # Old saves have no recovery history.
     rest_ticks: int = 0
+    peaceful: bool = False
 
     def __init__(
         self,

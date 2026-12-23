@@ -134,6 +134,10 @@ gameplay semantics are determined.
 
 ## Floors, visibility and persistence
 
+Newly generated floors now run a household-only warm-up using the same actor
+scheduler before player arrival. See [Living household](living-household.md)
+for the readiness rebase and elapsed motivation accounting.
+
 Only the active map participates in event selection. Each inactive floor
 stores `suspended_at`, the global time at which it was last active
 (zero for an eagerly generated floor). On leaving, freeze it at the

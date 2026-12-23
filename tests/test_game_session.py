@@ -141,10 +141,13 @@ class GameSessionTests(TestCase):
 
     def test_display_preferences_follow_new_games_continue_and_restart(self) -> None:
         frames = []
+        games: list[SDLGame] = []
         draw = SDLGame.draw
 
         def record_frame(game: SDLGame, handler: EventHandler, console: Console) -> None:
             draw(game, handler, console)
+            if not games or games[-1] is not game:
+                games.append(game)
             window = tcod.lib.SDL_GetRenderWindow(game.renderer.p)
             fullscreen = bool(tcod.lib.SDL_GetWindowFlags(window) & tcod.lib.SDL_WINDOW_FULLSCREEN)
             frames.append((game._zoomed, fullscreen, handler.engine.time))
@@ -184,6 +187,10 @@ class GameSessionTests(TestCase):
                 self.launch([key(KeySym.C), key(KeySym.Q)])
             self.assertEqual(frames, [(True, True, 0)])
             self.assertEqual(load_game(self.path).time, 0)
+            for game in games:
+                self.assertIsNone(game.ui)
+                self.assertFalse(game._atlases)
+                self.assertFalse(game._markers)
 
     def test_cancel_new_game_preview_preserves_a_previous_save(self) -> None:
         small_run().save_as(self.path)
@@ -206,7 +213,7 @@ class GameSessionTests(TestCase):
             self.assertIn("Movement", rows[3])
             content = "\n".join(rows[3:-3])
             for label in (
-                "PageDown", "Shift + wait key", "Z: pick up", "E: open inventory",
+                "PageDown", "pass residents", "Shift + wait key", "Z: pick up", "E: open inventory",
                 "/: look around", "C: character information", "V: message history",
                 "F10: toggle map zoom", "F11: toggle fullscreen", "Q/Esc: save and quit",
                 "Defaults: 2x zoom and fullscreen", "Choices are saved",

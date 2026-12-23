@@ -86,16 +86,16 @@ class SDLGameTests(TestCase):
         self.assertEqual(sha256(pixels.tobytes()).hexdigest(), digest)
 
     def test_reference_views(self) -> None:
-        # Production furniture, materials and population use generator revision 2.
+        # Generator revision 3 adds the warmed household to the existing views.
         digests = {
             "42 floor 1": "c9b2ddb83c7a49c229ddaafd7f190b0799d711d8a61efe5848f63d7aa72276c8",
             "42 inventory 1": "dc7562d189c33498adf9eb1059f1aa8daa78bcc3fc63f78e84731b6c3cc4dea7",
             "42 floor 8": "cb666f5fc24ca92034736dfafc52e6596d909a3de08d51beab7dd8d681dbdc1f",
             "42 inventory 8": "5a667ba1d91d23a2067d98e1d4ee0c6ed2d833cdb37264aa53d08d7e204e358e",
-            "42 floor 9": "6a31acea5048783d44e0a13e8c11fe9547d5ca1521c4e4e100a7346954cc6a03",
+            "42 floor 9": "73ce90e6ba6375e4619aebbf0f6496bbba651ee397cfaba22c7e862c823e0615",
             "42 floor 10": "9b877bdc5524d02783af91c256afd1333678eecf1d5240d4b5169435196c599a",
             "78 entrance": "beaaa16333ab2cf3c1714e761f400ac36add88f80a9757de991437903eb92850",
-            "78 furnished room": "36a6545198d71ab8dea4db55e6e555d1d9d904b71079d97d5ea2c2cb32dde45f",
+            "78 furnished room": "a2992c848141de770e0fbe986a494b27d913e5986abf468f8faf9a9dd899a80b",
         }
         for label, handler in reference_views():
             with self.subTest(scene=label):

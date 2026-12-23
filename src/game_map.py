@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from entity import Entity
     from floor_planner import FloorPlan
     from room_plans import RoomPlan, RoomStyle
+    from household.environment import Environment
 
 
 HIT_EFFECT_DURATION = 0.24
@@ -43,6 +44,8 @@ class MapViewport:
 
 
 class GameMap:
+    household_warmed: bool = False
+
     def __init__(
         self,
         engine: Engine,
@@ -69,6 +72,7 @@ class GameMap:
         self.combat_effects: dict[tuple[int, int, int, int], tuple[float, bool]] = {}
 
     def _derive_terrain_masks(self) -> None:
+        self.household_environment: Environment | None = None
         # An open passage is floor. A door can be crossed but blocks sight.
         tiles = self.base_map.tiles
         self.transparent = np.asfortranarray(tiles == Tile.FLOOR)
@@ -94,7 +98,7 @@ class GameMap:
     def __getstate__(self) -> dict[str, object]:
         state = vars(self).copy()
         del state["combat_effects"], state["last_animate_time"]
-        for key in ("walkable", "terrain_walkable", "transparent", "visible", "furniture_at", "furniture_by_id"):
+        for key in ("walkable", "terrain_walkable", "transparent", "visible", "furniture_at", "furniture_by_id", "household_environment"):
             state.pop(key, None)
         return state
 
@@ -174,7 +178,9 @@ class GameMap:
         if not self.in_bounds(x, y) or not self.visible[x, y]:
             return ""
         at_location = (e for e in self.entities if e.x == x and e.y == y)
-        names = [entity.name for entity in at_location]
+        from household.ai import HouseholdAI
+        names = [f"{entity.name} - {entity.ai.observable_activity}" if isinstance(entity, Actor) and isinstance(entity.ai, HouseholdAI)
+                 else entity.name for entity in at_location]
         furniture = self.furniture_at.get((x, y))
         if furniture is not None:
             names.append(furniture.offering.kind.value)

@@ -149,6 +149,7 @@ _AMULET = Sheet("DawnLike/Items/Amulet.png", 8, 3)
 _PLAYER = tuple(Sheet(f"DawnLike/Characters/Player{frame}.png", 8, 15) for frame in range(2))
 _RODENT = tuple(Sheet(f"DawnLike/Characters/Rodent{frame}.png", 8, 4) for frame in range(2))
 _HUMANOID = tuple(Sheet(f"DawnLike/Characters/Humanoid{frame}.png", 8, 27) for frame in range(2))
+_CAT = tuple(Sheet(f"DawnLike/Characters/Cat{frame}.png", 8, 5) for frame in range(2))
 
 
 def _actor(sheets: tuple[Sheet, ...], cell: int) -> Sprite:
@@ -167,6 +168,15 @@ _SPRITES = {
     SpriteId.ARCHER: _actor(_PLAYER, 26),
     SpriteId.WIZARD: Sprite((Frame(COOZ, ord("w")),)),
     SpriteId.HELPER: Sprite((Frame(COOZ, ord("x")),)),
+    SpriteId.BUTLER: _actor(_PLAYER, 14),
+    SpriteId.COOK: _actor(_PLAYER, 15),
+    SpriteId.SCULLION: _actor(_PLAYER, 117),
+    SpriteId.HOUSEKEEPER: _actor(_HUMANOID, 49),
+    SpriteId.GUEST: _actor(_PLAYER, 6),
+    SpriteId.SCHOLAR: _actor(_HUMANOID, 16),
+    SpriteId.ORC_GUEST: _actor(_PLAYER, 96),
+    SpriteId.DISTINGUISHED_GUEST: _actor(_HUMANOID, 122),
+    SpriteId.CAT: _actor(_CAT, 0),
     SpriteId.CORPSE: Sprite((Frame(_REDJACK, 35),)),
     SpriteId.DOOR_HORIZONTAL: Sprite((Frame(_DOOR, 0),)),
     SpriteId.DOOR_VERTICAL: Sprite((Frame(_DOOR, 1),)),

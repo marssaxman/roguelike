@@ -1,0 +1,265 @@
+"""Motivation-driven residents using production actions and actor readiness."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from actions import ORDINARY_ACTION_TICKS, WaitAction
+from components.ai import BaseAI
+import exceptions
+from furnishing import Kind
+import furniture_movement as physical
+from household.environment import Opportunity, Routes, environment
+from household.motivation import (
+    Activity, Appetite, Capability, Characteristics, ESSENTIAL, EXERCISE_RATE, HUMANOID,
+    IDLE_UTILITY, NEED_SCALE, Need, Personality, PROFILES, RULES, TRAVEL_COST, benefit, novelty,
+)
+from maze.basemap import Position
+
+if TYPE_CHECKING:
+    from entity import Actor
+    from numpy.random import Generator
+
+
+@dataclass(frozen=True)
+class Decision:
+    opportunity: Opportunity
+    approach: Position
+    travel_ticks: int
+    relief: float
+    exercise: float
+    curiosity: float
+
+    @property
+    def score(self) -> float:
+        return self.relief + self.exercise + self.curiosity - TRAVEL_COST * self.travel_ticks / ORDINARY_ACTION_TICKS
+
+
+class HouseholdWait(WaitAction):
+    def __init__(self, entity: Actor, ticks: int = 300) -> None:
+        super().__init__(entity)
+        self.base_duration = ticks
+
+
+class HouseholdAI(BaseAI):
+    def __init__(self, entity: Actor) -> None:
+        super().__init__(entity)
+        self.characteristics = HUMANOID
+        self.personality = PROFILES[0]
+        self.appetites: dict[Need, Appetite] = {}
+        self.levels: dict[Need, int] = {}
+        self.age = 0
+        self.last_visits: dict[int, int] = {}
+        self.room = 0
+        self.goal: Opportunity | None = None
+        self.path: list[Position] = []
+        self.activity_remaining = 0
+        self.travel_deadline = 0
+        self.reconsider_at = 0
+        self.mode = "idle"
+        self.pending_ticks = 0
+        self.pending_rates: dict[Need, int] = {}
+        self.decisions: tuple[Decision, ...] = ()
+        self.reason = "initializing"
+
+    def configure(self, characteristics: Characteristics, personality: Personality, rng: Generator) -> None:
+        self.characteristics, self.personality = characteristics, personality
+        self.appetites = {}
+        self.levels = {}
+        for need in Need:
+            if need not in characteristics.appetites:
+                continue
+            appetite = characteristics.appetites[need] if need in ESSENTIAL else personality.appetites.get(need)
+            if appetite is None:
+                continue
+            self.appetites[need] = Appetite(round(appetite.growth * rng.uniform(.8, 1.2)),
+                                            round(appetite.weight * rng.uniform(.8, 1.2), 3))
+            self.levels[need] = int(rng.integers(120_000, 780_001))
+        self.observe_room()
+
+    @property
+    def position(self) -> Position:
+        return self.entity.x, self.entity.y
+
+    @property
+    def observable_activity(self) -> str:
+        if self.mode == "idle":
+            furnishing = self.entity.gamemap.furniture_at.get(self.position)
+            traversal = physical.profile(furnishing)
+            if traversal is not None and traversal.seating:
+                return "sitting"
+            if furnishing is not None and furnishing.offering.kind is Kind.BED:
+                return "lying down"
+            return "standing"
+        return self.mode
+
+    def observe_room(self) -> None:
+        room = environment(self.entity.gamemap).room_at.get(self.position, 0)
+        if room != self.room:
+            if self.room:
+                self.last_visits[self.room] = self.age
+            if room:
+                self.last_visits[room] = self.age
+            self.room = room
+
+    def sync(self) -> None:
+        """Integrate only the elapsed portion of the last scheduled action.
+
+        Readiness is rebased by the engine when a floor resumes. The remaining
+        delay therefore also works across floor suspension and warm-up.
+        """
+        remaining = max(0, self.entity.next_ready - self.entity.gamemap.clock_time)
+        elapsed = max(0, self.pending_ticks - remaining)
+        if not elapsed:
+            return
+        self.pending_ticks -= elapsed
+        self.age += elapsed
+        for need, rate in self.pending_rates.items():
+            self.levels[need] = min(NEED_SCALE, max(0, self.levels[need] + rate * elapsed))
+        if self.goal is not None and self.mode == self.goal.activity.value:
+            self.activity_remaining = max(0, self.activity_remaining - elapsed)
+
+    def schedule(self, duration: int, mode: str, *, moving: bool = False, activity: Opportunity | None = None) -> int:
+        self.mode = mode
+        self.pending_ticks = duration
+        self.pending_rates = {need: appetite.growth for need, appetite in self.appetites.items()}
+        if moving and Need.EXERCISE in self.pending_rates:
+            self.pending_rates[Need.EXERCISE] = -EXERCISE_RATE
+        if activity is not None:
+            rule = RULES[activity.activity]
+            for need, relief in rule.relief.items():
+                if need in self.pending_rates:
+                    self.pending_rates[need] -= round(relief * activity.quality * NEED_SCALE / rule.duration)
+        return duration
+
+    def abandon(self, reason: str) -> None:
+        self.goal = None
+        self.path = []
+        self.activity_remaining = 0
+        self.reason = reason
+        self.mode = "idle"
+
+    def displaced(self) -> None:
+        """An exchange has interrupted the current activity or journey."""
+        self.sync()
+        self.abandon("made room for the player")
+        self.pending_rates = {need: appetite.growth for need, appetite in self.appetites.items()}
+        self.observe_room()
+
+    def _benefit(self, need: Need, relief: float) -> float:
+        appetite = self.appetites.get(need)
+        return benefit(need, self.levels[need] / NEED_SCALE, appetite.weight, relief) if appetite is not None else 0.
+
+    def choose(self) -> None:
+        floor = self.entity.gamemap
+        env = environment(floor)
+        routes = Routes(self.entity)
+        reserved = {actor.ai.goal.position for actor in floor.actors
+                    if actor is not self.entity and isinstance(actor.ai, HouseholdAI) and actor.ai.goal is not None}
+        candidates = list(env.opportunities)
+        if Capability.WALK in self.characteristics.capabilities:
+            for room, destinations in env.room_destinations.items():
+                if room == self.room and Need.EXERCISE not in self.levels:
+                    continue
+                for point in destinations:
+                    if point != self.position and point not in reserved and routes.approach(point) is not None:
+                        candidates.append(Opportunity(Activity.WALK, Capability.WALK, point))
+                        break
+        best: dict[Activity, Decision] = {}
+        relief_by_activity: dict[tuple[Activity, float], float] = {}
+        exercise_by_time: dict[int, float] = {}
+        curiosity_by_room: dict[int, float] = {}
+        for goal in candidates:
+            if goal.capability not in self.characteristics.capabilities or goal.position in reserved or not goal.valid(floor):
+                continue
+            route = routes.approach(goal.position)
+            if route is None:
+                continue
+            ticks, approach = route
+            key = goal.activity, goal.quality
+            if key not in relief_by_activity:
+                relief_by_activity[key] = sum(self._benefit(need, amount * goal.quality)
+                                              for need, amount in RULES[goal.activity].relief.items())
+            if ticks not in exercise_by_time:
+                exercise_by_time[ticks] = self._benefit(Need.EXERCISE, ticks * EXERCISE_RATE / NEED_SCALE)
+            room = env.room_at.get(goal.position, 0)
+            if room not in curiosity_by_room:
+                curiosity_by_room[room] = self.personality.curiosity * novelty(self.last_visits.get(room), self.age) if room and room != self.room else 0.
+            decision = Decision(goal, approach, ticks, relief_by_activity[key], exercise_by_time[ticks], curiosity_by_room[room])
+            if goal.activity not in best or decision.score > best[goal.activity].score:
+                best[goal.activity] = decision
+        self.decisions = tuple(sorted(best.values(), key=lambda candidate: -candidate.score))
+        if not self.decisions or self.decisions[0].score <= IDLE_UTILITY:
+            self.abandon("no reachable activity worth the journey")
+            return
+        selected = self.decisions[0]
+        self.goal = selected.opportunity
+        self.path = routes.path(self.goal.position, selected.approach)
+        self.activity_remaining = RULES[self.goal.activity].duration
+        self.travel_deadline = self.age + 2 * selected.travel_ticks + 1000
+        self.reconsider_at = self.age + 500
+        self.reason = f"utility {selected.score:.3f}"
+
+    def perform(self) -> int:
+        self.sync()
+        self.observe_room()
+        floor = self.entity.gamemap
+        if self.position in (floor.entry_location, floor.exit_location):
+            # A player may exchange places on the ground-floor entrance.
+            # Clear the arrival cell as soon as an ordinary step is possible.
+            self.abandon("clearing the landing")
+            x, y = self.position
+            for dx, dy in ((-1, 0), (0, -1), (0, 1), (1, 0), (-1, -1), (-1, 1), (1, -1), (1, 1)):
+                point = x + dx, y + dy
+                if (floor.in_bounds(*point) and floor.walkable[point]
+                    and point not in (floor.entry_location, floor.exit_location)
+                    and floor.get_blocking_entity_at_location(*point) is None):
+                    duration = self.follow_step(point)
+                    self.observe_room()
+                    return self.schedule(duration, "walking", moving=True)
+            return self.schedule(HouseholdWait(self.entity).execute(), "idle")
+        if self.goal is not None:
+            occupant = floor.get_blocking_entity_at_location(*self.goal.position)
+            if not self.goal.valid(floor) or (occupant is not None and occupant is not self.entity):
+                self.abandon("destination unavailable")
+            elif self.activity_remaining <= 0:
+                self.abandon("activity complete")
+            elif self.position != self.goal.position and self.age >= self.travel_deadline:
+                self.abandon("journey expired")
+            elif self.position == self.goal.position and self.goal.activity in (Activity.READ, Activity.WALK) and self.age >= self.reconsider_at:
+                # A neglected essential need can interrupt a discretionary activity.
+                if any(self.levels.get(need, 0) >= 850_000 and
+                       self.pending_rates.get(need, self.appetites[need].growth) > 0
+                       for need in ESSENTIAL if need in self.appetites):
+                    previous, remaining = self.goal, self.activity_remaining
+                    self.choose()
+                    if self.goal == previous:
+                        self.activity_remaining = remaining
+                        self.reconsider_at = self.age + 500
+        if self.goal is None:
+            self.choose()
+        if self.goal is None:
+            return self.schedule(HouseholdWait(self.entity).execute(), "idle")
+        if self.position != self.goal.position:
+            if self.path:
+                try:
+                    duration = self.follow_step(self.path.pop(0))
+                except exceptions.Impossible:
+                    self.abandon("route blocked; reconsidering")
+                else:
+                    self.observe_room()
+                    return self.schedule(duration, "walking", moving=True)
+            else:
+                self.abandon("route lost; reconsidering")
+            return self.schedule(HouseholdWait(self.entity).execute(), "idle")
+        duration = HouseholdWait(self.entity, min(300, self.activity_remaining)).execute()
+        return self.schedule(duration, self.goal.activity.value, activity=self.goal)
+
+    def describe_decision(self) -> str:
+        self.sync()
+        levels = ", ".join(f"{need.value}={value / NEED_SCALE:.2f}" for need, value in self.levels.items())
+        target = f"{self.goal.activity.value} at {self.goal.position}" if self.goal is not None else "none"
+        scores = "; ".join(f"{d.opportunity.activity.value} {d.opportunity.position}: {d.score:.3f} "
+                           f"(relief {d.relief:.3f}, exercise {d.exercise:.3f}, curiosity {d.curiosity:.3f}, travel {d.travel_ticks})"
+                           for d in self.decisions)
+        return f"{self.entity.name} — {self.mode}; {levels}; target {target}; {self.reason}; {scores}"

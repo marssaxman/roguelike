@@ -22,7 +22,7 @@ or **H** to view the controls reference.
 
 | Key | Action |
 | --- | --- |
-| Arrows, keypad directions, Home/End/PageUp/PageDown, H/J/K/L/Y/U/B/N | Move or bump to attack or operate fixtures. Walk into stairs or the outside door to use them. |
+| Arrows, keypad directions, Home/End/PageUp/PageDown, H/J/K/L/Y/U/B/N | Move, bump to attack hostile creatures, exchange places with peaceful residents, or operate fixtures. Walk into stairs or the outside door to use them. |
 | **Shift + direction** | Move carefully or clamber onto chairs, couches, beds and tables. Move off through an accessible edge. |
 | **Z** | Pick up an item |
 | **E** | Open inventory |
@@ -55,6 +55,15 @@ routes, see [Furniture movement and recovery](docs/furniture-movement.md).
 
 Find the tower seed in the message history. Start a new game with that seed to
 revisit the same starting layout. For example, run `./run.sh --seed 42`.
+
+## Watch the household
+
+Residents eat, read, rest, sleep and walk around furnished floors. Point at a
+resident with the mouse or use look mode to see their identity and activity.
+To start directly on the demonstration floor with a full cast and a cat, run
+`./run.sh --seed 42 --household-demo 8`, then N and Enter. F9 prints their
+decisions to the terminal. The demo uses its own `household-demo.sav` slot.
+For tuning and more details see [Living household](docs/living-household.md).
 
 Malcolm and Mars started this game with the
 [Python roguelike tutorial](http://rogueliketutorials.com/tutorials/tcod/v2/).

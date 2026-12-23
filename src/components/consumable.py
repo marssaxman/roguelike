@@ -63,6 +63,8 @@ class ConfusionConsumable(Consumable):
             raise Impossible("You must select an enemy to target.")
         if target is consumer:
             raise Impossible("You cannot confuse yourself!")
+        if target.peaceful:
+            raise Impossible("That resident is peaceful.")
 
         self.engine.message_log.add_message(
             f"The eyes of the {target.name} look vacant, as it starts to stumble around!",
@@ -138,7 +140,7 @@ class DeathDamageConsumable(Consumable):
         closest_distance = self.maximum_range + 1.0
 
         for actor in self.engine.game_map.actors:
-            if actor is not consumer and self.parent.gamemap.visible[actor.x, actor.y]:
+            if actor is not consumer and not actor.peaceful and self.parent.gamemap.visible[actor.x, actor.y]:
                 distance = consumer.distance(actor.x, actor.y)
 
                 if distance < closest_distance:

@@ -50,7 +50,7 @@ class GameFurnitureTests(TestCase):
     def test_default_world_matches_direct_furnishing_and_population(self) -> None:
         engine = new_game(seed=42)
         world = engine.game_world
-        self.assertEqual(world.generator_revision, 2)
+        self.assertEqual(world.generator_revision, 3)
         self.assertEqual(len(world.tower), 10)
         populated_furnished_rooms = 0
         for level, game_map in enumerate(world.tower, 1):
@@ -68,6 +68,11 @@ class GameFurnitureTests(TestCase):
                 self.assertTrue(game_map.terrain_walkable[point])
                 self.assertTrue(game_map.transparent[point])
             for actor in game_map.actors:
+                if actor.peaceful:
+                    from furniture_movement import occupiable
+                    self.assertTrue(occupiable(game_map, (actor.x, actor.y)))
+                    self.assertNotIn((actor.x, actor.y), (game_map.entry_location, game_map.exit_location))
+                    continue
                 self.assertTrue(game_map.walkable[actor.x, actor.y])
                 if actor is not engine.player:
                     rid = next(rid for rid, r in analysis.rooms.items() if (actor.x,actor.y) in r.tiles)

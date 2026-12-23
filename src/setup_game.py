@@ -41,8 +41,11 @@ def _fit_menu_background(columns: int, rows: int) -> NDArray[np.uint8]:
     return np.asarray(fitted)
 
 
-def new_game(*, seed: int | None = None, decoration_variant: int = 0, print_seed: bool = False) -> Engine:
+def new_game(*, seed: int | None = None, decoration_variant: int = 0, print_seed: bool = False,
+             household_demo: int | None = None) -> Engine:
     """Return a brand new game session as an Engine instance."""
+    if household_demo is not None and not 1 <= household_demo <= TOWER_STORIES:
+        raise ValueError(f"Choose a floor from 1 through {TOWER_STORIES}.")
     seeds = GenerationSeeds(choose_seed(seed), decoration_variant)
     player = copy.deepcopy(entity_factories.player)
 
@@ -52,8 +55,9 @@ def new_game(*, seed: int | None = None, decoration_variant: int = 0, print_seed
         seeds=seeds,
         tower_floors=TOWER_STORIES,
         map_shape=TOWER_SHAPE,
+        household_demo=household_demo,
     )
-    engine.game_world.go_to_starting_level()
+    engine.game_world.go_to_starting_level(household_demo or 1)
     engine.update_fov()
 
     seed_label = seeds.label()
@@ -81,9 +85,12 @@ def new_game(*, seed: int | None = None, decoration_variant: int = 0, print_seed
 class MainMenu(input_handlers.BaseEventHandler):
     """Handle the main menu rendering and input."""
 
-    def __init__(self, *, seed: int | None = None, decoration_variant: int = 0) -> None:
+    def __init__(self, *, seed: int | None = None, decoration_variant: int = 0, household_demo: int | None = None,
+                 save_filename: str | None = None) -> None:
         self.seed = seed
         self.decoration_variant = decoration_variant
+        self.household_demo = household_demo
+        self.save_filename = save_filename
 
     def on_render(self, console: tcod.Console) -> None:
         """Render the main menu on a background image."""
@@ -126,10 +133,11 @@ class MainMenu(input_handlers.BaseEventHandler):
         if event.sym in (tcod.event.KeySym.Q, tcod.event.KeySym.ESCAPE):
             raise SystemExit()
         elif event.sym == tcod.event.KeySym.C:
+            save_filename = self.save_filename if self.save_filename is not None else SAVE_FILENAME
             try:
-                engine = load_game(SAVE_FILENAME)
+                engine = load_game(save_filename)
                 if engine.outcome is not RunOutcome.IN_PROGRESS:
-                    Path(SAVE_FILENAME).unlink(missing_ok=True)
+                    Path(save_filename).unlink(missing_ok=True)
                     return input_handlers.PopupMessage(self, "No saved game to load.")
                 if getattr(engine, "game_world", None) is None:
                     raise SaveError("This snapshot has no tower to continue.")
@@ -145,7 +153,11 @@ class MainMenu(input_handlers.BaseEventHandler):
                 return input_handlers.PopupMessage(self, f"Failed to load save:\n{exc}")
 
         elif event.sym == tcod.event.KeySym.N:
-            engine = new_game(seed=self.seed, decoration_variant=self.decoration_variant, print_seed=True)
+            if self.household_demo is None:
+                engine = new_game(seed=self.seed, decoration_variant=self.decoration_variant, print_seed=True)
+            else:
+                engine = new_game(seed=self.seed, decoration_variant=self.decoration_variant, print_seed=True,
+                                  household_demo=self.household_demo)
             return OpeningScreen(engine, BOB_WELCOME, self, background_image)
 
         elif event.sym == tcod.event.KeySym.H:
@@ -176,7 +188,7 @@ class ControlsScreen(input_handlers.BaseEventHandler):
 
     SECTIONS = (
         ("Movement", (*_movement_reference(),
-            "Bump creatures to attack, stairs and doors to use.",
+            "Bump foes to attack, pass residents, use doors/stairs.",
             "Shift + direction: move carefully or climb furniture.",
         )),
         ("Waiting and resting", (

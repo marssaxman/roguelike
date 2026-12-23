@@ -143,12 +143,12 @@ class ActionWithDirection(Action):
     @property
     def blocking_entity(self) -> Optional[Entity]:
         """Return the blocking entity at this action's destination."""
-        return self.engine.game_map.get_blocking_entity_at_location(*self.dest_xy)
+        return self.entity.gamemap.get_blocking_entity_at_location(*self.dest_xy)
 
     @property
     def target_actor(self) -> Optional[Actor]:
         """Return the actor at this action's destination."""
-        return self.engine.game_map.get_actor_at_location(*self.dest_xy)
+        return self.entity.gamemap.get_actor_at_location(*self.dest_xy)
 
     def perform(self) -> int | None:
         raise NotImplementedError()
@@ -228,6 +228,27 @@ class MovementAction(ActionWithDirection):
             self.engine.message_log.add_message(f"You climb onto the {destination.offering.kind.value}.")
 
 
+class ExchangeAction(MovementAction):
+    """Exchange places with a willing resident using both physical step rules."""
+
+    def perform(self) -> None:
+        from household.ai import HouseholdAI
+        target = self.target_actor
+        floor = self.entity.gamemap
+        source = self.entity.x, self.entity.y
+        if (target is None or not target.peaceful or self.step_cost() is None
+            or any(e.blocks_movement and e is not self.entity and (e.x, e.y) == source for e in floor.entities)
+            or physical.step_ticks(floor, self.dest_xy, source, careful=source in floor.furniture_at,
+                                   ordinary_ticks=self.base_duration) is None):
+            raise exceptions.Impossible("There isn't room to pass.")
+        if isinstance(target.ai, HouseholdAI):
+            target.ai.sync()
+        self.entity.move(self.dx, self.dy)
+        target.move(-self.dx, -self.dy)
+        if isinstance(target.ai, HouseholdAI):
+            target.ai.displaced()
+
+
 class BumpAction(ActionWithDirection):
     def __init__(self, entity: Actor, dx: int, dy: int, *, careful: bool = False):
         super().__init__(entity, dx, dy)
@@ -235,8 +256,12 @@ class BumpAction(ActionWithDirection):
 
     def perform(self) -> int:
         action: Action
-        if self.target_actor:
-            action = MeleeAction(self.entity, self.dx, self.dy)
+        target = self.target_actor
+        if target:
+            if target.peaceful and self.entity is self.engine.player:
+                action = ExchangeAction(self.entity, self.dx, self.dy, careful=self.careful)
+            else:
+                action = MeleeAction(self.entity, self.dx, self.dy)
         elif self.blocking_entity:
             action = FixtureAction(self.entity, self.dx, self.dy)
         else:

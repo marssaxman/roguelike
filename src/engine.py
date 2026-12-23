@@ -159,28 +159,54 @@ class Engine:
 
     def handle_enemy_turns(self) -> None:
         """Advance equal-time batches until the player's next decision."""
-        while self.outcome is RunOutcome.IN_PROGRESS:
-            enemies = [
-                actor for actor in self.game_map.actors
-                if actor is not self.player and actor.next_ready < self.player.next_ready
+        self._advance_actors(self.game_map, self.player.next_ready)
+
+    def warm_household(self, floor: GameMap, duration: int) -> None:
+        """Run the same scheduler on an unvisited floor before player arrival."""
+        from household.ai import HouseholdAI
+        if floor.household_warmed:
+            return
+        if floor is getattr(self, "game_map", None) or self.player in floor.entities:
+            raise ValueError("Household warm-up requires an unoccupied player floor.")
+        start = floor.suspended_at
+        self._advance_actors(floor, start + duration, household_only=True)
+        floor.suspended_at = start + duration
+        for actor in floor.actors:
+            if isinstance(actor.ai, HouseholdAI):
+                actor.ai.sync()
+                actor.next_ready -= duration
+        floor.suspended_at = start
+        floor.household_warmed = True
+
+    def _advance_actors(self, floor: GameMap, until: int, *, household_only: bool = False) -> None:
+        from household.ai import HouseholdAI
+        while household_only or self.outcome is RunOutcome.IN_PROGRESS:
+            ready = [
+                actor for actor in floor.actors
+                if actor is not self.player and actor.next_ready < until
+                and (not household_only or isinstance(actor.ai, HouseholdAI))
             ]
-            if not enemies:
+            if not ready:
                 return
-            self.time = min(actor.next_ready for actor in enemies)
-            batch = [actor for actor in enemies if actor.next_ready == self.time]
+            tick = min(actor.next_ready for actor in ready)
+            if household_only:
+                floor.suspended_at = tick
+            else:
+                self.time = tick
+            batch = [actor for actor in ready if actor.next_ready == tick]
             self._processing_enemy_batch = True
             try:
                 for actor in batch:
-                    if self.outcome is not RunOutcome.IN_PROGRESS:
+                    if not household_only and self.outcome is not RunOutcome.IN_PROGRESS:
                         return
-                    if actor not in self.game_map.entities or actor.ai is None:
+                    if actor not in floor.entities or actor.ai is None:
                         continue
                     try:
                         duration = actor.ai.execute()
                     except exceptions.Impossible:
                         duration = WaitAction(actor).execute()
                     actor.next_ready = actor.gamemap.clock_time + duration
-                    if self._watching_rest and not self.last_wait_interrupted:
+                    if not household_only and self._watching_rest and not self.last_wait_interrupted:
                         self.last_wait_interrupted = self.visible_threat()
             finally:
                 self._processing_enemy_batch = False

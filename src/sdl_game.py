@@ -90,7 +90,7 @@ class SDLGame:
         self._zoomed = zoomed
         self.columns, self.rows = columns, rows
         self.ui_native_size = columns * ui_tileset.tile_width, rows * ui_tileset.tile_height
-        self.ui = SDLConsoleRender(SDLTilesetAtlas(renderer, ui_tileset))
+        self.ui: SDLConsoleRender | None = SDLConsoleRender(SDLTilesetAtlas(renderer, ui_tileset))
         self._atlases: dict[tuple[Sheet, bool], Texture] = {}
         self._markers: dict[graphics.CombatMarker, Texture] = {}
         self._floor: GameMap | None = None
@@ -104,6 +104,12 @@ class SDLGame:
     def toggle_zoom(self) -> bool:
         self._zoomed = not self._zoomed
         return self._zoomed
+
+    def release_textures(self) -> None:
+        """Release renderer-owned resources before the context destroys its SDL renderer."""
+        self._atlases.clear()
+        self._markers.clear()
+        self.ui = None
 
     def _atlas(self, sheet: Sheet, warm: bool) -> Texture:
         key = sheet, warm
@@ -194,6 +200,7 @@ class SDLGame:
     def _draw_entities(
         self, game_map: GameMap, layout: MapPresentation, now: float, *, resting: bool = False,
     ) -> None:
+        from household.ai import HouseholdAI
         for entity in game_map.render_entities(layout.view, now, self._pack):
             sprite = self._pack.sprite(entity.appearance.sprite)
             source = sprite.frame(entity.appearance.frame, entity.appearance.facing)
@@ -204,7 +211,8 @@ class SDLGame:
             item = game_map.furniture_at.get((entity.x, entity.y))
             traversal = profile(item)
             reclining = (
-                resting and entity is game_map.engine.player and item is not None
+                isinstance(entity, Actor) and (resting and entity is game_map.engine.player
+                    or isinstance(entity.ai, HouseholdAI) and entity.ai.observable_activity in ("asleep", "lying down")) and item is not None
                 and item.offering.kind is Kind.BED
             )
             if isinstance(entity, Actor) and entity.is_alive and traversal is not None and (traversal.seating or reclining):
@@ -287,6 +295,7 @@ class SDLGame:
             handler.on_render(console, player_on_left=2 * x + size < self._output_size[0])
         else:
             handler.on_render(console)
+        assert self.ui is not None
         overlay = self.ui.render(console)
         overlay.blend_mode = BlendMode.BLEND
         overlay.scale_mode = ScaleMode.NEAREST

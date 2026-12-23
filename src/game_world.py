@@ -24,6 +24,7 @@ class GameWorld:
         map_shape: Tuple[int, int],
         tower_floors: int = 1,
         current_floor: int = 0,
+        household_demo: int | None = None,
     ):
         self.engine = engine
         self.map_shape = map_shape
@@ -44,15 +45,16 @@ class GameWorld:
             floor=floor,
             seeds=seeds,
             exterior_door=self.base_tower.exterior_door if floor == 1 else None,
+            household_demo=floor == household_demo,
         ) for floor, base_map in enumerate(self.base_tower.levels, 1)]
 
-    def go_to_starting_level(self) -> None:
-        game_map = self.tower[0]
+    def go_to_starting_level(self, floor: int = 1) -> None:
+        game_map = self.tower[floor - 1]
         assert game_map.entry_location is not None
         x, y = game_map.entry_location
         self.engine.player.place(x, y, game_map)
         self.engine.activate_floor(game_map)
-        self.current_floor = 1
+        self.current_floor = floor
 
     def go_to_next_level(self) -> None:
         # The dungeon generator thinks the game begins at level 1, but the

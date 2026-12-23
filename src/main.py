@@ -18,6 +18,8 @@ from opening_screen import OpeningScreen
 from savegame import SAVE_FILENAME
 from sdl_game import SDLGame
 
+HOUSEHOLD_DEMO_SAVE_FILENAME = "household-demo.sav"
+
 
 def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
     """Save an unfinished run or clear the resume slot for a completed run."""
@@ -29,7 +31,8 @@ def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
             Path(filename).unlink(missing_ok=True)
 
 
-def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtPack = BUNDLED) -> None:
+def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtPack = BUNDLED,
+         household_demo: int | None = None, household_debug: bool = False) -> None:
     # SDL emits routine driver and application details during startup.
     lib.SDL_SetLogPriorities(lib.SDL_LOG_PRIORITY_WARN)
 
@@ -40,7 +43,9 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
     config_path = preferences_path()
     preferences = DisplayPreferences.load(config_path)
     tileset = graphics.build_ui_tileset()
-    menu = setup_game.MainMenu(seed=seed, decoration_variant=decoration_variant)
+    save_filename = HOUSEHOLD_DEMO_SAVE_FILENAME if household_demo is not None else SAVE_FILENAME
+    menu = setup_game.MainMenu(seed=seed, decoration_variant=decoration_variant, household_demo=household_demo,
+                               save_filename=save_filename)
     handler: input_handlers.BaseEventHandler = menu
 
     # create a terminal window to put the game interface in
@@ -105,13 +110,20 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                                 break
                             continue
                         if isinstance(handler, input_handlers.EventHandler):
+                            if household_debug and isinstance(event, tcod.event.KeyDown) and event.sym == tcod.event.KeySym.F9:
+                                if not event.repeat:
+                                    from household.ai import HouseholdAI
+                                    for actor in handler.engine.game_map.actors:
+                                        if isinstance(actor.ai, HouseholdAI):
+                                            print(actor.ai.describe_decision(), flush=True)
+                                continue
                             if (
                                 isinstance(handler, input_handlers.GameOverEventHandler)
                                 and isinstance(event, tcod.event.KeyDown)
                                 and event.sym in (tcod.event.KeySym.Q, tcod.event.KeySym.ESCAPE)
                             ):
                                 if not event.repeat:
-                                    save_game(handler, SAVE_FILENAME)
+                                    save_game(handler, save_filename)
                                     handler = menu
                                     break
                                 continue
@@ -130,7 +142,7 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                             if isinstance(previous_handler, input_handlers.RestingEventHandler) and handler is not previous_handler:
                                 cancelled_rest = True
                             if handler is not previous_handler and isinstance(handler, input_handlers.GameOverEventHandler):
-                                save_game(handler, SAVE_FILENAME)
+                                save_game(handler, save_filename)
                                 break
                             continue
                         if not isinstance(handler, OpeningScreen):
@@ -139,7 +151,7 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                     if isinstance(handler, input_handlers.RestingEventHandler):
                         handler = handler.advance()
                         if isinstance(handler, input_handlers.GameOverEventHandler):
-                            save_game(handler, SAVE_FILENAME)
+                            save_game(handler, save_filename)
                 except Exception:  # Handle exceptions in game.
                     traceback.print_exc()  # Print error to stderr.
                     # Then print the error to the message log.
@@ -154,19 +166,18 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
         except exceptions.QuitWithoutSaving:
             raise
         except SystemExit:  # Save and quit.
-            save_game(handler, SAVE_FILENAME)
+            save_game(handler, save_filename)
             raise
         except BaseException:  # Save on any other unexpected exception.
             try:
-                save_game(handler, SAVE_FILENAME)
+                save_game(handler, save_filename)
             except Exception as exc:
                 print(f"Failed to save game: {exc}", file=sys.stderr)
             raise
         finally:
             if isinstance(handler, OpeningScreen):
                 handler.release_textures()
-            # Release the game's textures while their renderer is still alive.
-            del sdl_game
+            sdl_game.release_textures()
 
 
 # python magic to call the main function when the program begins
@@ -174,5 +185,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--seed", type=parse_seed, help="reuse a 32-bit tower seed for new games")
     parser.add_argument("--decoration-variant", type=nonnegative_int, default=0, help="vary a new tower's decoration")
+    parser.add_argument("--household-demo", type=int, choices=range(1, 11), metavar="FLOOR",
+                        help="start on a selected floor with a demonstration household")
+    parser.add_argument("--household-debug", action="store_true", help="F9 prints resident decisions to the terminal")
     args = parser.parse_args()
-    main(seed=args.seed, decoration_variant=args.decoration_variant)
+    main(seed=args.seed, decoration_variant=args.decoration_variant, household_demo=args.household_demo,
+         household_debug=args.household_debug or args.household_demo is not None)

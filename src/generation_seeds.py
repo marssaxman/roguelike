@@ -8,7 +8,7 @@ from secrets import randbits
 from numpy.random import Generator, PCG64, SeedSequence
 
 
-GENERATOR_REVISION = 2
+GENERATOR_REVISION = 3
 SEED_BITS = 32
 MAX_SEED = (1 << SEED_BITS) - 1
 
@@ -22,6 +22,7 @@ class Stream(IntEnum):
     SIMULATION = 5
     ACTIVITY_CONCENTRATIONS = 7
     ROOM_FURNISHING = 8
+    HOUSEHOLD = 9
     ACTIVITY_ORDER = 310
 
 
