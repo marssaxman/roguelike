@@ -97,11 +97,6 @@ class CreatureKind(Enum):
 class Actor(Entity):
     # Old saves have no recovery history.
     rest_ticks: int = 0
-    combat: CombatBehavior | None = None
-    hostile_to_player: bool = False
-    hostile_actors: tuple[Actor, ...] = ()
-    creature_kind: CreatureKind | None = None
-    hostile_kind: CreatureKind | None = None
     household_identity: ResidentIdentity | None = None
 
     def __init__(
@@ -133,7 +128,7 @@ class Actor(Entity):
         self.ai: Optional[BaseAI] = ai_cls(self)
         self.combat = combat
         self.hostile_to_player = hostile_to_player
-        self.hostile_actors = ()
+        self.hostile_actors: tuple[Actor, ...] = ()
         self.creature_kind = creature_kind
         self.hostile_kind = hostile_kind
         self.schedule_id = -1

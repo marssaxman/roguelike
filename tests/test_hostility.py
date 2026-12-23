@@ -7,7 +7,7 @@ from unittest import TestCase
 import numpy as np
 
 from actions import BumpAction, ItemAction, WaitAction
-from components.ai import ConfusedEnemy, HostileArcher, Passive
+from components.ai import ConfusedEnemy, Passive
 from components.combat import RangedCombat, MeleeCombat
 from engine import Engine
 from entity import Actor, CreatureKind
@@ -261,22 +261,20 @@ class HostilityTests(TestCase):
         self.assertFalse(rat.is_alive)
         self.assertEqual(self.player.level.current_xp, rat.level.xp_given)
 
-    def test_legacy_archer_under_confusion_restores_combat_state(self) -> None:
+    def test_archer_under_confusion_preserves_saved_combat_state(self) -> None:
         archer = entity_factories.archer.spawn(self.floor, 7, 3)
-        legacy = HostileArcher(archer)
-        legacy.readybow = 0
-        legacy.path = [(6, 3), (5, 3)]
-        archer.ai = ConfusedEnemy(archer, legacy, 2)
-        for key in ("combat", "hostile_actors", "hostile_to_player", "creature_kind", "hostile_kind"):
-            vars(archer).pop(key, None)
+        assert isinstance(archer.combat, RangedCombat)
+        archer.combat.set_target(self.player)
+        archer.combat.readybow = 0
+        archer.combat.path = [(6, 3), (5, 3)]
+        archer.ai = ConfusedEnemy(archer, archer.ai, 2)
         with TemporaryDirectory() as directory:
-            path = Path(directory) / "legacy.sav"
+            path = Path(directory) / "confused.sav"
             self.engine.save_as(path)
             restored = load_game(path)
         loaded = restored.game_map.get_actor_at_location(7, 3)
         assert loaded is not None and isinstance(loaded.ai, ConfusedEnemy)
         self.assertIsInstance(loaded.ai.previous_ai, Passive)
-        self.assertNotIsInstance(loaded.ai.previous_ai, HostileArcher)
         assert isinstance(loaded.combat, RangedCombat)
         self.assertEqual(loaded.combat.readybow, 0)
         self.assertEqual(loaded.combat.path, [(6, 3), (5, 3)])

@@ -110,7 +110,3 @@ class RangedCombat(CombatBehavior):
             return self.next_step(actor) or WaitAction(actor)
         self.path = controller.get_path_to(target.x, target.y)
         return self.next_step(actor)
-
-
-# C3.1 snapshots used this pickle name for the same combat technique.
-ArcheryCombat = RangedCombat

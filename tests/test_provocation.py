@@ -253,32 +253,6 @@ class ProvocationTests(TestCase):
         self.assertFalse(rat.is_alive)
         self.assertEqual(self.player.level.current_xp, rat.level.xp_given)
 
-    def test_old_archery_pickle_name_and_single_aggressor_migrate(self) -> None:
-        archer = self.resident((6, 3))
-        attacker = self.resident((5, 3))
-        archer.combat = RangedCombat()
-        archer.combat.readybow = 0
-        archer.combat.set_target(attacker)
-        vars(archer).pop("hostile_actors")
-        vars(archer)["explicit_hostility"] = attacker
-        with TemporaryDirectory() as directory:
-            path = Path(directory) / "c31.sav"
-            # Write the actual name used in C3.1 snapshots.
-            old_name = RangedCombat.__qualname__
-            try:
-                RangedCombat.__qualname__ = "ArcheryCombat"
-                self.engine.save_as(path)
-            finally:
-                RangedCombat.__qualname__ = old_name
-            restored = load_game(path)
-        loaded = restored.game_map.get_actor_at_location(6, 3)
-        loaded_attacker = restored.game_map.get_actor_at_location(5, 3)
-        assert loaded is not None and loaded_attacker is not None
-        assert isinstance(loaded.combat, RangedCombat)
-        self.assertEqual(loaded.combat.readybow, 0)
-        self.assertIs(loaded.combat.target, loaded_attacker)
-        self.assertTrue(loaded.hostile_toward(loaded_attacker))
-
     def test_confused_creature_provokes_a_nonplayer_attempt_without_leaking_messages(self) -> None:
         from components.ai import ConfusedEnemy
         attacker = self.resident((5, 4))

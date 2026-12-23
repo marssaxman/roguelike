@@ -173,13 +173,6 @@ class Passive(BaseAI):
         return WaitAction(self.entity).execute()
 
 
-class HostileEnemy(Passive):
-    """Legacy save identity, migrated to ordinary Passive plus MeleeCombat."""
-    def __init__(self, entity: Actor):
-        super().__init__(entity)
-        self.path: list[Position] = []
-
-
 class Epic_friend(BaseAI):
     def __init__(self, entity:Actor):
         super().__init__(entity)
@@ -204,14 +197,6 @@ class Epic_friend(BaseAI):
             return self.follow_step(self.path.pop(0))
 
         return WaitAction(self.entity).execute()
-
-class HostileArcher(Passive):
-    """Legacy save identity, migrated to ordinary Passive plus RangedCombat."""
-    def __init__(self, entity: Actor):
-        super().__init__(entity)
-        self.path: list[Position] = []
-        self.readybow = 1
-
 
 def take_actor_turn(actor: Actor) -> int:
     """Temporary effects take priority, then combat, then ordinary behavior."""

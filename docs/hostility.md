@@ -201,12 +201,10 @@ pursues and kills it, ignores the armored rat, remains neutral toward the
 player and resumes ordinary household decisions. The player gains zero
 experience from that kill.
 
-## Compatibility and validation
+## Validation
 
-`RangedCombat` is the new name for `ArcheryCombat`. The old class name
-remains a pickle alias. C3.1 saves with a single explicit hostility reference
-are migrated to the ordered tuple, preserving active targets and bow preparation.
-No generator revision is needed for this change.
+Actor references and separate ordinary and combat states are serialized with
+the existing save system. No generator revision is needed for this change.
 
 The deliberate attack implementation was compared against C3.1 across seeds
 42, 78 and 14. All ten floors matched their original physical, decoration and
@@ -216,10 +214,9 @@ HP, experience, readiness, messages, random state, household activity and
 visibility. The original F8 demonstration, both deliberate attack commands,
 loss of sight and subsequent reacquisition were exercised with the production
 input handlers and scheduler. SDL tests exercise attack targeting and mouse
-confirmation at normal and doubled zoom. A real C3.1 snapshot loaded with its
-bow preparation counter and active target preserved. All 201 tests passed,
-including the existing rendering reference fixtures. Mypy passed all 113 source
-files.
+confirmation at normal and doubled zoom. The test suite covers save/load of
+multiple aggressors, active pursuit, bow preparation and confusion. The existing
+rendering reference fixtures passed. Mypy passed all 113 source files.
 
 Three-trial medians from `tools/benchmark_household.py --seeds 42 78 14
 --trials 3 --active-turns 50` on the current test environment showed mixed
@@ -238,15 +235,7 @@ All players retained 30 HP in these idle-player runs.
 The following records the original C3.1 validation.
 
 The generator revision stays at 5. Ordinary geometry, furnishings and
-population streams were preserved. Old hostile AI pickle identities are
-retained for loading. The save loader converts legacy melee and archer
-controllers to Passive plus their corresponding combat component, retaining
-their pursuit paths and bow preparation counter. Confusion chains are
-preserved and their underlying legacy controller is converted. The old
-peaceful flag is consumed during migration. Old household actors receive
-neutral dispositions, and old cats and rat records receive their
-classifications. Actor references and the separate ordinary/combat states
-are serialized with the existing save system.
+population streams were preserved.
 
 The complete ten-floor physical, decoration and initial household fingerprints
 matched the C2 tree for seeds 42, 78 and 14. The furnishing verification also
@@ -254,8 +243,8 @@ matched all 2,115 reference rooms across ten towers. The test suite passed
 190 tests, including all existing rendering reference fixtures. Mypy passed 112 source files. Focused tests cover directional
 hostility, acquired and cleared targets, physical furniture transitions,
 interruption and elapsed needs, confusion, player and non-player combat,
-sight loss, removed/off-floor targets, legacy confusion state migration
-and save/load during the actual demo engagement including a floor suspension.
+sight loss, removed/off-floor targets and save/load during the actual demo
+engagement including a floor suspension.
 
 An independent comparison ran ordinary production player actions toward
 nearby monsters on seeds 42, 78 and 14 on floors 1 and 4. The complete
@@ -271,10 +260,6 @@ for all six runs.
 | 42 / 4 | 22 | 0 | 90 | Defeat |
 | 78 / 4 | 24 | 0 | 100 | Defeat |
 | 14 / 4 | 15 | 0 | 10 | Defeat |
-
-An actual C2 save from seed 42 after six ordinary player actions also loaded
-under both implementations. Forty subsequent actions produced identical
-fingerprints through time, movements, combat and household behavior.
 
 Using the existing household benchmark (three trials per seed, median on the
 same machine), startup and 50 ordinary waits were close to C2.

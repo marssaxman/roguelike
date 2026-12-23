@@ -13,7 +13,7 @@ import numpy as np
 
 from art_ids import FloorMaterial, SpriteId, WallMaterial
 from engine import Engine, RunOutcome
-from entity import Actor, CreatureKind
+from entity import Actor
 from game_map import GameMap
 from furniture_movement import occupiable
 from game_world import GameWorld
@@ -105,62 +105,8 @@ def _restore(snapshot: object, version: int) -> Engine:
     if version < 3 and not hasattr(engine, "time"):
         _migrate_clock(engine, floors)
     _validate_clock(engine, floors)
-    _migrate_hostility(engine, floors)
     engine.update_fov(record_exploration=False)
     return engine
-
-
-def _migrate_hostility(engine: Engine, floors: list[GameMap]) -> None:
-    """Translate legacy controllers and recover creature classifications in old saves."""
-    from components.ai import ConfusedEnemy, HostileArcher, HostileEnemy, Passive
-    from components.combat import RangedCombat, MeleeCombat
-    from household.ai import HouseholdAI
-    from household.motivation import CAT
-
-    for floor in floors:
-        for actor in floor.entities:
-            if not isinstance(actor, Actor):
-                continue
-            old_target = vars(actor).pop("explicit_hostility", None)
-            if "hostile_actors" not in vars(actor):
-                actor.hostile_actors = (old_target,) if isinstance(old_target, Actor) else ()
-            if "combat" in vars(actor):
-                continue
-            peaceful = vars(actor).pop("peaceful", False)
-            actor.combat = None
-            actor.hostile_to_player = False
-            actor.hostile_actors = ()
-            actor.creature_kind = None
-            actor.hostile_kind = None
-            ordinary = actor.ai
-            override = None
-            while isinstance(ordinary, ConfusedEnemy):
-                override = ordinary
-                ordinary = ordinary.previous_ai
-            if isinstance(ordinary, (HostileEnemy, HostileArcher)):
-                combat = RangedCombat() if isinstance(ordinary, HostileArcher) else MeleeCombat()
-                if isinstance(combat, RangedCombat) and isinstance(ordinary, HostileArcher):
-                    combat.readybow = ordinary.readybow
-                combat.path = list(ordinary.path)
-                if combat.path:
-                    combat.target = engine.player
-                    # The old route may end at a furniture approach. It
-                    # did not record the exact last observed target tile.
-                actor.combat = combat
-                actor.hostile_to_player = not peaceful
-                if override is None:
-                    actor.ai = Passive(actor)
-                else:
-                    override.previous_ai = Passive(actor)
-            if isinstance(ordinary, HouseholdAI) and ordinary.characteristics == CAT:
-                actor.creature_kind = CreatureKind.CAT
-                actor.hostile_kind = CreatureKind.RAT
-            # These older records had no creature classifications; art was
-            # their only persistent distinction between the two rat kinds.
-            if actor.appearance.sprite is SpriteId.RAT:
-                actor.creature_kind = CreatureKind.RAT
-            elif actor.appearance.sprite is SpriteId.ARMORED_RAT:
-                actor.creature_kind = CreatureKind.ARMORED_RAT
 
 
 def _migrate_clock(engine: Engine, floors: list[GameMap]) -> None:
