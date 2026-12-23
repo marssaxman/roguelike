@@ -180,7 +180,12 @@ class GameMap:
         names = []
         for entity in at_location:
             household = entity.household_controller if isinstance(entity, Actor) else None
-            names.append(f"{entity.name} - {household.observable_activity}" if household is not None else entity.name)
+            name = entity.name
+            if household is not None:
+                name = f"{name} - {household.observable_activity}"
+                if isinstance(entity, Actor) and entity.hostile_toward(self.engine.player):
+                    name += " (hostile)"
+            names.append(name)
         furniture = self.furniture_at.get((x, y))
         if furniture is not None:
             names.append(furniture.offering.kind.value)
@@ -189,6 +194,16 @@ class GameMap:
     def in_bounds(self, x: int, y: int) -> bool:
         """Return True if x and y are inside of the bounds of this map."""
         return 0 <= x < self.width and 0 <= y < self.height
+
+    def player_sees(self, actor: Actor) -> bool:
+        return (self is getattr(self.engine, "game_map", None)
+                and actor in self.entities and self.in_bounds(actor.x, actor.y)
+                and bool(self.visible[actor.x, actor.y]))
+
+    def player_observes_attack(self, attacker: Actor, target: Actor) -> bool:
+        player = self.engine.player
+        return (attacker is player or target is player
+                or self.player_sees(attacker) and self.player_sees(target))
 
     def show_attack(self, attacker: Actor, target: Actor, *, hit: bool) -> None:
         dx = max(-1, min(1, attacker.x - target.x))

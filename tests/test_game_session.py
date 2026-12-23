@@ -213,7 +213,7 @@ class GameSessionTests(TestCase):
             self.assertIn("Movement", rows[3])
             content = "\n".join(rows[3:-3])
             for label in (
-                "PageDown", "pass residents", "Shift + wait key", "Z: pick up", "E: open inventory",
+                "PageDown", "pass residents", "Ctrl + direction", "A: target an attack", "Shift + wait key", "Z: pick up", "E: open inventory",
                 "/: look around", "C: character information", "V: message history",
                 "F10: toggle map zoom", "F11: toggle fullscreen", "Q/Esc: save and quit",
                 "Defaults: 2x zoom and fullscreen", "Choices are saved",

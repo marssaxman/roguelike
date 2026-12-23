@@ -13,7 +13,7 @@ from tcod.event import (
 
 import entity_factories
 from components.ai import ConfusedEnemy
-from components.combat import ArcheryCombat
+from components.combat import RangedCombat
 from engine import Engine, RunOutcome
 from game_map import GameMap
 from game_world import GameWorld
@@ -132,7 +132,7 @@ class TurnResolutionTests(TestCase):
         game_map = self.make_map()
         rat = entity_factories.rat.spawn(game_map, 3, 3)
         archer = entity_factories.archer.spawn(game_map, 6, 3)
-        assert isinstance(archer.combat, ArcheryCombat)
+        assert isinstance(archer.combat, RangedCombat)
         archer.combat.readybow = 0
         handler = self.start_on(game_map, 2, 3)
         self.player.fighter.hp = 4

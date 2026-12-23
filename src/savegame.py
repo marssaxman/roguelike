@@ -113,18 +113,23 @@ def _restore(snapshot: object, version: int) -> Engine:
 def _migrate_hostility(engine: Engine, floors: list[GameMap]) -> None:
     """Translate legacy controllers and recover creature classifications in old saves."""
     from components.ai import ConfusedEnemy, HostileArcher, HostileEnemy, Passive
-    from components.combat import ArcheryCombat, MeleeCombat
+    from components.combat import RangedCombat, MeleeCombat
     from household.ai import HouseholdAI
     from household.motivation import CAT
 
     for floor in floors:
         for actor in floor.entities:
-            if not isinstance(actor, Actor) or "combat" in vars(actor):
+            if not isinstance(actor, Actor):
+                continue
+            old_target = vars(actor).pop("explicit_hostility", None)
+            if "hostile_actors" not in vars(actor):
+                actor.hostile_actors = (old_target,) if isinstance(old_target, Actor) else ()
+            if "combat" in vars(actor):
                 continue
             peaceful = vars(actor).pop("peaceful", False)
             actor.combat = None
             actor.hostile_to_player = False
-            actor.explicit_hostility = None
+            actor.hostile_actors = ()
             actor.creature_kind = None
             actor.hostile_kind = None
             ordinary = actor.ai
@@ -133,8 +138,8 @@ def _migrate_hostility(engine: Engine, floors: list[GameMap]) -> None:
                 override = ordinary
                 ordinary = ordinary.previous_ai
             if isinstance(ordinary, (HostileEnemy, HostileArcher)):
-                combat = ArcheryCombat() if isinstance(ordinary, HostileArcher) else MeleeCombat()
-                if isinstance(combat, ArcheryCombat) and isinstance(ordinary, HostileArcher):
+                combat = RangedCombat() if isinstance(ordinary, HostileArcher) else MeleeCombat()
+                if isinstance(combat, RangedCombat) and isinstance(ordinary, HostileArcher):
                     combat.readybow = ordinary.readybow
                 combat.path = list(ordinary.path)
                 if combat.path:

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from art_ids import SpriteId
 from components.appearance import Appearance
-from components.combat import ArcheryCombat
+from components.combat import RangedCombat
 from engine import RunOutcome
 from entity import CreatureKind
 from household.ai import HouseholdAI
@@ -35,7 +35,7 @@ def configure_demo(engine: Engine) -> None:
     archer.household_identity = None
     archer.appearance = Appearance(SpriteId.ARCHER)
     archer.fighter.base_power = 2
-    archer.combat = ArcheryCombat()
+    archer.combat = RangedCombat()
     # Give this demonstration a hungry resident at the high end of the ordinary
     # need scale. All activity decisions use the ordinary chooser.
     assert isinstance(archer.ai, HouseholdAI)
@@ -53,8 +53,10 @@ def configure_demo(engine: Engine) -> None:
         if floor.walkable[point] and floor.visible[point] and point not in occupied
         and point not in (floor.entry_location, floor.exit_location)
     ]
-    if approaches:
-        position = min(approaches, key=lambda point: (archer.distance(*point), point))
+    assert player.ai is not None
+    routes = [(len(path), point) for point in approaches if (path := player.ai.get_path_to(*point))]
+    if routes:
+        _, position = min(routes)
         archer.place(*position)
         archer.ai.room = 0
         archer.ai.last_visits.clear()
@@ -69,6 +71,7 @@ def toggle_archer(engine: Engine) -> str:
         return "The off-duty archer is unavailable on this floor."
     if archer.hostile_toward(engine.player):
         archer.clear_hostility_toward(engine.player)
+        engine.player.clear_hostility_toward(archer)
         return "Off-duty archer is neutral toward the player."
     archer.become_hostile_toward(engine.player)
     return "Off-duty archer is hostile toward the player."

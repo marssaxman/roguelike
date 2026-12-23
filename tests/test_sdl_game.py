@@ -13,12 +13,13 @@ from tcod.event import KeyDown, KeySym, Modifier, MouseButton, MouseButtonDown, 
 from tcod.sdl.render import new_renderer
 from tcod.sdl.video import new_window
 
+import color
 import entity_factories
 import graphics
 from art_ids import Facing, SpriteId
 from art_pack import BUNDLED, Frame, Sheet, load_atlas
 from input_handlers import (
-    AreaRangedAttackHandler, CharacterScreenEventHandler, EventHandler, GameOverEventHandler, HistoryViewer,
+    AreaRangedAttackHandler, AttackTargetingHandler, BaseEventHandler, CharacterScreenEventHandler, EventHandler, GameOverEventHandler, HistoryViewer,
     InventoryHandler, LevelUpEventHandler, LookHandler, MainGameEventHandler, SingleRangedAttackHandler,
 )
 from map_painter import paint_terrain
@@ -333,6 +334,47 @@ class SDLGameTests(TestCase):
             self.assertIsInstance(self.game.handle_event(look, MouseButtonDown(
                 position=point, button=MouseButton.LEFT,
             )), MainGameEventHandler)
+
+    def test_attack_targeting_mouse_confirmation_at_both_zooms(self) -> None:
+        self.window.size = (1920, 1080)
+        engine = new_game(seed=42, hostility_demo=8)
+        archer = engine.hostility_demo_archer
+        assert archer is not None
+        handler: BaseEventHandler = MainGameEventHandler(engine)
+        for key in (KeySym.PERIOD, KeySym.PERIOD, *([KeySym.LEFT]*5),
+                    KeySym.END, KeySym.DOWN, KeySym.DOWN):
+            assert isinstance(handler, EventHandler)
+            handler = self.game.handle_event(handler, key_press(key))
+        assert isinstance(handler, EventHandler)
+        targeter = self.game.handle_event(handler, key_press(KeySym.A))
+        assert isinstance(targeter, AttackTargetingHandler)
+        self.game.draw(targeter, self.console)
+        x, y, size, _ = self.layout(self.game).cell_rect(engine.player.x, engine.player.y)
+        point = Point(*self.renderer.coordinates_to_window((x + size / 2, y + size / 2)))
+        self.assertIs(self.game.handle_event(targeter, MouseButtonDown(
+            position=point, button=MouseButton.LEFT)), targeter)
+        self.assertEqual(targeter.cursor_color, color.error)
+        self.assertEqual(engine.time, 1000)
+        for zoomed in (True, False):
+            self.game.toggle_zoom()
+            self.game.draw(targeter, self.console)
+            x, y, size, _ = self.layout(self.game).cell_rect(archer.x, archer.y)
+            point = Point(*self.renderer.coordinates_to_window((x + size / 2, y + size / 2)))
+            self.game.handle_event(targeter, MouseMotion(position=point))
+            self.assertEqual(engine.mouse_location, (archer.x, archer.y))
+            self.assertEqual(targeter.cursor_color, color.status_effect_applied)
+            self.game.draw(targeter, self.console)
+            handler = self.game.handle_event(targeter, MouseButtonDown(
+                position=point, button=MouseButton.LEFT))
+            self.assertIsInstance(handler, MainGameEventHandler)
+            self.assertTrue(archer.hostile_toward(engine.player))
+            self.assertEqual(archer.fighter.hp, 6 if zoomed else 2)
+            self.assertEqual(engine.time, 1100 if zoomed else 1200)
+            if zoomed:
+                assert isinstance(handler, MainGameEventHandler)
+                targeter = self.game.handle_event(handler, key_press(KeySym.A))
+                assert isinstance(targeter, AttackTargetingHandler)
+                self.assertEqual(engine.mouse_location, (archer.x, archer.y))
 
     def test_requested_zoom_survives_small_window_fallback(self) -> None:
         engine = new_game(seed=42)

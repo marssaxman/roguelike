@@ -1,4 +1,4 @@
-# Hostility as state — C3.1
+# Hostility as state and deliberate aggression
 
 C3.1 separates ordinary behavior, directional hostility, current target and
 combat technique. Existing generated monsters still pursue and attack the
@@ -7,18 +7,19 @@ player. Household residents continue to use their existing motivation model.
 ## Actor state and turn selection
 
 An actor keeps its ordinary `ai` controller. A combat-capable actor also
-has a `combat` component, either `MeleeCombat` or `ArcheryCombat` from
+has a `combat` component, either `MeleeCombat` or `RangedCombat` from
 `components/combat.py`. Passive is the ordinary controller for an existing
 monster, and HouseholdAI remains the ordinary controller for an armed
 household resident.
 
 An actor's `hostile_toward(other)` query consults its initial
-`hostile_to_player` disposition, a single explicit hostile actor reference,
-and an optional hostile creature classification. This relation is directional
-and independent of visibility. Use `become_hostile_toward(other)` and
-`clear_hostility_toward(other)` for individual changes. The general
-classification disposition persists until that disposition is changed.
-There are no faction tables or collections of personal grudges.
+`hostile_to_player` disposition, an ordered tuple of explicit hostile actor
+references, and an optional hostile creature classification. This relation is
+directional and independent of visibility and engagement. Use
+`become_hostile_toward(other)` and `clear_hostility_toward(other)` for individual
+changes. Multiple aggressors can be remembered, even while combat pursues a
+single target. Explicit hostility persists for the game unless cleared. The
+general classification disposition persists until that disposition is changed.
 
 At each scheduled actor readiness, a temporary confusion controller has
 priority. Otherwise the combat component tries to acquire a visible hostile
@@ -66,17 +67,47 @@ interrupts household activity and advances needs during the override.
 The previous ordinary controller and the combat component remain attached
 and confusion restores that controller when the effect expires.
 
-Player bump attacks and automatic enemy spells consult directional hostility.
-A neutral resident, even one equipped for combat, may exchange places with
-the player under the existing physical restrictions. Confused creatures
-retain their accidental attacks. The fireball still hits everybody in its
-area. Damage carries the responsible actor to the death handler. The player
-receives experience for the player's kills, including those from area spells.
-Non-player kills award no player experience.
+## Deliberate attacks and provocation
+
+Ordinary directional movement still exchanges positions with neutral residents
+and attacks enemies. Shift + direction retains careful furniture traversal.
+Ctrl + direction deliberately attacks the adjacent cell using MeleeAction,
+including when Shift is also held. A opens attack targeting, initially selecting
+the nearest eligible visible enemy or the player's own cell. Move the reticule
+with the usual targeting controls and confirm with Enter or a left click.
+Escape cancels. The colored reticule and attack status distinguish legal and
+invalid selections. Both commands use the same melee reach, furniture contact
+and visibility validation. Invalid attempts take no time, and invalid targeting
+confirmations leave the reticule active. Inventory A retains its use/equip role.
+
+A surviving victim becomes hostile toward the responsible actor after a legal
+attack (even at zero damage), actual injury, or successful confusion spell.
+`Actor.provoked_by` handles the reaction. `Fighter.take_damage` reports actual
+injury, and the melee action reports a zero-damage attempt directly. Environmental
+damage with no responsible actor and self-inflicted injuries create no personal
+hostility. Repeated aggression preserves combat preparation, target, path, and
+readiness. The player does not record hostility merely for choosing to attack.
+
+An armed resident reacts at its ordinary scheduled readiness, using the
+existing combat arbitration. Losing sight or exhausting a pursuit releases the
+active engagement, while hostility persists. The creature can resume household
+activities and engage again when it sees the attacker. Unarmed residents keep
+their ordinary AI even when hostile, and do not interrupt resting merely through
+their disposition. They remain valid targets for subsequent ordinary bump attacks.
+Visible hostile actors with combat capability or a confusion override interrupt rest.
+
+Explicitly targeted confusion accepts visible neutral residents and preserves
+their ordinary controller, combat component and hostility across recovery.
+The fireball still hits everybody in its area. Other automatically targeting
+offensive scrolls continue to select hostile enemies. Damage carries the
+responsible actor to the death handler. The player receives experience for the
+player's kills, including those from area spells. Non-player kills award no
+player experience. New player-caused hostility is announced once when visible.
+Invisible non-player fights do not announce their attacks to the player.
 
 Household inspection displays the current ordinary activity or fighting
-status. The existing sprite and furniture rendering continue to use the
-physical occupancy and activity state. The specialized experimental helper
+status, including hostility toward the player. The existing sprite and furniture
+rendering continue to use the physical occupancy and activity state. The specialized experimental helper
 now has a neutral disposition, consistent with its following behavior.
 Its existing population weight is zero.
 
@@ -99,7 +130,7 @@ Other inhabitants choose ordinary activities as usual.
 
 Stay on the arrival tile at (27, 5).
 
-1. Wait twice with the period key. The archer walks to the chair at (24, 8)
+1. Wait twice with the period key. The archer walks to the chair at (22, 8)
    and starts eating.
 2. Press F8 to make the archer hostile toward the player. The toggle takes
    no turn. The current meal wait finishes according to the scheduler.
@@ -107,6 +138,27 @@ Stay on the arrival tile at (27, 5).
    reducing the player's HP from 30 to 26.
 4. Press F8 again to clear hostility. Wait once. The archer resumes eating
    at the same chair on its next scheduled action.
+
+To provoke the archer through ordinary gameplay, start a fresh demonstration.
+
+1. Wait twice with the period key. Move Left five times, End (southwest) once,
+   then Down twice. The player stands at (21, 8), next to the eating archer.
+2. Press Ctrl + Right. The archer takes four damage, becomes hostile, and
+   interrupts the meal at its scheduled readiness. An ordinary Right now
+   attacks again, taking the archer to two HP.
+3. On a fresh run, follow the same approach and press A, Right, Enter instead.
+   This produces the identical first attack and reaction. A left click on the
+   archer in attack targeting also works.
+4. To see hostility persist after sight is lost, following the first attack
+   leave the archer alive and move Page Down six times (southeast), then Right
+   twice across the doorway at (28, 14). At (29, 14) the archer abandons combat
+   and begins walking. Press Page Down, Down, Home twice (northwest) to return
+   through the doorway. The archer reacquires the player at (28, 14), with no
+   further provocation.
+
+The demo chooses a dining seat with a short walking approach near the arrival
+point. F8 remains a development-only toggle. Clearing it also clears the player's
+personal hostility toward the demo archer to reset the demonstration.
 
 F9 prints the resident's ordinary behavior, needs, chosen activity and
 alternative scores alongside combat capability, hostility toward the player,
@@ -125,7 +177,7 @@ and was observed walking, reading, resting, eating, strolling and idling.
 
 Construct an Actor with `ai_cls=HouseholdAI` and configure its existing
 Characteristics, Personality and individual motives as usual. Supply
-`combat=MeleeCombat()` or `combat=ArcheryCombat()` for an armed resident.
+`combat=MeleeCombat()` or `combat=RangedCombat()` for an armed resident.
 With the default disposition it begins neutral. Set
 `hostile_to_player=True` for an initially hostile inhabitant.
 
@@ -150,6 +202,40 @@ player and resumes ordinary household decisions. The player gains zero
 experience from that kill.
 
 ## Compatibility and validation
+
+`RangedCombat` is the new name for `ArcheryCombat`. The old class name
+remains a pickle alias. C3.1 saves with a single explicit hostility reference
+are migrated to the ordered tuple, preserving active targets and bow preparation.
+No generator revision is needed for this change.
+
+The deliberate attack implementation was compared against C3.1 across seeds
+42, 78 and 14. All ten floors matched their original physical, decoration and
+household generation fingerprints. Ordinary combat traces on floors 1 and 4
+matched for every recorded turn (361 turns in total), including positions,
+HP, experience, readiness, messages, random state, household activity and
+visibility. The original F8 demonstration, both deliberate attack commands,
+loss of sight and subsequent reacquisition were exercised with the production
+input handlers and scheduler. SDL tests exercise attack targeting and mouse
+confirmation at normal and doubled zoom. A real C3.1 snapshot loaded with its
+bow preparation counter and active target preserved. All 201 tests passed,
+including the existing rendering reference fixtures. Mypy passed all 113 source
+files.
+
+Three-trial medians from `tools/benchmark_household.py --seeds 42 78 14
+--trials 3 --active-turns 50` on the current test environment showed mixed
+wall-clock variation with identical initial and final household fingerprints:
+
+| Seed | C3.1 startup (s) | Provocation startup (s) | C3.1 50 waits (ms) | Provocation 50 waits (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 42 | 5.700 | 5.175 | 1060 | 900 |
+| 78 | 3.659 | 4.132 | 959 | 1071 |
+| 14 | 4.334 | 3.953 | 743 | 691 |
+
+The absolute timings were higher than the historical C3.1 measurements below.
+There was no consistent slowdown across seeds in the same-session comparison.
+All players retained 30 HP in these idle-player runs.
+
+The following records the original C3.1 validation.
 
 The generator revision stays at 5. Ordinary geometry, furnishings and
 population streams were preserved. Old hostile AI pickle identities are
@@ -206,19 +292,19 @@ turn processing is consistent with the extra combat target checks.
 ## Next developments
 
 Hostility is an explicit disposition. Recognition, witness reactions and
-alarms can later change it through those same actor methods. There is no
-automatic recognition, noise or crime model. The player may intentionally
-toggle the demo, and ordinary monsters retain their initial aggression.
+alarms can later change it through those same actor methods. Deliberate attacks
+and injury establish hostility directly. Ordinary monsters retain their initial
+aggression. Noncombatant complaints, fleeing, obtaining help, and forgiveness
+remain future work.
 
 Perception of other actors is terrain-based. Actor occlusion, hearing,
 shared sightings and search beyond a remembered route are deferred.
 Non-player visibility is computed on demand, and the need for cached
 observer fields should be evaluated when automatic hunting or more frequent
-non-player combat is introduced. Combat messages currently use the ordinary
-game log. Off-screen information presentation will need attention when
-non-player encounters become part of regular play.
+non-player combat is introduced. Combat messages use the ordinary game log. Hostility and attack feedback
+respect player visibility.
 
-One explicit hostile actor reference and one active target suffice for
-this milestone. Production cats keep their new disposition without
+Combat selects one active target at a time, preferring an existing pursuit
+and then eligible visible explicit aggressors in their recorded order. Production cats keep their new disposition without
 automatic hunting. The expanded household, furnishing generator and original
 monster population mechanism still coexist.

@@ -10,7 +10,7 @@ from tcod.event import KeyDown, KeySym, Modifier, Scancode
 
 from actions import BumpAction, ItemAction, MovementAction, WaitAction
 from components.ai import ConfusedEnemy, Epic_friend, Passive
-from components.combat import ArcheryCombat, MeleeCombat
+from components.combat import RangedCombat, MeleeCombat
 from engine import Engine, RunOutcome
 import entity_factories
 from exceptions import Impossible
@@ -190,7 +190,7 @@ class FurnitureMovementTests(TestCase):
     def test_ranged_and_confusion_against_occupied_furniture(self) -> None:
         engine = self.scene(piece(Kind.CHAIR, (3, 3)), start=(3, 3))
         archer = entity_factories.archer.spawn(engine.game_map, 7, 3)
-        assert isinstance(archer.combat, ArcheryCombat)
+        assert isinstance(archer.combat, RangedCombat)
         archer.combat.readybow = 0
         engine.perform_player_action(WaitAction(engine.player))
         self.assertEqual(engine.player.fighter.hp, engine.player.fighter.max_hp - 4)

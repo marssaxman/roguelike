@@ -73,7 +73,9 @@ class Fighter(BaseComponent):
         self.parent.name = f"remains of {self.parent.name}"
         self.parent.render_order = RenderOrder.CORPSE
 
-        self.engine.message_log.add_message(death_message, death_message_color)
+        if (self.parent is self.engine.player or attacker is self.engine.player
+                or self.parent.gamemap.player_sees(self.parent)):
+            self.engine.message_log.add_message(death_message, death_message_color)
 
         if attacker is self.engine.player and attacker is not self.parent:
             self.engine.player.level.add_xp(self.parent.level.xp_given)
@@ -95,4 +97,7 @@ class Fighter(BaseComponent):
 
 
     def take_damage(self, amount: int, attacker: Actor | None = None) -> None:
+        previous_hp = self.hp
         self._set_hp(self.hp - amount, attacker)
+        if self.hp < previous_hp:
+            self.parent.provoked_by(attacker)

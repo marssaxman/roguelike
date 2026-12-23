@@ -1,5 +1,5 @@
 from components.ai import Passive, Epic_friend
-from components.combat import ArcheryCombat, MeleeCombat
+from components.combat import RangedCombat, MeleeCombat
 from components import consumable, equippable, mechanism
 from components.equipment import Equipment
 from components.fighter import Fighter
@@ -61,7 +61,7 @@ archer=Actor(
     appearance=Appearance(SpriteId.ARCHER),
     name="Archer",
     ai_cls=Passive,
-    combat=ArcheryCombat(),
+    combat=RangedCombat(),
     hostile_to_player=True,
     fighter=Fighter(hp=3, base_defense=0, base_power=2), # This damage is ranged
     equipment=Equipment(),

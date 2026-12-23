@@ -126,11 +126,13 @@ class Engine:
         return True
 
     def visible_threat(self) -> bool:
-        """Current production adversaries, using only player-visible actors."""
+        """Visible hostile actors capable of attacking, including confused actors."""
+        from components.ai import ConfusedEnemy
 
         return any(
             actor is not self.player and self.game_map.visible[actor.x, actor.y]
             and actor.hostile_toward(self.player)
+            and (actor.combat is not None or isinstance(actor.ai, ConfusedEnemy))
             for actor in self.game_map.actors
         )
 

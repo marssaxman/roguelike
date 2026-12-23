@@ -24,6 +24,8 @@ or **H** to view the controls reference.
 | --- | --- |
 | Arrows, keypad directions, Home/End/PageUp/PageDown, H/J/K/L/Y/U/B/N | Move, bump to attack hostile creatures, exchange places with peaceful residents, or operate fixtures. Walk into stairs or the outside door to use them. |
 | **Shift + direction** | Move carefully or clamber onto chairs, couches, beds and tables. Move off through an accessible edge. |
+| **Ctrl + direction** | Deliberately attack an adjacent creature |
+| **A** | Target an attack, confirm with Enter or a map click, cancel with Esc |
 | **Z** | Pick up an item |
 | **E** | Open inventory |
 | **A** (inventory) | Use or equip an item |

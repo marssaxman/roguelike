@@ -8,7 +8,7 @@ import numpy as np
 
 from actions import BumpAction, ItemAction, WaitAction
 from components.ai import ConfusedEnemy, HostileArcher, Passive
-from components.combat import ArcheryCombat, MeleeCombat
+from components.combat import RangedCombat, MeleeCombat
 from engine import Engine
 from entity import Actor, CreatureKind
 import entity_factories
@@ -55,7 +55,7 @@ class HostilityTests(TestCase):
 
     def test_directional_disposition_and_neutral_combat_capability(self) -> None:
         archer = self.resident((3, 3))
-        archer.combat = ArcheryCombat()
+        archer.combat = RangedCombat()
         self.assertFalse(archer.hostile_toward(self.player))
         self.assertIsNone(archer.combat.target)
         self.assertFalse(self.engine.visible_threat())
@@ -83,7 +83,7 @@ class HostilityTests(TestCase):
 
     def test_lunch_interrupts_at_readiness_and_resumes_after_shooting(self) -> None:
         archer = self.resident((6, 3))
-        archer.combat = ArcheryCombat()
+        archer.combat = RangedCombat()
         ai = archer.household_controller
         assert ai is not None
         ai.levels.update({need: 0 for need in ai.levels})
@@ -137,24 +137,28 @@ class HostilityTests(TestCase):
 
     def test_scrolls_select_incoming_hostility(self) -> None:
         archer = self.resident((4, 3))
-        archer.combat = ArcheryCombat()
-        for prototype in (entity_factories.Death_Scroll, entity_factories.confusion_scroll):
-            scroll = deepcopy(prototype)
-            self.assertTrue(self.player.inventory.add(scroll))
-            self.assertFalse(self.engine.perform_player_action(ItemAction(self.player, scroll, (4, 3))))
-            self.assertIn(scroll, self.player.inventory.items)
-        archer.become_hostile_toward(self.player)
-        scroll = self.player.inventory.items[-1]
+        archer.combat = RangedCombat()
+        automatic = deepcopy(entity_factories.Death_Scroll)
+        self.assertTrue(self.player.inventory.add(automatic))
+        self.assertFalse(self.engine.perform_player_action(ItemAction(self.player, automatic, (4, 3))))
+        self.assertIn(automatic, self.player.inventory.items)
+        scroll = deepcopy(entity_factories.confusion_scroll)
+        self.assertTrue(self.player.inventory.add(scroll))
         ordinary = archer.ai
+        self.assertFalse(self.engine.perform_player_action(ItemAction(self.player, scroll, (2, 3))))
+        self.assertEqual(self.engine.time, 0)
         self.assertTrue(self.engine.perform_player_action(ItemAction(self.player, scroll, (4, 3))))
         assert isinstance(archer.ai, ConfusedEnemy)
         self.assertIs(archer.ai.previous_ai, ordinary)
-        self.assertIsInstance(archer.combat, ArcheryCombat)
+        self.assertIsInstance(archer.combat, RangedCombat)
+        self.assertTrue(archer.hostile_toward(self.player))
+        self.wait(10)
+        self.assertIs(archer.ai, ordinary)
         self.assertTrue(archer.hostile_toward(self.player))
 
     def test_confusion_overrides_combat_and_preserves_household(self) -> None:
         archer = self.resident((6, 3))
-        archer.combat = ArcheryCombat()
+        archer.combat = RangedCombat()
         ai = archer.household_controller
         assert ai is not None
         archer.become_hostile_toward(self.player)
@@ -196,9 +200,12 @@ class HostilityTests(TestCase):
         self.assertNotEqual((cat.x, cat.y), (5, 4))
         self.wait(10)
         self.assertFalse(rat.is_alive)
+        self.assertTrue(rat.hostile_toward(cat))
         self.assertTrue(armored.is_alive)
         self.assertIsNone(cat.combat.target)
         self.assertEqual(self.player.level.current_xp, xp)
+        self.assertFalse(any("attacks" in m.plain_text or "turns hostile" in m.plain_text
+                             for m in self.engine.message_log.messages))
         household = cat.household_controller
         assert household is not None
         self.assertNotEqual(household.mode, "fighting")
@@ -236,6 +243,7 @@ class HostilityTests(TestCase):
         target.place(7, 3, other_floor)
         self.wait()
         self.assertIsNone(attacker.combat.target)
+        self.assertTrue(attacker.hostile_toward(target))
         target.place(7, 3, self.floor)
         self.wait()
         self.floor.entities.remove(target)
@@ -259,7 +267,7 @@ class HostilityTests(TestCase):
         legacy.readybow = 0
         legacy.path = [(6, 3), (5, 3)]
         archer.ai = ConfusedEnemy(archer, legacy, 2)
-        for key in ("combat", "explicit_hostility", "hostile_to_player", "creature_kind", "hostile_kind"):
+        for key in ("combat", "hostile_actors", "hostile_to_player", "creature_kind", "hostile_kind"):
             vars(archer).pop(key, None)
         with TemporaryDirectory() as directory:
             path = Path(directory) / "legacy.sav"
@@ -269,7 +277,7 @@ class HostilityTests(TestCase):
         assert loaded is not None and isinstance(loaded.ai, ConfusedEnemy)
         self.assertIsInstance(loaded.ai.previous_ai, Passive)
         self.assertNotIsInstance(loaded.ai.previous_ai, HostileArcher)
-        assert isinstance(loaded.combat, ArcheryCombat)
+        assert isinstance(loaded.combat, RangedCombat)
         self.assertEqual(loaded.combat.readybow, 0)
         self.assertEqual(loaded.combat.path, [(6, 3), (5, 3)])
         self.assertIs(loaded.combat.target, restored.player)
@@ -322,5 +330,5 @@ class DemonstrationTests(TestCase):
             resident = run.hostility_demo_archer
             assert resident is not None and isinstance(resident.ai, HouseholdAI)
             self.assertEqual(resident.ai.mode, "eating")
-            self.assertEqual(resident.ai.position, (24, 8))
+            self.assertEqual(resident.ai.position, (22, 8))
             self.assertFalse(resident.hostile_toward(run.player))

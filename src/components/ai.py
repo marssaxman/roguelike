@@ -135,9 +135,10 @@ class ConfusedEnemy(BaseAI):
     def perform(self) -> int | None:
         # Revert the AI back to the original state if the effect has run its course.
         if self.turns_remaining <= 0:
-            self.engine.message_log.add_message(
-                f"The {self.entity.name} is no longer confused."
-            )
+            if self.entity.gamemap.player_sees(self.entity):
+                self.engine.message_log.add_message(
+                    f"The {self.entity.name} is no longer confused."
+                )
             self.entity.ai = self.previous_ai
         else:
             directions = (
@@ -205,7 +206,7 @@ class Epic_friend(BaseAI):
         return WaitAction(self.entity).execute()
 
 class HostileArcher(Passive):
-    """Legacy save identity, migrated to ordinary Passive plus ArcheryCombat."""
+    """Legacy save identity, migrated to ordinary Passive plus RangedCombat."""
     def __init__(self, entity: Actor):
         super().__init__(entity)
         self.path: list[Position] = []

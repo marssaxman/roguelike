@@ -207,14 +207,15 @@ class ControlsScreen(input_handlers.BaseEventHandler):
         ("Movement", (*_movement_reference(),
             "Bump foes to attack, pass residents, use doors/stairs.",
             "Shift + direction: move carefully or climb furniture.",
+            "Ctrl + direction: deliberately attack adjacent creature.",
+            "A: target an attack. Enter/click confirms, Esc cancels.",
         )),
         ("Waiting and resting", (
             "Period / keypad 5 / Clear: wait one turn.",
             "Shift + wait key (also >): rest or wait for events.",
         )),
         ("Items and equipment", (
-            "Z: pick up an item at your feet.",
-            "E: open inventory.",
+            "Z: pick up an item at your feet. E: open inventory.",
         )),
         ("Information", (
             "/: look around.",

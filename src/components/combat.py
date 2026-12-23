@@ -33,15 +33,15 @@ class CombatBehavior:
         self.path = []
 
     def valid_target(self, actor: Actor, target: Actor) -> bool:
-        return target in actor.gamemap.entities and actor.hostile_toward(target)
+        return target.is_alive and target in actor.gamemap.entities and actor.hostile_toward(target)
 
     def acquire(self, actor: Actor) -> Actor | None:
         floor = actor.gamemap
-        candidates = [actor.explicit_hostility, floor.engine.player]
+        candidates = [*actor.hostile_actors, floor.engine.player]
         if actor.hostile_kind is not None:
             candidates.extend(floor.actors)
         for candidate in candidates:
-            if candidate is not None and self.valid_target(actor, candidate) and can_see(actor, candidate):
+            if self.valid_target(actor, candidate) and can_see(actor, candidate):
                 return candidate
         return None
 
@@ -90,7 +90,7 @@ class MeleeCombat(CombatBehavior):
         return self.next_step(actor)
 
 
-class ArcheryCombat(CombatBehavior):
+class RangedCombat(CombatBehavior):
     def __init__(self) -> None:
         super().__init__()
         self.readybow = 1
@@ -110,3 +110,7 @@ class ArcheryCombat(CombatBehavior):
             return self.next_step(actor) or WaitAction(actor)
         self.path = controller.get_path_to(target.x, target.y)
         return self.next_step(actor)
+
+
+# C3.1 snapshots used this pickle name for the same combat technique.
+ArcheryCombat = RangedCombat

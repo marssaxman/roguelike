@@ -10,10 +10,12 @@ import actions
 from actions import (
     Action,
     BumpAction,
+    MeleeAction,
     PickupAction,
     WaitAction,
 )
 import color
+from exceptions import Impossible
 from engine import RunOutcome
 from furniture_movement import MAX_REST_TICKS
 from render_functions import HUD_HEIGHT
@@ -369,6 +371,10 @@ class SelectIndexHandler(AskUserEventHandler):
         player = self.engine.player
         engine.mouse_location = player.x, player.y
 
+    @property
+    def cursor_color(self) -> tuple[int, int, int]:
+        return color.white
+
     def ev_keydown(self, event: tcod.event.KeyDown)  -> Optional[ActionOrHandler]:
         """Check for key movement or confirmation keys."""
         key = event.sym
@@ -433,6 +439,45 @@ class SingleRangedAttackHandler(SelectIndexHandler):
         return self.callback(map_loc)
 
 
+class AttackTargetingHandler(SelectIndexHandler):
+    """Select an attack using the action's own target validation."""
+
+    def __init__(self, engine: Engine, attack_at: Callable[[tuple[int, int]], MeleeAction]):
+        super().__init__(engine)
+        self.attack_at = attack_at
+        player = engine.player
+        enemies = sorted((actor for actor in engine.game_map.actors
+                          if actor.hostile_toward(player) or player.hostile_toward(actor)),
+                         key=lambda actor: player.distance(actor.x, actor.y))
+        for actor in enemies:
+            position = actor.x, actor.y
+            if self.attack_error(position) is None:
+                engine.mouse_location = position
+                break
+
+    def attack_error(self, position: tuple[int, int]) -> str | None:
+        try:
+            self.attack_at(position).validate_target()
+        except Impossible as exc:
+            return str(exc)
+        return None
+
+    @property
+    def cursor_color(self) -> tuple[int, int, int]:
+        return color.status_effect_applied if self.attack_error(self.engine.mouse_location) is None else color.error
+
+    def on_render(self, console: tcod.Console) -> None:
+        super().on_render(console)
+        error = self.attack_error(self.engine.mouse_location)
+        y = console.height - HUD_HEIGHT
+        console.print(0, y, "Attack: " + (error or "In reach"), fg=self.cursor_color)
+        console.print(0, y + 1, "Enter/click or Esc")
+
+    def on_index_selected(self, map_loc: tuple[int, int]) -> Action:
+        self.engine.mouse_location = map_loc
+        return self.attack_at(map_loc)
+
+
 class AreaRangedAttackHandler(SelectIndexHandler):
     """Handles targeting an area within a given radius. Any entity within the area will be affected."""
 
@@ -474,7 +519,10 @@ class MainGameEventHandler(EventHandler):
 
         if key in MOVE_KEYS:
             dx, dy = MOVE_KEYS[key]
-            action = BumpAction(player, dx, dy, careful=shifted)
+            if event.mod & tcod.event.Modifier.CTRL:
+                action = MeleeAction(player, dx, dy)
+            else:
+                action = BumpAction(player, dx, dy, careful=shifted)
         elif key in WAIT_KEYS or key == tcod.event.KeySym.GREATER:
             if shifted or key == tcod.event.KeySym.GREATER:
                 if not event.repeat:
@@ -495,6 +543,9 @@ class MainGameEventHandler(EventHandler):
 
         elif key == tcod.event.KeySym.C:
             return CharacterScreenEventHandler(self.engine)
+        elif key == tcod.event.KeySym.A:
+            if not event.mod & (tcod.event.Modifier.CTRL | tcod.event.Modifier.ALT | tcod.event.Modifier.GUI):
+                return AttackTargetingHandler(self.engine, lambda position: MeleeAction.at(player, position))
         elif key == tcod.event.KeySym.SLASH:
             return LookHandler(self.engine)
         elif key == tcod.event.KeySym.Q:

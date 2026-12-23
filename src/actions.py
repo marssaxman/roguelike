@@ -155,30 +155,54 @@ class ActionWithDirection(Action):
 
 
 class MeleeAction(ActionWithDirection):
-    def perform(self) -> None:
+    @classmethod
+    def at(cls, entity: Actor, position: tuple[int, int]) -> MeleeAction:
+        return cls(entity, position[0] - entity.x, position[1] - entity.y)
+
+    def validate_target(self) -> Actor:
+        """Resolve an attack target without applying effects or spending time."""
+        floor = self.entity.gamemap
+        if self.dest_xy == (self.entity.x, self.entity.y):
+            raise exceptions.Impossible("You can't attack yourself.")
+        if not floor.in_bounds(*self.dest_xy):
+            raise exceptions.Impossible("You can't attack outside the map.")
+        if self.entity is self.engine.player and not floor.visible[self.dest_xy]:
+            raise exceptions.Impossible("You can't see that location.")
         target = self.target_actor
-        if not target:
+        if target is None:
             raise exceptions.Impossible("Nothing to attack.")
-        if not physical.contact(self.entity.gamemap, (self.entity.x, self.entity.y), self.dest_xy):
+        source = self.entity.x, self.entity.y
+        if (not physical.occupiable(floor, source) or not physical.occupiable(floor, self.dest_xy)
+                or not physical.contact(floor, source, self.dest_xy)):
             raise exceptions.Impossible("You can't reach that creature.")
+        return target
+
+    def perform(self) -> None:
+        target = self.validate_target()
         self.entity.appearance.move(self.dx, self.dy)
         damage = self.entity.fighter.power - target.fighter.defense
-        self.entity.gamemap.show_attack(self.entity, target, hit=damage > 0)
+        floor = self.entity.gamemap
+        observed = floor.player_observes_attack(self.entity, target)
+        if observed:
+            floor.show_attack(self.entity, target, hit=damage > 0)
         attack_desc = f"{self.entity.name.capitalize()} attacks {target.name}"
         if self.entity is self.engine.player:
             attack_color = color.player_atk
         else:
             attack_color = color.enemy_atk
         if damage > 0:
-            self.engine.message_log.add_message(
-                f"{attack_desc} for {damage} hit points.", attack_color
-            )
+            if observed:
+                self.engine.message_log.add_message(
+                    f"{attack_desc} for {damage} hit points.", attack_color
+                )
 
             target.fighter.take_damage(damage, attacker=self.entity)
         else:
-            self.engine.message_log.add_message(
-                f"{attack_desc} but missed because they suck", attack_color
-            )
+            if observed:
+                self.engine.message_log.add_message(
+                    f"{attack_desc} but missed because they suck", attack_color
+                )
+            target.provoked_by(self.entity)
 
 
 class FixtureAction(ActionWithDirection):
@@ -279,8 +303,9 @@ class ShootBowAction(ActionWithDirection):
             raise exceptions.Impossible("Nothing to shoot.")
         damage = 4
         self.entity.appearance.move(self.dx, self.dy)
-        self.entity.gamemap.show_attack(self.entity, target, hit=True)
-        self.engine.message_log.add_message(
-            f"{self.entity.name} shoots {target.name} for {damage} damage!", color.enemy_atk,
-        )
+        if self.entity.gamemap.player_observes_attack(self.entity, target):
+            self.entity.gamemap.show_attack(self.entity, target, hit=True)
+            self.engine.message_log.add_message(
+                f"{self.entity.name} shoots {target.name} for {damage} damage!", color.enemy_atk,
+            )
         target.fighter.take_damage(damage, attacker=self.entity)

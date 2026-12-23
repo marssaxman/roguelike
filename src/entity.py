@@ -5,6 +5,7 @@ import math
 from enum import Enum
 from typing import Optional, Tuple, TypeVar, TYPE_CHECKING, Union, Type
 
+import color
 from render_order import RenderOrder
 from components.appearance import Appearance
 
@@ -98,7 +99,7 @@ class Actor(Entity):
     rest_ticks: int = 0
     combat: CombatBehavior | None = None
     hostile_to_player: bool = False
-    explicit_hostility: Actor | None = None
+    hostile_actors: tuple[Actor, ...] = ()
     creature_kind: CreatureKind | None = None
     hostile_kind: CreatureKind | None = None
     household_identity: ResidentIdentity | None = None
@@ -132,7 +133,7 @@ class Actor(Entity):
         self.ai: Optional[BaseAI] = ai_cls(self)
         self.combat = combat
         self.hostile_to_player = hostile_to_player
-        self.explicit_hostility = None
+        self.hostile_actors = ()
         self.creature_kind = creature_kind
         self.hostile_kind = hostile_kind
         self.schedule_id = -1
@@ -156,8 +157,8 @@ class Actor(Entity):
 
     def hostile_toward(self, other: Actor) -> bool:
         """Directional disposition, independent of sight and selected target."""
-        return (other is not self and self.is_alive and other.is_alive
-                and (self.explicit_hostility is other
+        return (other is not self
+                and (other in self.hostile_actors
                      or self.hostile_to_player and self._is_player(other)
                      or self.hostile_kind is not None and self.hostile_kind is other.creature_kind))
 
@@ -166,14 +167,26 @@ class Actor(Entity):
             raise ValueError("An actor cannot be hostile toward itself.")
         if self._is_player(other):
             self.hostile_to_player = True
-        else:
-            self.explicit_hostility = other
+        elif other not in self.hostile_actors:
+            self.hostile_actors += (other,)
+
+    def provoked_by(self, attacker: Actor | None) -> None:
+        """Record a surviving victim's reaction to an attack or injury."""
+        if attacker is None or attacker is self or not self.is_alive:
+            return
+        was_hostile = self.hostile_toward(attacker)
+        self.become_hostile_toward(attacker)
+        if was_hostile or not hasattr(self, "parent"):
+            return
+        floor = self.gamemap
+        if attacker is floor.engine.player and floor.player_sees(self):
+            floor.engine.message_log.add_message(f"The {self.name.lower()} turns hostile!", color.enemy_atk)
 
     def clear_hostility_toward(self, other: Actor) -> None:
         if self._is_player(other):
             self.hostile_to_player = False
-        if self.explicit_hostility is other:
-            self.explicit_hostility = None
+        if other in self.hostile_actors:
+            self.hostile_actors = tuple(actor for actor in self.hostile_actors if actor is not other)
         if self.combat is not None and self.combat.target is other and not self.hostile_toward(other):
             self.combat.clear_target()
             household = self.household_controller

@@ -252,9 +252,10 @@ class SDLGame:
 
     def _draw_cursor(self, handler: SelectIndexHandler, layout: MapPresentation) -> None:
         left, top, size, _ = layout.cell_rect(*handler.engine.mouse_location)
-        self.renderer.draw_color = (255, 255, 255, 48)
+        cursor_color = handler.cursor_color
+        self.renderer.draw_color = (*cursor_color, 48)
         self.renderer.fill_rect((left, top, size, size))
-        self.renderer.draw_color = (255, 255, 255, 220)
+        self.renderer.draw_color = (*cursor_color, 220)
         self._outline(left, top, size)
         if isinstance(handler, AreaRangedAttackHandler):
             x, y, cells = handler.preview_bounds()

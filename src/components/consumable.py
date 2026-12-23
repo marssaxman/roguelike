@@ -57,22 +57,22 @@ class ConfusionConsumable(Consumable):
         consumer = action.entity
         target = action.target_actor
 
-        if not self.engine.game_map.visible[action.target_xy]:
+        if not self.engine.game_map.in_bounds(*action.target_xy) or not self.engine.game_map.visible[action.target_xy]:
             raise Impossible("You cannot target an area that you cannot see.")
         if not target:
-            raise Impossible("You must select an enemy to target.")
+            raise Impossible("You must select a creature to target.")
         if target is consumer:
             raise Impossible("You cannot confuse yourself!")
-        if not target.hostile_toward(consumer) and not consumer.hostile_toward(target):
-            raise Impossible("That resident is peaceful.")
 
-        self.engine.message_log.add_message(
-            f"The eyes of the {target.name} look vacant, as it starts to stumble around!",
-            color.status_effect_applied,
-        )
+        if consumer.gamemap.player_observes_attack(consumer, target):
+            self.engine.message_log.add_message(
+                f"The eyes of the {target.name} look vacant, as it starts to stumble around!",
+                color.status_effect_applied,
+            )
         target.ai = components.ai.ConfusedEnemy(
             entity=target, previous_ai=target.ai, turns_remaining=self.number_of_turns,
         )
+        target.provoked_by(consumer)
         self.consume()
 
 
@@ -112,15 +112,16 @@ class FireballDamageConsumable(Consumable):
     def activate(self, action: actions.ItemAction) -> None:
         target_xy = action.target_xy
 
-        if not self.engine.game_map.visible[target_xy]:
+        if not self.engine.game_map.in_bounds(*target_xy) or not self.engine.game_map.visible[target_xy]:
             raise Impossible("You cannot target an area that you cannot see.")
 
         targets_hit = False
         for actor in self.engine.game_map.actors:
             if actor.distance(*target_xy) <= self.radius:
-                self.engine.message_log.add_message(
-                    f"The {actor.name} is engulfed in a fiery explosion, taking {self.damage} damage!"
-                )
+                if action.entity.gamemap.player_observes_attack(action.entity, actor):
+                    self.engine.message_log.add_message(
+                        f"The {actor.name} is engulfed in a fiery explosion, taking {self.damage} damage!"
+                    )
                 actor.fighter.take_damage(self.damage, attacker=action.entity)
                 targets_hit = True
 
@@ -148,10 +149,11 @@ class DeathDamageConsumable(Consumable):
                     closest_distance = distance
 
         if target:
-            self.engine.game_map.show_attack(consumer, target, hit=self.damage > 0)
-            self.engine.message_log.add_message(
-                f"{self.parent.name} hits {target.name} for {self.damage} damage!", color.player_atk,
-            )
+            if consumer.gamemap.player_observes_attack(consumer, target):
+                self.engine.game_map.show_attack(consumer, target, hit=self.damage > 0)
+                self.engine.message_log.add_message(
+                    f"{self.parent.name} hits {target.name} for {self.damage} damage!", color.player_atk,
+                )
             target.fighter.take_damage(self.damage, attacker=consumer)
             self.consume()
         else:
