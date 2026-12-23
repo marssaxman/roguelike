@@ -3,7 +3,8 @@ from dataclasses import replace
 from random import Random
 from unittest import TestCase
 
-from furnishing import assess_activities, furnish_room, InventorySettings, Kind, Placement, Site
+from furnishing.assessment import assess_activities
+from furnishing import furnish_room, InventorySettings, Kind, Placement, Site
 from furnishing.catalogue import lottery
 from furnishing.geometry import Pose, RoomAccess, SizedOffering
 from furnishing.inventory import InventoryDecision, demand_weights

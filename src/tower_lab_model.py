@@ -11,8 +11,8 @@ from furnishing.connectivity import RoomBits
 from furnishing.model import FurnishingFloor, Kind, Placement, Site, Rejection, _walk, prepare_floor
 from furnishing.geometry import Pose, RectSite, RejectedPose, RoomAccess, SizedOffering, occupied_tiles, poses_for, interaction_tiles, required_tiles
 from furnishing.circulation import OrdinaryNetwork, endpoints, ordinary_network
-from furnishing.use import OrdinaryUse, room_uses
-from furnishing.activities import ActivityDemand, RealizedActivities, assess_activities
+from furnishing.activities import ActivityDemand
+from furnishing.assessment import OrdinaryUse, RealizedActivities, assess_activities, room_uses
 from furnishing.inventory import InventoryDecision, InventorySettings, Layout, furnish_room, local_floor
 from tower_lab_scenarios import scenario
 from generation_seeds import GenerationSeeds, Stream

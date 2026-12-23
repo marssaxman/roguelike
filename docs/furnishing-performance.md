@@ -136,3 +136,60 @@ venv/bin/python -B tools/verify_furnishing.py --benchmark /tmp/furnishing.json
 ```
 
 For isolated runs, invoke the benchmark once per seed using --seeds SEED. The default multi-seed run measures successive tower generation in a shared process and captures RSS after each independent audit and collection. The JSON output has per-tower stages, per-floor and per-room times, physical counts, capacity, RSS and canonical fingerprints. The three-way migration comparison used temporary snapshots of the previous production engine and read-only corrected reference, with the same generation timer and warmup. Raw comparisons and profiles remain temporary local artifacts. The [verification report](furnishing-verification.md) describes the permanent reference manifest.
+
+## New-game startup after C2
+
+A follow-up profile of generator revision 5 measured complete production
+`new_game` after the expanded household population. All ten floors were
+created before the player arrived. The largest cost was furnishing, at
+roughly 59–66% of startup across seeds 42, 78, 14 and 6. In seed 42's
+original profile, 563 catalogue compilations, 2,428 influence field updates
+and 758 acquisition demand calculations dominated room-local generation.
+Geometry took approximately 13–18% of unprofiled startup.
+
+The follow-up retains the same geometry, furniture candidate ordering and
+weights, random streams and household behavior. It reuses footprint distance
+fields across furniture kinds, excludes protected footprints during catalogue
+mask erosion, reuses computed pose geometry and caches room-intent demand
+contributions. Acquisition demand and household opportunities need only
+reachable sites, so they use the existing bit-mask reachability algorithm
+without computing circulation conflict witnesses. Detailed furnishing assessments in `furnishing.assessment` compute those
+witnesses. Production callers use `room_affordances` with an availability-only
+return type. The offset-grid hash uses explicit
+64-bit integer wraparound and the tile builder converts the raster to Python
+integers once.
+
+Five trials per seed and version alternated between the C2 commit
+`e7029d2` and the optimized tree in separate processes with
+`PYTHONHASHSEED=0`. The table reports medians in seconds, excluding imports
+and rendering.
+
+| Seed | Original startup | Optimized startup | Reduction | Geometry before / after | Furnishing before / after | Environment before / after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 42 | 2.562 | 2.111 | 17.6% | .350 / .179 | 1.669 / 1.435 | .123 / .095 |
+| 78 | 1.956 | 1.646 | 15.9% | .351 / .164 | 1.148 / 1.045 | .107 / .086 |
+| 14 | 2.023 | 1.656 | 18.1% | .303 / .164 | 1.286 / 1.082 | .103 / .079 |
+| 6 | 2.262 | 1.721 | 23.9% | .300 / .145 | 1.491 / 1.191 | .104 / .076 |
+
+Household population planning remained approximately .13–.17 s. Catalogue
+compilation still accounts for about half of profiled furnishing time and
+would be the main target of any further effort. Much of that work is
+constructing footprint and perimeter geometry for candidates. These changes
+keep the eager generation lifecycle and leave generator revision 5 intact.
+
+Repeat the new-game timings and a startup-only profile with these commands.
+
+```sh
+PYTHONHASHSEED=0 venv/bin/python tools/benchmark_household.py --active-turns 0 --seeds 42 78 14 6 --trials 5
+PYTHONHASHSEED=0 venv/bin/python tools/benchmark_household.py --active-turns 0 --seeds 42 --profile /tmp/startup.prof
+```
+
+The corrected furnishing reference matched all 10 towers, 100 floors and
+2,115 rooms. A separate comparison with the C2 tree matched complete physical
+world, decoration, household profile, resident state and household environment
+fingerprints for 12 ordinary seeds and the seed 42 floor-8 demonstration.
+All 180 tests passed, including rendering references and the new availability
+and hash boundary checks. Mypy passed on 107 source files.
+Fifty ordinary player waits on each benchmark seed also produced identical
+resident simulation fingerprints, decision counts, elapsed game time and
+player HP in both versions.

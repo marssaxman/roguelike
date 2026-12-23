@@ -7,6 +7,7 @@ from unittest import TestCase
 import numpy as np
 
 from floor_analysis import analyze_floor
+from furnishing.assessment import assess_room
 from furnishing import (AllocationDraw, RoomGraph, allocate_activities, analyze_exposure, furnish_floor,
                         prepare_floor, room_seed, Kind, RectSite)
 from furnishing.geometry import size_of, occupied_tiles
@@ -78,7 +79,7 @@ class ProductionFloorTests(TestCase):
             occupied = {p for item in room.placements for p in occupied_tiles(item.site)}
             clear = local.tiles - occupied
             self.assertEqual(ordinary_network(endpoints(analysis, local), clear).reached, clear)
-            rows.append([rid,room.intended,room.seed,physical,floor.assess_room(rid).capacities,room.stop_reason,[(a.kind.value,a.members) for a in room.assemblies]])
+            rows.append([rid,room.intended,room.seed,physical,assess_room(floor, rid).capacities,room.stop_reason,[(a.kind.value,a.members) for a in room.assemblies]])
         # Independently captured from corrected catalogue reference using the historical H2 override.
         self.assertEqual(sha256(json.dumps(rows,separators=(',',':')).encode()).hexdigest(),
                          '79e3438400d2a1443075fe88a44dc080949b1aa22a9a07c9f32e7f599a106092')
@@ -100,7 +101,7 @@ class ProductionFloorTests(TestCase):
         zero={rid:(0.,0.,0.,0.,0.,0.,0.,0.) for rid in summit.analysis.rooms}
         empty=furnish_floor(summit,seeds,10,assignments=zero)
         self.assertFalse(empty.placements)
-        self.assertTrue(all(not any(empty.assess_room(r).capacities) for r in empty.rooms))
+        self.assertTrue(all(not any(assess_room(empty, r).capacities) for r in empty.rooms))
 
     def test_planned_tower_lab_settings(self) -> None:
         geometry=prepare_geometry(Settings(seed=42,floor=8,room_id=5,planned=True))

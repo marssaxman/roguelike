@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from math import exp, log, prod
 from random import Random
 
-from floor_analysis import RoomAnalysis, SIDES
+from floor_analysis import RoomAnalysis
 from furnishing.model import Kind, Placement, Site, FurnishingFloor
 from furnishing.model import WALL_KINDS, _wall_faces
 from furnishing.geometry import (BedPose, DIRECTIONS, Pose, RectSite, SizedOffering, RECTANGULAR_SIZES, poses_for,
@@ -13,10 +13,9 @@ from furnishing.connectivity import RoomBits
 from maze.basemap import Position
 
 def architectural_factors(floor: FurnishingFloor, kind: Kind, site: Site) -> tuple[tuple[str, float], ...]:
-    """Positive preferences using measured geometry, independent of furniture kinds."""
+    """Static architectural preferences for single-tile sites."""
     room = floor.analysis.rooms[site.room_id]
-    x, y = site.position
-    neighbors = {(x + dx, y + dy) for _, dx, dy in SIDES}
+    neighbors = site.perimeter
     factors = [("base", 1.0)]
     if kind in WALL_KINDS:
         length = max(len(run.tiles) for run in room.wall_runs if site.position in run.tiles)
@@ -115,6 +114,7 @@ class RoomCatalogue:
         self.bits = RoomBits(room.tiles)
         self.lane = frozenset(floor.lane)
         self.protected = (floor.landings | floor.approaches) & room.tiles
+        self.unprotected_mask = self.bits.all_mask & ~self.bits.encode(self.protected)
         self.wall_faces = _wall_faces(room)
         self.support = {side:self.bits.encode(p for run in room.wall_runs if run.side==side for p in run.tiles)
                         for side in ('north','south','east','west')}
@@ -123,6 +123,23 @@ class RoomCatalogue:
         self.occupied: set[Position] = set()
         self.faces: set[Position] = set()
         self.fields: dict[Kind,dict[Position,float]] = {}
+        # Distances from an immutable committed footprint are independent
+        # of the kind of furniture which will consult the influence field.
+        self.distances: dict[frozenset[Position], dict[Position,int]] = {}
+
+    def _distances(self, cells: frozenset[Position]) -> dict[Position,int]:
+        if cells not in self.distances:
+            distance: dict[Position,int] = {}
+            for x,y in cells:
+                for dx in range(-4,5):
+                    for dy in range(-4+abs(dx),5-abs(dx)):
+                        point=x+dx,y+dy
+                        if point in self.room.tiles:
+                            d=abs(dx)+abs(dy)
+                            if d<distance.get(point,5):
+                                distance[point]=d
+            self.distances[cells] = distance
+        return self.distances[cells]
 
     def _influence(self, kind: Kind, field: dict[Position,float], item: Placement) -> None:
         source = item.offering.kind
@@ -136,16 +153,7 @@ class RoomCatalogue:
             repel *= .2
         attraction = AFFINITY.get((kind,source),0.)
         # Iterate only the union of nearby tiles, not the whole room.
-        distance: dict[Position,int] = {}
-        for x,y in cells:
-            for dx in range(-4,5):
-                for dy in range(-4+abs(dx),5-abs(dx)):
-                    point=x+dx,y+dy
-                    if point in self.room.tiles:
-                        d=abs(dx)+abs(dy)
-                        if d<distance.get(point,5):
-                            distance[point]=d
-        for point,d in distance.items():
+        for point,d in self._distances(cells).items():
             field[point] = field.get(point,0.) + attraction*(1-d/5) - repel*max(0,1-d/4)
         if kind is Kind.CHAIR and source in (Kind.WORKTABLE,Kind.DESK):
             for p in interaction_tiles(item.site)&self.room.tiles:
@@ -175,28 +183,27 @@ class RoomCatalogue:
         occupies: dict[Position,int] = {}
         offering=SizedOffering(0,kind,size)
         for pose in poses_for(offering):
-            mask=anchors_mask(self.bits,pose.offsets)
+            mask=anchors_mask(self.bits,pose.offsets,self.unprotected_mask)
             if wall_backed(pose):
                 mask &= anchors_mask(self.bits,pose.offsets,self.support[pose.back])
             for anchor in sorted(self.bits.decode(mask)):
                 footprint=pose.footprint(anchor)
-                if footprint & self.protected:
-                    continue
                 if kind is Kind.CHAIR:
                     possible=frozenset((anchor,))
                 elif wall_backed(pose):
-                    possible=pose.interactions(anchor)
+                    interactions=possible=pose.interactions(anchor)
                     if not possible <= self.room.tiles:
                         continue
                 elif kind in WALL_KINDS:
                     possible=frozenset(self.wall_faces.get(anchor,()))
                 else:
-                    possible=pose.interactions(anchor)&self.room.tiles
+                    interactions=pose.interactions(anchor)
+                    possible=interactions&self.room.tiles
                     if kind in (Kind.WORKTABLE,Kind.BED,Kind.BATHTUB,Kind.CHEST):
                         possible-=self.floor.landings
                 if not possible:
                     continue
-                site = (RectSite(self.room.id,anchor,min(possible),pose)
+                site = (RectSite.inspected(self.room.id,anchor,min(possible),pose,footprint,interactions)
                         if kind in RECTANGULAR_SIZES else Site(self.room.id,anchor,min(possible)))
                 architectural=prod(v for _,v in rectangular_architecture(self.floor,kind,site))
                 openness=len(site.perimeter & self.room.tiles)/max(1,len(site.perimeter))

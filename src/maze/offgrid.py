@@ -8,16 +8,17 @@ from collections.abc import Iterator
 
 import numpy as np
 
+MASK64 = (1 << 64) - 1
+SIGN64 = 1 << 63
+FRACTION_MASK = (1 << 30) - 1
+FRACTION_SCALE = 1.0 / FRACTION_MASK
+
 def hash64(x: np.int64) -> np.int64:
-    ux = np.uint64(x)
-    a = np.uint64(6364136223846793005)
-    c = np.uint64(1442695040888963407)
-    # we must call the numpy functions explicitly or we will get a warning
-    # about overflow, which is intentionally part of the algorithm here
-    temp: np.uint64 = np.add(np.multiply(ux, a), c, dtype=np.uint64)
-    righter: np.uint64 = np.right_shift(temp, 20, dtype=np.uint64)
-    lefter: np.uint64 = np.left_shift(temp, 23, dtype=np.uint64)
-    return np.int64(righter ^ lefter ^ temp)
+    # Python scalar arithmetic avoids NumPy's per-ufunc dispatch here.
+    # Explicit masks preserve the original unsigned 64-bit wraparound.
+    temp = (int(x) * 6364136223846793005 + 1442695040888963407) & MASK64
+    mixed = ((temp >> 20) ^ (temp << 23) ^ temp) & MASK64
+    return np.int64(mixed if mixed < SIGN64 else mixed - (1 << 64))
 
 
 def hashXY(x: np.int64, y: np.int64, seed: np.int64) -> np.int64:
@@ -25,12 +26,7 @@ def hashXY(x: np.int64, y: np.int64, seed: np.int64) -> np.int64:
 
 
 def hash_to_double(x: np.int64) -> np.double:
-    BITS = np.uint64(30)
-    MASK: np.uint = np.left_shift(1, BITS, dtype=np.uint64) - np.uint(1)
-    scale: np.double = 1.0 / np.double(MASK);
-
-    result: np.double = np.bitwise_and(np.uint64(x), MASK, dtype=np.uint64) * scale
-    return result
+    return np.double((int(x) & FRACTION_MASK) * FRACTION_SCALE)
 
 
 def hashXY_float(x: np.int64, y: np.int64, seed: np.int64) -> np.double:
@@ -115,10 +111,10 @@ def generate(
     # We have to overscan the grid slightly because displaced rects will
     # overlap edges. ...and the scaled, centered coordinate system complicates
     # things a little bit.
+    half_wide = np.floor_divide(boxes_wide, 2)
+    half_high = np.floor_divide(boxes_high, 2)
     for y in np.arange(-2, boxes_high+1, dtype=np.int64):
         for x in np.arange(-2, boxes_wide+1, dtype=np.int64):
-            half_wide = np.floor_divide(boxes_wide, 2)
-            half_high = np.floor_divide(boxes_high, 2)
             theRect = CellToRect(x - half_wide, y - half_high, seed, edge)
 
             # edge values will always match up between rects, because of the

@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 
 import numpy as np
 from floor_analysis import analyze_floor
+from furnishing.assessment import assess_room
 from furnishing import (AllocationDraw, FurnishedFloor, FurnishedRoom, FurnishingFloor, RoomGraph,
                         allocate_activities, analyze_exposure, furnish_assigned_room,
                         occupied_tiles, prepare_floor, room_seed)
@@ -109,7 +110,7 @@ def one_tower(seed: int,generate: RoomGenerator=furnish_assigned_room, *,
                 ordinary_reached=reach(min(endpoints),clear)
                 interior+=len(geometry.tiles);occupied+=len(cells);objects+=len(record.placements);vacant+=not cells
                 reachable+=len(ordinary_reached);inaccessible+=len(clear-ordinary_reached)
-                realized=furnished.assess_room(rid)
+                realized=assess_room(furnished, rid)
                 for i,v in enumerate(realized.capacities):capacity[i]+=v
                 row={'room':record,'realized':realized}
                 records[str(rid)]={'hash':digest(row)}

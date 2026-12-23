@@ -72,20 +72,22 @@ def _apply_grid(grid: RoomGrid, builder: basemap.Builder) -> None:
     # resulting map dimensions.
     assert grid.shape[0] > builder.shape[0]
     assert grid.shape[1] > builder.shape[1]
-    for x, y in np.ndindex(builder.shape):
-        # Get the four room indexes touching this grid junction
-        tl = int(grid[x, y])
-        tr = int(grid[x+1, y])
-        bl = int(grid[x, y+1])
-        br = int(grid[x+1, y+1])
-        if tl == tr == bl == br:
-            builder.place_floor(x, y, tl)
-        elif tl == tr and bl == br:
-            builder.place_horz_wall(x, y, tl, bl)
-        elif tl == bl and tr == br:
-            builder.place_vert_wall(x, y, tl, tr)
-        else:
-            builder.place_pillar(x, y)
+    # Convert the small raster once, rather than extracting four NumPy
+    # scalars for every tile. Keep the original x/y visitation order.
+    columns = grid.tolist()
+    for x in range(builder.width):
+        left, right = columns[x], columns[x+1]
+        for y in range(builder.height):
+            tl, tr = left[y], right[y]
+            bl, br = left[y+1], right[y+1]
+            if tl == tr == bl == br:
+                builder.place_floor(x, y, tl)
+            elif tl == tr and bl == br:
+                builder.place_horz_wall(x, y, tl, bl)
+            elif tl == bl and tr == br:
+                builder.place_vert_wall(x, y, tl, tr)
+            else:
+                builder.place_pillar(x, y)
 
 
 def level(

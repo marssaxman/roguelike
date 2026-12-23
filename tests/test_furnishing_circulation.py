@@ -1,13 +1,35 @@
+from dataclasses import replace
 from unittest import TestCase
 
+from furnishing.activities import room_affordances
 from furnishing.circulation import endpoints, ordinary_network
 from furnishing.model import Kind, Placement, Rejection, Site, _walk
 from furnishing.geometry import Pose, RectSite, RejectedPose, RoomAccess, SizedOffering, occupied_tiles
-from furnishing.use import ordinary_use
+from furnishing.assessment import assess_room_affordances, ordinary_use
+from furnishing.use import UseAvailability
 from tower_lab_model import Settings, prepare_geometry
 
 
 class CirculationTests(TestCase):
+    def test_availability_only_matches_full_affordances(self) -> None:
+        floor = prepare_geometry(Settings(scenario="table-large")).floor
+        room = floor.analysis.rooms[1]
+        desk = RoomAccess(floor, room, ()).inspect(Kind.DESK, (5, 5), Pose())
+        assert isinstance(desk, Site)
+        placed = (Placement(SizedOffering(1, Kind.DESK), desk),)
+        chair = RoomAccess(floor, room, placed).inspect(Kind.CHAIR, desk.working_face, Pose())
+        assert isinstance(chair, Site)
+        seated = placed + (Placement(SizedOffering(2, Kind.CHAIR), chair),)
+        root = min(endpoints(floor, room))
+        blocked = seated + (Placement(SizedOffering(3, Kind.CHAIR), Site(1, root, root)),)
+        for furnishings in ((), placed, seated, blocked):
+            full = assess_room_affordances(floor, 1, furnishings)
+            fast = room_affordances(floor, 1, furnishings)
+            self.assertEqual(fast.uses, {
+                identity: UseAvailability(use.standing, use.seated) for identity, use in full.uses.items()
+            })
+            self.assertEqual(replace(fast, uses={}), replace(full, uses={}))
+
     def test_off_lane_branch_is_protected(self) -> None:
         geometry = prepare_geometry(Settings(scenario="three-endpoints"))
         floor = geometry.floor

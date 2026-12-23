@@ -3,7 +3,8 @@ from random import Random
 from unittest import TestCase
 from unittest.mock import patch
 
-from furnishing import Kind, Placement, Pose, SizedOffering, Site, assess_activities
+from furnishing import Kind, Placement, Pose, SizedOffering, Site
+from furnishing.assessment import assess_activities
 from furnishing.assemblies import AssemblyKind, grow_assembly
 from furnishing.catalogue import RoomCatalogue
 from furnishing.geometry import RoomAccess, interaction_tiles, occupied_tiles

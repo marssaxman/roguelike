@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from furnishing import assess_activities
+from furnishing.assessment import assess_activities
 from furnishing import Kind, InventorySettings, Placement, Pose, RectSite, Site, SizedOffering, furnish_room
 from furnishing.geometry import BedPose, RejectedPose, RoomAccess, poses_for, sizes_for
 from furnishing.model import Rejection

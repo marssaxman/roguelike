@@ -13,6 +13,7 @@ from art_ids import SpriteId
 from engine import Engine
 from generation_seeds import GENERATOR_REVISION, GenerationSeeds, parse_seed
 from maze.basemap import BaseMap, Tile
+from maze.offgrid import hash64, hash_to_double
 from procgen import style_rooms
 from room_plans import RoomStyle
 from setup_game import new_game
@@ -49,6 +50,21 @@ def _decoration(engine: Engine) -> list[str]:
 
 
 class GenerationSeedTests(TestCase):
+    def test_offgrid_hash_wraparound(self) -> None:
+        # Reference values from the original unsigned NumPy arithmetic.
+        vectors = (
+            (-2**63, 3134155687485009465, "0x0.0p+0"),
+            (-123456789, -4515429924289162982, "0x1.c521975f14866p-1"),
+            (-1, 1398057534033959055, "0x1.0000000000000p+0"),
+            (0, -6089207553276744135, "0x0.0p+0"),
+            (1, -5010650508234865597, "0x1.0000000400000p-30"),
+            (123456789, 7514914119578976104, "0x1.d6f345475bcd1p-4"),
+            (2**63-1, -7825305706727794545, "0x1.0000000000000p+0"),
+        )
+        for value, mixed, fraction in vectors:
+            self.assertEqual(hash64(np.int64(value)), mixed)
+            self.assertEqual(float(hash_to_double(np.int64(value))).hex(), fraction)
+
     def test_tower_door_and_floor_entries_are_distinct(self) -> None:
         engine = new_game(seed=42)
         world = engine.game_world

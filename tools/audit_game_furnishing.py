@@ -15,6 +15,7 @@ from furnishing_checks import audit, reach
 from art_ids import SpriteId
 from entity import Actor, Item
 from floor_analysis import analyze_floor
+from furnishing.assessment import assess_room
 from furnishing import FurnishedFloor, prepare_floor, occupied_tiles
 from furniture_art import furniture_frames
 from art_pack import BUNDLED
@@ -52,7 +53,7 @@ def audit_world(engine: Engine, reference: dict[str, Any]) -> list[dict[str, Any
         for rid, room in floor.rooms.items():
             local = analysis.rooms[rid].tiles - occupied
             assert reach(min(local),local) == local
-            assert digest({"room":room,"realized":floor.assess_room(rid)}) == expected["rooms"][str(rid)]
+            assert digest({"room":room,"realized":assess_room(floor, rid)}) == expected["rooms"][str(rid)]
             bare += len(local)
         frames = furniture_frames(BUNDLED,floor.rooms,{rid:r.tiles for rid,r in analysis.rooms.items()})
         assert set(frames) == occupied

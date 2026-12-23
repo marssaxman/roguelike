@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from functools import cached_property
 from math import isfinite
 from random import Random
 
@@ -55,6 +56,18 @@ class InventorySettings:
             raise ValueError("Activity demand exceeds numeric range.")
         if not isfinite(self.spaciousness) or self.spaciousness < 0 or self.seed < 0:
             raise ValueError("Invalid inventory seed or spaciousness.")
+
+    @cached_property
+    def contributions(self) -> tuple[tuple[OfferingKind, tuple[float, ...]], ...]:
+        # Architectural intent stays fixed through all draws in this room.
+        # Preserve the four-activity lottery when the new activities are zero.
+        active_count = 8 if any(self.activities[4:]) else 4
+        kinds = OFFERING_KINDS if active_count == 8 else OFFERING_KINDS[:7]
+        activities = self.activities[:active_count]
+        names = ACTIVITIES[:active_count]
+        return tuple((kind, tuple(a * MATRIX[name].get(kind, 0) * ROW_SCALES[name]
+                                  for a, name in zip(activities, names)))
+                     for kind in kinds)
 
 
 @dataclass(frozen=True)
@@ -134,15 +147,7 @@ def demand_weights(floor: FurnishingFloor, room_id: int, placed: Sequence[Placem
             residual[Kind.CHAIR] += pressure if not seats else 0
     counts: Counter[OfferingKind] = acquisitions if acquisitions is not None else Counter(p.offering.kind for p in placed)
     demands: list[OfferingDemand] = []
-    # A zero suffix cannot induce the new physical kinds. Preserve the
-    # established four-activity lottery and summation order in that case.
-    active_count = 8 if any(settings.activities[4:]) else 4
-    kinds = OFFERING_KINDS if active_count == 8 else OFFERING_KINDS[:7]
-    activities = settings.activities[:active_count]
-    names = ACTIVITIES[:active_count]
-    for kind in kinds:
-        contributions = tuple(a * MATRIX[name].get(kind, 0) * ROW_SCALES[name]
-                              for a, name in zip(activities, names))
+    for kind, contributions in settings.contributions:
         induced = min(8., gross[kind]) if isinstance(kind,Kind) else 0.
         unmet = min(8., residual[kind]) if isinstance(kind,Kind) else 0.
         repetition = REPETITION[kind]

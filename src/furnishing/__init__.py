@@ -5,7 +5,7 @@ and furnish_assigned_room for separately controlled stages. The observable
 furnish_room interface supports Tower Lab and room-local experimentation.
 """
 
-from furnishing.activities import ActivityDemand, ActivityVector, PhysicalOpportunity, RealizedActivities, assess_activities
+from furnishing.activities import ActivityDemand, ActivityVector
 from furnishing.inventory import InventoryDecision, InventorySettings, Layout, furnish_room
 from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Site, prepare_floor
 from furnishing.geometry import BedPose, Pose, RectSite, SizedOffering, occupied_tiles, interaction_tiles
@@ -16,8 +16,8 @@ from furnishing.floor import FURNISHING_REVISION, FurnishedFloor, FurnishedRoom,
 __all__ = [
     "FURNISHING_REVISION", "ActivityVector", "FurnishingFloor", "InventoryDecision", "InventorySettings",
     "Kind", "Layout", "Offering", "Placement", "Site", "Pose", "RectSite", "SizedOffering",
-    "AssemblyKind", "RealizedActivities", "assess_activities", "occupied_tiles", "interaction_tiles",
-    "furnish_room", "prepare_floor", "BedPose", "ActivityDemand", "PhysicalOpportunity",
+    "AssemblyKind", "occupied_tiles", "interaction_tiles",
+    "furnish_room", "prepare_floor", "BedPose", "ActivityDemand",
     "allocate_activities", "analyze_exposure", "RoomGraph", "RoomExposure", "AllocationDraw",
     "FurnishedFloor", "FurnishedRoom", "FurnitureAssembly", "furnish_floor", "furnish_assigned_room", "room_seed",
 ]

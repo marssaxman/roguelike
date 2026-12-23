@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from time import perf_counter
 
 from floor_analysis import FloorAnalysis
-from furnishing.activities import ActivityVector, RealizedActivities, assess_activities
+from furnishing.activities import ActivityVector
 from furnishing.assemblies import FurnitureAssembly
 from furnishing.geometry import RectSite, SizedOffering, size_of
 from furnishing.inventory import InventorySettings, furnish_room
@@ -34,9 +34,6 @@ class FurnishedFloor:
     @property
     def placements(self) -> tuple[Placement, ...]:
         return tuple(item for room in self.rooms.values() for item in room.placements)
-
-    def assess_room(self, room_id: int) -> RealizedActivities:
-        return assess_activities(self.architecture,room_id,self.rooms[room_id].placements)
 
 
 def room_seed(seeds: GenerationSeeds, floor: int, room_id: int, *, variant: int = 0) -> int:

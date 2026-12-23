@@ -10,6 +10,7 @@ import tcod.path
 from actions import ORDINARY_ACTION_TICKS
 from floor_analysis import analyze_floor
 from furnishing import FurnishedFloor, Kind, Placement, occupied_tiles
+from furnishing.activities import room_affordances
 from furnishing.model import prepare_floor
 import furniture_movement as physical
 from household.motivation import Activity, Capability
@@ -87,20 +88,20 @@ def build_environment(floor: GameMap, furnished: FurnishedFloor | None = None) -
                   if physical.profile(item) is not None}
     opportunities = []
     for room_id, furnished_room in sorted(furnished.rooms.items()):
-        evidence = furnished.assess_room(room_id)
+        evidence = room_affordances(furnished.architecture, room_id, furnished_room.placements)
         by_id = {item.offering.id: item for item in furnished_room.placements}
-        for identity, positions in sorted(evidence.affordances.tables.items()):
+        for identity, positions in sorted(evidence.tables.items()):
             item = by_id[identity]
             for point in positions:
                 opportunities.append(Opportunity(Activity.EAT, Capability.DINE, point, 1., item, floor.furniture_at[point]))
             # A pet can eat from the floor near the same assumed meal supply.
-            for point in sorted(evidence.affordances.uses[identity].standing - reserved):
+            for point in sorted(evidence.uses[identity].standing - reserved):
                 opportunities.append(Opportunity(Activity.EAT, Capability.FEED, point, 1., item))
-        for identity, positions in sorted(evidence.affordances.reading.items()):
+        for identity, positions in sorted(evidence.reading.items()):
             item = by_id[identity]
             for point in positions:
                 opportunities.append(Opportunity(Activity.READ, Capability.READ, point, 1., item, floor.furniture_at[point]))
-            for point in sorted(evidence.affordances.uses[identity].standing - reserved):
+            for point in sorted(evidence.uses[identity].standing - reserved):
                 opportunities.append(Opportunity(Activity.READ, Capability.READ, point, .65, item))
         for item in furnished_room.placements:
             kind = item.offering.kind
