@@ -1,7 +1,7 @@
 """Derive household destinations from the actual production furnishings."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -27,6 +27,17 @@ def adjacent(point: Position) -> tuple[Position, ...]:
     return tuple((point[0] + dx, point[1] + dy) for dx, dy in CARDINAL)
 
 
+def legal_approaches(floor: GameMap, point: Position) -> tuple[tuple[Position, int], ...]:
+    """Static legal steps into a furniture tile, including from other furniture."""
+    approaches = []
+    for source in adjacent(point):
+        if floor.in_bounds(*source):
+            ticks = physical.step_ticks(floor, source, point, careful=True, ordinary_ticks=ORDINARY_ACTION_TICKS)
+            if ticks is not None:
+                approaches.append((source, ticks))
+    return tuple(approaches)
+
+
 @dataclass(frozen=True)
 class Opportunity:
     activity: Activity
@@ -38,10 +49,13 @@ class Opportunity:
 
     def valid(self, floor: GameMap) -> bool:
         for item in (self.furnishing, self.seat):
-            if item is not None and floor.furniture_by_id.get((item.site.room_id, item.offering.id)) != item:
-                return False
+            if item is not None:
+                current = floor.furniture_by_id.get((item.site.room_id, item.offering.id))
+                if current is not item and current != item:
+                    return False
         if self.seat is not None:
-            return floor.furniture_at.get(self.position) == self.seat and physical.occupiable(floor, self.position)
+            current = floor.furniture_at.get(self.position)
+            return (current is self.seat or current == self.seat) and physical.occupiable(floor, self.position)
         return bool(floor.in_bounds(*self.position) and floor.walkable[self.position])
 
 
@@ -50,6 +64,9 @@ class Environment:
     opportunities: tuple[Opportunity, ...]
     room_at: dict[Position, int]
     room_destinations: dict[int, tuple[Position, ...]]
+    # Rebuilt alongside opportunities when GameMap derives its terrain masks.
+    # Base costs are static; occupancy and actor-specific duration are not.
+    furniture_approaches: dict[Position, tuple[tuple[Position, int], ...]] = field(default_factory=dict)
 
 
 def build_environment(floor: GameMap, furnished: FurnishedFloor | None = None) -> Environment:
@@ -66,6 +83,8 @@ def build_environment(floor: GameMap, furnished: FurnishedFloor | None = None) -
         return Environment((), room_at, destinations)
     if furnished is None:
         furnished = FurnishedFloor(prepare_floor(analyze_floor(floor.base_map)), floor.furnished_rooms)
+    approaches = {point: legal_approaches(floor, point) for point, item in floor.furniture_at.items()
+                  if physical.profile(item) is not None}
     opportunities = []
     for room_id, furnished_room in sorted(furnished.rooms.items()):
         evidence = furnished.assess_room(room_id)
@@ -88,9 +107,7 @@ def build_environment(floor: GameMap, furnished: FurnishedFloor | None = None) -
             if kind not in (Kind.CHAIR, Kind.ARMCHAIR, Kind.SETTEE, Kind.BED):
                 continue
             for point in sorted(occupied_tiles(item.site)):
-                if not any(floor.in_bounds(*p) and floor.walkable[p] and physical.step_ticks(
-                    floor, p, point, careful=True, ordinary_ticks=ORDINARY_ACTION_TICKS,
-                ) is not None for p in adjacent(point)):
+                if not any(floor.walkable[p] for p, _ in approaches[point]):
                     continue
                 if kind is Kind.BED:
                     opportunities.append(Opportunity(Activity.SLEEP, Capability.SLEEP, point, 1., item, item))
@@ -98,7 +115,7 @@ def build_environment(floor: GameMap, furnished: FurnishedFloor | None = None) -
                     quality = .7 if kind is Kind.CHAIR else 1.
                     opportunities.append(Opportunity(Activity.REST, Capability.REST, point, quality, item, item))
     # Stable order without relying on object hash order.
-    return Environment(tuple(opportunities), room_at, destinations)
+    return Environment(tuple(opportunities), room_at, destinations, approaches)
 
 
 def environment(floor: GameMap) -> Environment:
@@ -113,6 +130,7 @@ class Routes:
         self.actor = actor
         self.floor = floor = actor.gamemap
         self.origin = actor.x, actor.y
+        self.furniture_approaches = environment(floor).furniture_approaches
         self.blocked = {(e.x, e.y) for e in floor.entities if e.blocks_movement and e is not actor}
         self.blocked.update(p for p in (floor.entry_location, floor.exit_location) if p is not None and p != self.origin)
         cost = np.array(floor.walkable, dtype=np.int8)
@@ -146,15 +164,17 @@ class Routes:
             distance = int(self.distances[point])
             return (distance, point) if distance < UNREACHABLE else None
         options = []
-        for p in adjacent(point):
-            if not self.floor.in_bounds(*p) or p in self.blocked:
+        approaches = self.furniture_approaches.get(point)
+        if approaches is None:
+            # A manually supplied environment or a non-catalogued destination.
+            approaches = legal_approaches(self.floor, point)
+        for p, ticks in approaches:
+            if p in self.blocked:
                 continue
             distance = 0 if p == self.origin else int(self.distances[p])
             if distance == UNREACHABLE:
                 continue
-            ticks = physical.step_ticks(self.floor, p, point, careful=True, ordinary_ticks=ORDINARY_ACTION_TICKS)
-            if ticks is not None:
-                options.append((distance + self.actor.action_duration(ticks), p))
+            options.append((distance + self.actor.action_duration(ticks), p))
         return min(options, default=None)
 
     def path(self, target: Position, approach: Position) -> list[Position]:

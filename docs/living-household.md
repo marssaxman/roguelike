@@ -88,16 +88,24 @@ and the existing DragonDePlatino/DawnBringer CC BY 4.0 attribution.
 ## Warm-up and performance
 
 `WARMUP_TICKS` in `src/household/population.py` is 10,000, equivalent to 100
-ordinary movements. Newly generated floors run the same equal-time actor batch
-scheduler with only household controllers eligible. The player is on no generated
-floor during this pass and the hostile actors remain as physical obstructions.
+ordinary movements. All floors are generated during startup with their initial
+residents. On the first arrival at any floor, including a demonstration start,
+the destination runs the same equal-time actor batch scheduler with only
+household controllers eligible. The player has not yet entered the destination
+and hostile actors remain as physical obstructions.
 At the horizon the resident's elapsed need effects are integrated and outstanding
 readiness delays are rebased to the original floor clock. This preserves the
 partly completed actions, physical occupancy, motivations, memories and goals
-without using the player's time, RNG, resources or combat effects. Each newly
-created floor warms once and revisiting or loading resumes its existing state.
+without using the player's time, RNG, resources or combat effects. The floor
+activates and receives the player after the warm-up. Each floor warms once on
+its first visit. Save/load retains both warmed floors and unvisited households.
+The environment caches static furniture approaches derived from production
+step rules and rebuilds them with the terrain masks.
 
-On this machine, full ten-floor generation with residents took approximately
+The [C1.1 performance and idle analysis](living-household-performance.md)
+measured a 35–39% startup improvement and explains the time-weighted idle
+patterns. In the original eager-warm-up C1 measurements, full ten-floor
+generation with residents took approximately
 3.5–5.1 seconds for seeds 78 and 42, compared with 2.0–2.3 seconds with the
 household pass bypassed. The timings include the furnishing and population passes
 and vary with concurrent CPU load. Eleven ordinary floor-8 waits with active
@@ -128,9 +136,10 @@ the game textures and console atlas before closing their renderer.
 
 ## Remaining work
 
-The sampled idle fraction was 58% on 42/8, 61% on 78/1 and 44% on 14/1.
-Fewer active motives and reduced curiosity account for some idle time, and
-static hostile occupants obstruct some routes. The first pass retains the
+The original sampled idle fraction was 58% on 42/8, 61% on 78/1 and 44% on 14/1.
+The C1.1 time-weighted analysis confirms these fractions. Most idle time is
+spent seated and almost every idle selection has a reachable candidate below
+the utility threshold. The first pass retains the
 experimental appetite scales and the original monster generator. Playtest the
 population density, food access and off-screen/nearby resident activity before
 replacing that generator. Shared floor affordances currently model meals as

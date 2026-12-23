@@ -100,10 +100,14 @@ class GameClockTests(TestCase):
         actors = [actor for floor in engine.game_world.tower for actor in floor.actors]
         self.assertGreater(len(actors), 1)
         self.assertEqual({a.next_ready for a in actors if not a.peaceful}, {0})
-        for actor in actors:
-            if isinstance(actor.ai, HouseholdAI):
-                self.assertEqual(actor.ai.age, WARMUP_TICKS)
-                self.assertGreaterEqual(actor.next_ready, 0)
+        for floor in engine.game_world.tower:
+            self.assertEqual(floor.household_warmed, floor is engine.game_map)
+            for actor in floor.actors:
+                if isinstance(actor.ai, HouseholdAI):
+                    self.assertEqual(actor.ai.age, WARMUP_TICKS if floor is engine.game_map else 0)
+                    self.assertGreaterEqual(actor.next_ready, 0)
+                    if floor is not engine.game_map:
+                        self.assertEqual(actor.next_ready, 0)
         self.assertEqual(len({a.schedule_id for a in actors}), len(actors))
 
     def test_uniform_rounds_and_impossible_actions(self) -> None:

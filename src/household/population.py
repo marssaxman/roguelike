@@ -67,4 +67,3 @@ def populate_household(floor: GameMap, rng: Generator, *, demo: bool = False) ->
         else:
             create_resident(floor, point, roles[index % len(roles)], HUMANOID,
                             PROFILES[int(rng.integers(len(PROFILES)))], rng)
-    floor.engine.warm_household(floor, WARMUP_TICKS)

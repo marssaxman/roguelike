@@ -16,7 +16,7 @@ import entity_factories
 from furnishing import FurnishedRoom, Kind, Placement, Site, SizedOffering
 from game_map import GameMap
 from household.ai import HouseholdAI
-from household.environment import Environment, Opportunity, environment
+from household.environment import Environment, Opportunity, Routes, environment, legal_approaches
 from household.motivation import Activity, Capability, CAT, CAT_PERSONALITY, HUMANOID, Need, PROFILES, NEED_SCALE
 from household.population import CAST, HOUSE_CAT, WARMUP_TICKS, create_resident
 from maze.basemap import BaseMap, Tile
@@ -31,8 +31,9 @@ def controller(actor: object) -> HouseholdAI:
 
 
 def resident_state(floor: GameMap) -> list[object]:
-    return [(a.schedule_id, a.name, (a.x, a.y), a.next_ready, ai.age, ai.levels.copy(),
-             ai.last_visits.copy(), ai.goal, tuple(ai.path), ai.mode, ai.pending_ticks)
+    return [(a.schedule_id, a.name, (a.x, a.y), a.next_ready - floor.clock_time,
+             a.appearance.sprite, a.appearance.facing, a.appearance.tint,
+             deepcopy({key: value for key, value in vars(ai).items() if key != 'entity'}))
             for a in floor.actors if isinstance((ai := a.ai), HouseholdAI)]
 
 
@@ -152,6 +153,30 @@ class HouseholdTests(TestCase):
         self.assertEqual(ai.position, (1, 3))
         self.assertTrue(self.floor.walkable[3, 3])
 
+    def test_cached_approaches_respect_occupancy_speed_and_furniture_origin(self) -> None:
+        second = Placement(SizedOffering(2, Kind.CHAIR), Site(1, (3, 4), (3, 4)))
+        self.floor.furnished_rooms[1] = FurnishedRoom(1, (0.,)*8, 42, (self.chair, second), (), None)
+        self.floor._derive_terrain_masks()
+        cached = {p: legal_approaches(self.floor, p) for p in self.floor.furniture_at}
+        self.floor.household_environment = Environment(self.opportunities, {}, {}, cached)
+        resident = self.resident(position=(3, 4))
+        target = (3, 3)
+        with patch.object(resident.entity, 'action_duration', side_effect=lambda ticks: ticks * 2):
+            routes = Routes(resident.entity)
+            self.assertEqual(routes.approach(target), (350, (3, 4)))
+            self.assertEqual(routes.path(target, (3, 4)), [target])
+            self.assertEqual(routes.approach((3, 4)), (0, (3, 4)))
+            occupant = entity_factories.orc.spawn(self.floor, *target)
+            self.assertIsNone(Routes(resident.entity).approach(target))
+            self.floor.entities.remove(occupant)
+            resident.entity.place(1, 3)
+            blocker = entity_factories.orc.spawn(self.floor, 2, 3)
+            cached_route = Routes(resident.entity).approach(target)
+            self.assertIsNotNone(cached_route)
+            self.floor.household_environment = Environment(self.opportunities, {}, {})
+            self.assertEqual(Routes(resident.entity).approach(target), cached_route)
+            self.floor.entities.remove(blocker)
+
     def test_exchange_uses_physical_rules_and_monsters_still_attack_player(self) -> None:
         resident = self.resident(position=(2, 1))
         player = self.engine.player
@@ -225,6 +250,55 @@ class HouseholdTests(TestCase):
 
 
 class GeneratedHouseholdTests(TestCase):
+    def test_first_arrival_matches_eager_warmup_after_save_and_nonzero_clock(self) -> None:
+        for seed, demo in ((42, 8), (78, None)):
+            with self.subTest(seed=seed, demo=demo):
+                deferred = new_game(seed=seed, household_demo=demo)
+                eager = deepcopy(deferred)
+                eager.update_fov(record_exploration=False)
+                for floor in eager.game_world.tower:
+                    if floor is not eager.game_map:
+                        eager.warm_household(floor, WARMUP_TICKS)
+                for engine in (eager, deferred):
+                    for _ in range(1 if demo else 3):
+                        self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
+                    self.assertGreater(engine.time, 0)
+                with TemporaryDirectory() as tmp:
+                    path = Path(tmp) / 'visit.sav'
+                    deferred.save_as(path)
+                    deferred = load_game(path)
+                    eager.save_as(path)  # C1-shaped save with all households already warmed.
+                    eager = load_game(path)
+                self.assertEqual(resident_state(deferred.game_map), resident_state(eager.game_map))
+                # The first demo visit is downward, the ordinary one upward.
+                directions = (-1, 1, 1, -1) if demo else (1, 1, -1, -1)
+                visited = {deferred.game_world.current_floor}
+                suspended: dict[int, list[object]] = {}
+                for index, direction in enumerate(directions):
+                    suspended[deferred.game_world.current_floor] = resident_state(deferred.game_map)
+                    destination = deferred.game_world.current_floor + direction
+                    visiting = deferred.game_world.tower[destination - 1]
+                    self.assertEqual(visiting.household_warmed, destination in visited)
+                    for engine in (eager, deferred):
+                        before = engine.time, engine.player.next_ready, engine.player.fighter.hp
+                        rng = deepcopy(engine.rng.bit_generator.state)
+                        if direction == 1:
+                            engine.game_world.go_to_next_level()
+                        else:
+                            engine.game_world.go_to_prev_level()
+                        self.assertEqual((engine.time, engine.player.next_ready, engine.player.fighter.hp), before)
+                        self.assertEqual(engine.rng.bit_generator.state, rng)
+                        self.assertTrue(engine.game_map.household_warmed)
+                    self.assertEqual(resident_state(deferred.game_map), resident_state(eager.game_map))
+                    if destination in suspended:
+                        self.assertEqual(resident_state(deferred.game_map), suspended[destination])
+                    visited.add(destination)
+                    # Let time pass on a different floor before the return.
+                    if index in (0, 1):
+                        for engine in (eager, deferred):
+                            self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
+                        self.assertEqual(resident_state(deferred.game_map), resident_state(eager.game_map))
+
     def test_seeded_demo_activities_and_save_resume(self) -> None:
         first = new_game(seed=42, household_demo=8)
         second = new_game(seed=42, household_demo=8)

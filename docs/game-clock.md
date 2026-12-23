@@ -134,8 +134,8 @@ gameplay semantics are determined.
 
 ## Floors, visibility and persistence
 
-Newly generated floors now run a household-only warm-up using the same actor
-scheduler before player arrival. See [Living household](living-household.md)
+Newly generated floors run a household-only warm-up using the same actor
+scheduler immediately before first player arrival. See [Living household](living-household.md)
 for the readiness rebase and elapsed motivation accounting.
 
 Only the active map participates in event selection. Each inactive floor

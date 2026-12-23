@@ -1,7 +1,9 @@
 from typing import Tuple
 from engine import Engine
 from generation_seeds import GENERATOR_REVISION, GenerationSeeds, Stream
+from household.population import WARMUP_TICKS
 import maze.create
+from maze.basemap import Position
 from procgen import generate_dungeon
 
 class GameWorld:
@@ -49,30 +51,23 @@ class GameWorld:
         ) for floor, base_map in enumerate(self.base_tower.levels, 1)]
 
     def go_to_starting_level(self, floor: int = 1) -> None:
-        game_map = self.tower[floor - 1]
-        assert game_map.entry_location is not None
-        x, y = game_map.entry_location
-        self.engine.player.place(x, y, game_map)
-        self.engine.activate_floor(game_map)
-        self.current_floor = floor
+        self._arrive(floor, self.tower[floor - 1].entry_location)
 
     def go_to_next_level(self) -> None:
-        # The dungeon generator thinks the game begins at level 1, but the
-        # tower generator returns an array, which begins at level 0, and
-        # that's why we add 1 to the `floor` parameter instead of incrementing
-        # `current_floor` before calling `generate_dungeon`.
-        game_map = self.tower[self.current_floor]
-        self.engine.activate_floor(game_map)
-        assert game_map.entry_location
-        x, y = game_map.entry_location
-        self.engine.player.place(x, y, game_map)
-        self.current_floor += 1
+        self._arrive(self.current_floor + 1, self.tower[self.current_floor].entry_location)
 
     def go_to_prev_level(self) -> None:
-        self.current_floor -= 1
-        game_map = self.tower[self.current_floor-1]
+        floor = self.current_floor - 1
+        self._arrive(floor, self.tower[floor - 1].exit_location)
+
+    def _arrive(self, floor: int, position: Position | None) -> None:
+        game_map = self.tower[floor - 1]
+        assert position is not None
+        # The destination is still suspended. Warm it at its own clock, then
+        # rebase readiness to the player's clock before placing the player.
+        if not game_map.household_warmed and game_map is not getattr(self.engine, "game_map", None):
+            self.engine.warm_household(game_map, WARMUP_TICKS)
         self.engine.activate_floor(game_map)
-        assert game_map.exit_location
-        x, y = game_map.exit_location
-        self.engine.player.place(x, y, game_map)
+        self.engine.player.place(*position, game_map)
+        self.current_floor = floor
 
