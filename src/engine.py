@@ -156,6 +156,7 @@ class Engine:
         for actor in floor.actors:
             if actor is not self.player:
                 actor.next_ready += elapsed
+        floor.clock_offset += elapsed
         floor.suspended_at = self.time
         self.game_map = floor
 

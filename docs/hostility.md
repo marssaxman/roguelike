@@ -276,14 +276,15 @@ turn processing is consistent with the extra combat target checks.
 
 ## Next developments
 
-Hostility is an explicit disposition. Recognition, witness reactions and
-alarms can later change it through those same actor methods. Deliberate attacks
-and injury establish hostility directly. Ordinary monsters retain their initial
-aggression. Noncombatant complaints, fleeing, obtaining help, and forgiveness
-remain future work.
+Hostility is an explicit disposition. [The Witness](witness.md)
+uses the same actor methods for witnessing aggression, relaying warnings and
+investigating reported locations. Deliberate attacks and injury establish
+hostility directly. Recognition outside a witnessed incident, more elaborate
+responses to danger and forgiveness remain future work.
 
-Perception of other actors is terrain-based. Actor occlusion, hearing,
-shared sightings and search beyond a remembered route are deferred.
+Perception of other actors is terrain-based. Warnings use a bounded local
+terrain flood. Actor occlusion and search beyond a remembered or reported
+location remain deferred.
 Non-player visibility is computed on demand, and the need for cached
 observer fields should be evaluated when automatic hunting or more frequent
 non-player combat is introduced. Combat messages use the ordinary game log. Hostility and attack feedback

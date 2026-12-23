@@ -21,7 +21,7 @@ from household.casting import (
     Category, CastAppearance, HOUSE_CAT, HUMANOID_CATEGORIES, ResidentIdentity, Role, cast_role,
 )
 from household.environment import UNREACHABLE, adjacent, environment
-from household.motivation import CAT, CAT_PERSONALITY, HUMANOID, PROFILES, Characteristics, Personality
+from household.motivation import CAT, CAT_PERSONALITY, HUMANOID, PROFILES, Capability, Characteristics, Personality
 from maze.basemap import Position, Tile
 
 if TYPE_CHECKING:
@@ -121,7 +121,8 @@ def create_resident(floor: GameMap, position: Position, role: Role, appearance: 
     identity = ResidentIdentity(role, appearance.species)
     actor = Actor(name=identity.name, appearance=Appearance(appearance.sprite), ai_cls=HouseholdAI,
                   equipment=Equipment(), fighter=Fighter(hp=10, base_defense=0, base_power=0),
-                  inventory=Inventory(capacity=0), level=Level(xp_given=0))
+                  inventory=Inventory(capacity=0), level=Level(xp_given=0),
+                  protected=True, can_report=Capability.WARN in characteristics.capabilities)
     actor.household_identity = identity
     if characteristics is CAT:
         actor.creature_kind = CreatureKind.CAT

@@ -18,6 +18,7 @@ from maze.basemap import Position
 
 if TYPE_CHECKING:
     from entity import Actor
+    from household.alarm import Alarm
     from numpy.random import Generator
 
 
@@ -61,6 +62,7 @@ class HouseholdAI(BaseAI):
         self.pending_rates: dict[Need, int] = {}
         self.decisions: tuple[Decision, ...] = ()
         self.reason = "initializing"
+        self.considered_alarm: Alarm | None = None
 
     def configure(self, characteristics: Characteristics, personality: Personality, rng: Generator) -> None:
         self.characteristics, self.personality = characteristics, personality
@@ -69,7 +71,7 @@ class HouseholdAI(BaseAI):
         for need in Need:
             if need not in characteristics.appetites:
                 continue
-            appetite = characteristics.appetites[need] if need in ESSENTIAL else personality.appetites.get(need)
+            appetite = characteristics.appetites[need] if need in (*ESSENTIAL, Need.DUTY) else personality.appetites.get(need)
             if appetite is None:
                 continue
             self.appetites[need] = Appetite(round(appetite.growth * rng.uniform(.8, 1.2)),
@@ -163,6 +165,8 @@ class HouseholdAI(BaseAI):
         routes = Routes(self.entity)
         reserved = {actor.ai.goal.position for actor in floor.actors
                     if actor is not self.entity and isinstance(actor.ai, HouseholdAI) and actor.ai.goal is not None}
+        report = self.entity.alarm
+        intensity = report.intensity(floor.local_time) if report is not None else 0.
         candidates = list(env.opportunities)
         if Capability.WALK in self.characteristics.capabilities:
             for room, destinations in env.room_destinations.items():
@@ -177,6 +181,8 @@ class HouseholdAI(BaseAI):
         exercise_by_time: dict[int, float] = {}
         curiosity_by_room: dict[int, float] = {}
         for goal in candidates:
+            if goal.activity is Activity.SEEK and not intensity:
+                continue
             if goal.capability not in self.characteristics.capabilities or goal.position in reserved or not goal.valid(floor):
                 continue
             route = routes.approach(goal.position)
@@ -187,12 +193,18 @@ class HouseholdAI(BaseAI):
             if key not in relief_by_activity:
                 relief_by_activity[key] = sum(self._benefit(need, amount * goal.quality)
                                               for need, amount in RULES[goal.activity].relief.items())
+                if goal.activity is Activity.SEEK:
+                    relief_by_activity[key] += 4.0 * intensity
             if ticks not in exercise_by_time:
                 exercise_by_time[ticks] = self._benefit(Need.EXERCISE, ticks * EXERCISE_RATE / NEED_SCALE)
             room = env.room_at.get(goal.position, 0)
             if room not in curiosity_by_room:
                 curiosity_by_room[room] = self.personality.curiosity * novelty(self.last_visits.get(room), self.age) if room and room != self.room else 0.
-            decision = Decision(goal, approach, ticks, relief_by_activity[key], exercise_by_time[ticks], curiosity_by_room[room])
+            relief = relief_by_activity[key]
+            if goal.activity is Activity.SEEK and report is not None:
+                if max(abs(goal.position[0] - report.position[0]), abs(goal.position[1] - report.position[1])) <= 2:
+                    relief -= 1.5 * intensity
+            decision = Decision(goal, approach, ticks, relief, exercise_by_time[ticks], curiosity_by_room[room])
             if goal.activity not in best or decision.score > best[goal.activity].score:
                 best[goal.activity] = decision
         self.decisions = tuple(sorted(best.values(), key=lambda candidate: -candidate.score))
@@ -206,11 +218,23 @@ class HouseholdAI(BaseAI):
         self.travel_deadline = self.age + 2 * selected.travel_ticks + 1000
         self.reconsider_at = self.age + 500
         self.reason = f"utility {selected.score:.3f}"
+        if self.goal.activity is Activity.SEEK:
+            self.reason = f"alarm; {self.reason}"
 
     def perform(self) -> int:
         self.sync()
         self.observe_room()
         floor = self.entity.gamemap
+        report = self.entity.alarm
+        active = report is not None and report.intensity(floor.local_time) > 0
+        seeking = self.goal is not None and self.goal.activity is Activity.SEEK
+        if seeking and not active:
+            self.abandon("alarm expired")
+        if (active and Capability.SEEK in self.characteristics.capabilities
+                and report != getattr(self, "considered_alarm", None)):
+            self.considered_alarm = report
+            if not seeking:
+                self.abandon("alarmed; seeking assistance")
         if self.position in (floor.entry_location, floor.exit_location):
             # A player may exchange places on the ground-floor entrance.
             # Clear the arrival cell as soon as an ordinary step is possible.
@@ -233,7 +257,7 @@ class HouseholdAI(BaseAI):
                 self.abandon("activity complete")
             elif self.position != self.goal.position and self.age >= self.travel_deadline:
                 self.abandon("journey expired")
-            elif self.position == self.goal.position and self.goal.activity in (Activity.READ, Activity.WALK) and self.age >= self.reconsider_at:
+            elif self.position == self.goal.position and self.goal.activity in (Activity.READ, Activity.WALK, Activity.WATCH) and self.age >= self.reconsider_at:
                 # A neglected essential need can interrupt a discretionary activity.
                 if any(self.levels.get(need, 0) >= 850_000 and
                        self.pending_rates.get(need, self.appetites[need].growth) > 0
@@ -255,7 +279,8 @@ class HouseholdAI(BaseAI):
                     self.abandon("route blocked; reconsidering")
                 else:
                     self.observe_room()
-                    return self.schedule(duration, "walking", moving=True)
+                    mode = "running" if self.goal.activity is Activity.SEEK else "walking"
+                    return self.schedule(duration, mode, moving=True)
             else:
                 self.abandon("route lost; reconsidering")
             return self.schedule(HouseholdWait(self.entity).execute(), "idle")

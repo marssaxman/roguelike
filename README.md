@@ -65,6 +65,10 @@ resident with the mouse or use look mode to see their identity and activity.
 To start directly on the demonstration floor with a full cast and a cat, run
 `./run.sh --seed 42 --household-demo 8`, then N and Enter. F9 prints their
 decisions to the terminal. The demo uses its own `household-demo.sav` slot.
+
+To try a witnessed attack, launch `./run.sh --seed 42 --witness-demo 8`.
+Start a new game, wait twice and press Ctrl + Up. See [The Witness](docs/witness.md) for
+reproduction instructions and alarm behavior.
 For tuning and more details see [Living household](docs/living-household.md).
 
 Malcolm and Mars started this game with the

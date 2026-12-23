@@ -38,6 +38,8 @@ def chair_direction(chair: Placement, room: FurnishedRoom, clear: frozenset[Posi
 
 def pose_key(item: Placement, chair_front: str = "N") -> str:
     kind, site = item.offering.kind, item.site
+    if kind is Kind.GUARD_STATION:
+        return f"desk:{direction_to(site.position, site.working_face)}"
     if kind is Kind.CHAIR:
         return f"chair:{chair_front}"
     if isinstance(site, RectSite):

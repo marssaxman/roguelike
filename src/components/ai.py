@@ -199,23 +199,34 @@ class Epic_friend(BaseAI):
         return WaitAction(self.entity).execute()
 
 def take_actor_turn(actor: Actor) -> int:
-    """Temporary effects take priority, then combat, then ordinary behavior."""
+    """Temporary effects, combat and investigation, useful warnings, then ordinary behavior."""
+    from household.alarm import warning_action
+
     ai = actor.ai
     assert ai is not None
+    action: Action | None = None
+    mode = "fighting"
     if isinstance(ai, ConfusedEnemy):
-        action: Action | None = ai
+        action = ai
         mode = "confused"
     elif actor.combat is not None:
         action = actor.combat.choose_action(ai)
-        mode = "fighting"
-    else:
-        return ai.execute()
+        if actor.combat.investigation is not None:
+            mode = "investigating"
+    if action is None:
+        action = warning_action(actor)
+        mode = "warning"
     if action is None:
         return ai.execute()
 
     household = actor.household_controller
     if household is not None:
-        household.interrupt(mode)
+        if mode == "warning":
+            # A warning pauses travel or activity, with no activity relief.
+            household.sync()
+            household.reason = "warning nearby uninformed inhabitants"
+        else:
+            household.interrupt(mode)
     origin = actor.x, actor.y
     try:
         duration = action.execute()

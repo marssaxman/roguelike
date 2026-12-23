@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from components.ai import BaseAI
     from components.combat import CombatBehavior
     from household.ai import HouseholdAI
+    from household.alarm import Alarm
     from components.consumable import Consumable
     from components.equipment import Equipment
     from components.equippable import Equippable
@@ -98,6 +99,10 @@ class Actor(Entity):
     # Old saves have no recovery history.
     rest_ticks: int = 0
     household_identity: ResidentIdentity | None = None
+    alarm: Alarm | None = None
+    protected: bool = False
+    can_report: bool = False
+    security: bool = False
 
     def __init__(
         self,
@@ -115,6 +120,9 @@ class Actor(Entity):
         hostile_to_player: bool = False,
         creature_kind: CreatureKind | None = None,
         hostile_kind: CreatureKind | None = None,
+        protected: bool = False,
+        can_report: bool = False,
+        security: bool = False,
     ):
         super().__init__(
             x=x,
@@ -131,6 +139,10 @@ class Actor(Entity):
         self.hostile_actors: tuple[Actor, ...] = ()
         self.creature_kind = creature_kind
         self.hostile_kind = hostile_kind
+        self.protected = protected
+        self.can_report = can_report
+        self.security = security
+        self.alarm = None
         self.schedule_id = -1
         self.next_ready = 0
         self.rest_ticks = 0

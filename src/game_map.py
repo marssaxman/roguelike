@@ -56,6 +56,7 @@ class GameMap:
         shape = base_map.shape
         self.width, self.height = shape
         self.suspended_at = engine.time
+        self.clock_offset = engine.time
         self.entities: set[Entity] = set()
         for entity in entities:
             self.add_entity(entity)
@@ -109,6 +110,7 @@ class GameMap:
         state.setdefault("room_plans", {})
         state.setdefault("room_styles", {})
         state.setdefault("furnished_rooms", {})
+        state.setdefault("clock_offset", 0)
         vars(self).update(state)
         self.combat_effects = {}
         self.last_animate_time = None
@@ -123,6 +125,11 @@ class GameMap:
     def clock_time(self) -> int:
         """The time against which actors on this floor measure recovery."""
         return self.engine.time if self is getattr(self.engine, "game_map", None) else self.suspended_at
+
+    @property
+    def local_time(self) -> int:
+        """Elapsed time this floor has actually simulated, excluding suspension."""
+        return self.clock_time - self.clock_offset
 
     def add_entity(self, entity: Entity) -> None:
         if isinstance(entity, Actor):
@@ -178,16 +185,16 @@ class GameMap:
             return ""
         at_location = (e for e in self.entities if e.x == x and e.y == y)
         names = []
+        activity_described = False
         for entity in at_location:
             household = entity.household_controller if isinstance(entity, Actor) else None
             name = entity.name
             if household is not None:
-                name = f"{name} - {household.observable_activity}"
-                if isinstance(entity, Actor) and entity.hostile_toward(self.engine.player):
-                    name += " (hostile)"
+                name = f"{name}, {household.observable_activity}"
+                activity_described = True
             names.append(name)
         furniture = self.furniture_at.get((x, y))
-        if furniture is not None:
+        if furniture is not None and not activity_described:
             names.append(furniture.offering.kind.value)
         return ", ".join(names).capitalize()
 

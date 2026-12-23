@@ -10,6 +10,7 @@ class Need(str, Enum):
     READING = "reading"
     COMFORT = "comfort"
     EXERCISE = "exercise"
+    DUTY = "duty"
 
 
 class Activity(str, Enum):
@@ -18,6 +19,8 @@ class Activity(str, Enum):
     SLEEP = "asleep"
     READ = "reading"
     WALK = "strolling"
+    WATCH = "standing watch"
+    SEEK = "seeking protection"
 
 
 class Capability(str, Enum):
@@ -27,6 +30,9 @@ class Capability(str, Enum):
     SLEEP = "sleep"
     READ = "read"
     WALK = "walk"
+    WATCH = "stand watch"
+    SEEK = "seek protection"
+    WARN = "warn"
 
 
 @dataclass(frozen=True)
@@ -51,7 +57,11 @@ class Personality:
 HUMANOID = Characteristics(
     {Need.HUNGER: Appetite(30), Need.FATIGUE: Appetite(20),
      Need.READING: Appetite(22), Need.COMFORT: Appetite(14), Need.EXERCISE: Appetite(30)},
-    frozenset({Capability.DINE, Capability.REST, Capability.SLEEP, Capability.READ, Capability.WALK}),
+    frozenset({Capability.DINE, Capability.REST, Capability.SLEEP, Capability.READ, Capability.WALK, Capability.WARN, Capability.SEEK}),
+)
+GUARD = Characteristics(
+    {**HUMANOID.appetites, Need.DUTY: Appetite(45, 1.2)},
+    (HUMANOID.capabilities - {Capability.SEEK}) | {Capability.WATCH},
 )
 CAT = Characteristics(
     {Need.HUNGER: Appetite(25), Need.FATIGUE: Appetite(35, 1.2),
@@ -84,6 +94,8 @@ RULES = {
     Activity.SLEEP: ActivityRule(3200, {Need.FATIGUE: .90}),
     Activity.READ: ActivityRule(1500, {Need.FATIGUE: .12, Need.READING: .75}),
     Activity.WALK: ActivityRule(100, {}),
+    Activity.WATCH: ActivityRule(2000, {Need.DUTY: .85}),
+    Activity.SEEK: ActivityRule(600, {}),
 }
 NEED_SCALE = 1_000_000
 EXERCISE_RATE = 350
@@ -97,6 +109,8 @@ def discomfort(need: Need, level: float) -> float:
         return .8 * level**2 + 2 * level**6
     if need is Need.FATIGUE:
         return .9 * level**2 + 1.25 * level**6
+    if need is Need.DUTY:
+        return 1.8 * level**2
     return (1.0 if need is Need.EXERCISE else .8) * level**2
 
 

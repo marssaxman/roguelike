@@ -12,6 +12,7 @@ from floor_analysis import analyze_floor
 from furnishing import FurnishedFloor, Kind, Placement, occupied_tiles
 from furnishing.activities import room_affordances
 from furnishing.model import prepare_floor
+from furnishing.geometry import nearby_steps
 import furniture_movement as physical
 from household.motivation import Activity, Capability
 from maze.basemap import Position
@@ -105,6 +106,15 @@ def build_environment(floor: GameMap, furnished: FurnishedFloor | None = None) -
                 opportunities.append(Opportunity(Activity.READ, Capability.READ, point, .65, item))
         for item in furnished_room.placements:
             kind = item.offering.kind
+            if kind is Kind.GUARD_STATION:
+                post = item.site.working_face
+                if floor.walkable[post]:
+                    opportunities.append(Opportunity(Activity.WATCH, Capability.WATCH, post, 1., item))
+                    clear = frozenset(p for p in furnished.architecture.analysis.rooms[room_id].tiles
+                                      if floor.walkable[p] and p not in reserved)
+                    for point in sorted(nearby_steps((post,), clear, radius=2)):
+                        if point != post:
+                            opportunities.append(Opportunity(Activity.SEEK, Capability.SEEK, point, 1., item))
             if kind not in (Kind.CHAIR, Kind.ARMCHAIR, Kind.SETTEE, Kind.BED):
                 continue
             for point in sorted(occupied_tiles(item.site)):

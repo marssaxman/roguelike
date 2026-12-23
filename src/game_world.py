@@ -52,6 +52,10 @@ class GameWorld:
             household_demo=floor == household_demo,
         ) for floor, base_map in enumerate(self.base_tower.levels, 1)]
         populate_households(self.tower, seeds, self.household_profile, household_demo)
+        from household.security import populate_security
+        for number, floor in enumerate(self.tower, 1):
+            if floor.exit_location is not None and number != household_demo:
+                populate_security(floor, number, seeds)
 
     def go_to_starting_level(self, floor: int = 1) -> None:
         self._arrive(floor, self.tower[floor - 1].entry_location)

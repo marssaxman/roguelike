@@ -6,6 +6,10 @@ approaches, movement, clocks, combat and furnishing generation are retained.
 Residents begin at their generated positions. As in C1.2, they choose their
 first activities through the ordinary scheduler.
 
+The later [Witness milestone](witness.md) adds one station and neutral guard
+per suitable residential floor. The following describes the original C2
+civilian population model.
+
 ## Model
 
 - `household/casting.py` declares 28 occupations in nine categories, apparent

@@ -87,13 +87,13 @@ class SDLGameTests(TestCase):
         self.assertEqual(sha256(pixels.tobytes()).hexdigest(), digest)
 
     def test_reference_views(self) -> None:
-        # Generator revision 5 expands the household cast and initial population.
+        # Generator revision 6 adds guard stations and changes a floor-8 resident position.
         digests = {
             "42 floor 1": "c9b2ddb83c7a49c229ddaafd7f190b0799d711d8a61efe5848f63d7aa72276c8",
             "42 inventory 1": "dc7562d189c33498adf9eb1059f1aa8daa78bcc3fc63f78e84731b6c3cc4dea7",
-            "42 floor 8": "66214b014b7610ed54e3636e74a3fc14a843ccaa56d1327b17cce841ab5f7295",
-            "42 inventory 8": "a13071a2c87d2b0b2b58911e2569e1f621f689bf08acdd6a0cefa350fedb6acf",
-            "42 floor 9": "6a31acea5048783d44e0a13e8c11fe9547d5ca1521c4e4e100a7346954cc6a03",
+            "42 floor 8": "f84131be261867fb2e03f74be22aa34289361c86d6c146331377b37050e85650",
+            "42 inventory 8": "b9c5248e48da00fec72f39c7ab7a436fb2c9fa3a52d755aa167bdd7ff0095762",
+            "42 floor 9": "b6fe3c518865266cc26a71af59c077dd07a765c3758217a8a6a49f5693cb7629",
             "42 floor 10": "9b877bdc5524d02783af91c256afd1333678eecf1d5240d4b5169435196c599a",
             "78 entrance": "beaaa16333ab2cf3c1714e761f400ac36add88f80a9757de991437903eb92850",
             "78 furnished room": "36a6545198d71ab8dea4db55e6e555d1d9d904b71079d97d5ea2c2cb32dde45f",

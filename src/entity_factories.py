@@ -60,6 +60,7 @@ rat=Actor(
 archer=Actor(
     appearance=Appearance(SpriteId.ARCHER),
     name="Archer",
+    protected=True, can_report=True, security=True,
     ai_cls=Passive,
     combat=RangedCombat(),
     hostile_to_player=True,
@@ -108,6 +109,7 @@ armored_rat=Actor(
 soldier=Actor(
     appearance=Appearance(SpriteId.SOLDIER),
     name="Soldier",
+    protected=True, can_report=True, security=True,
     ai_cls=Passive,
     combat=MeleeCombat(),
     hostile_to_player=True,

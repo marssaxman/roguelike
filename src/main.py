@@ -20,6 +20,7 @@ from sdl_game import SDLGame
 
 HOUSEHOLD_DEMO_SAVE_FILENAME = "household-demo.sav"
 HOSTILITY_DEMO_SAVE_FILENAME = "hostility-demo.sav"
+WITNESS_DEMO_SAVE_FILENAME = "witness-demo.sav"
 
 
 def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
@@ -34,7 +35,8 @@ def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
 
 def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtPack = BUNDLED,
          household_demo: int | None = None, household_debug: bool = False,
-         household_floor: int | None = None, hostility_demo: int | None = None) -> None:
+         household_floor: int | None = None, hostility_demo: int | None = None,
+         witness_demo: int | None = None) -> None:
     # SDL emits routine driver and application details during startup.
     lib.SDL_SetLogPriorities(lib.SDL_LOG_PRIORITY_WARN)
 
@@ -45,12 +47,15 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
     config_path = preferences_path()
     preferences = DisplayPreferences.load(config_path)
     tileset = graphics.build_ui_tileset()
-    if hostility_demo is not None:
+    if witness_demo is not None:
+        save_filename = WITNESS_DEMO_SAVE_FILENAME
+    elif hostility_demo is not None:
         save_filename = HOSTILITY_DEMO_SAVE_FILENAME
     else:
         save_filename = HOUSEHOLD_DEMO_SAVE_FILENAME if household_demo is not None or household_floor is not None else SAVE_FILENAME
     menu = setup_game.MainMenu(seed=seed, decoration_variant=decoration_variant, household_demo=household_demo,
-                               household_floor=household_floor, save_filename=save_filename, hostility_demo=hostility_demo)
+                               household_floor=household_floor, save_filename=save_filename, hostility_demo=hostility_demo,
+                               witness_demo=witness_demo)
     handler: input_handlers.BaseEventHandler = menu
 
     # create a terminal window to put the game interface in
@@ -124,7 +129,7 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                                 if not event.repeat:
                                     from household.hostility_demo import describe_actor
                                     for actor in handler.engine.game_map.actors:
-                                        if actor.household_controller is not None:
+                                        if actor.household_controller is not None or actor.security or actor.alarm is not None:
                                             print(describe_actor(actor), flush=True)
                                 continue
                             if (
@@ -200,11 +205,13 @@ if __name__ == '__main__':
                         help="start on a selected floor with a demonstration household")
     household.add_argument("--hostility-demo", type=int, choices=range(1, 10), metavar="FLOOR",
                            help="start with a neutral off-duty archer, F8 toggles hostility")
+    household.add_argument("--witness-demo", type=int, choices=range(1, 10), metavar="FLOOR",
+                           help="start a local witnessed aggression demonstration")
     household.add_argument("--household-floor", type=int, choices=range(1, 11), metavar="FLOOR",
                            help="start on a selected floor with its naturally generated population")
     parser.add_argument("--household-debug", action="store_true", help="F9 prints resident decisions to the terminal")
     args = parser.parse_args()
     main(seed=args.seed, decoration_variant=args.decoration_variant, household_demo=args.household_demo,
-         household_floor=args.household_floor, hostility_demo=args.hostility_demo,
+         household_floor=args.household_floor, hostility_demo=args.hostility_demo, witness_demo=args.witness_demo,
          household_debug=args.household_debug or args.household_demo is not None or args.household_floor is not None
-         or args.hostility_demo is not None)
+         or args.hostility_demo is not None or args.witness_demo is not None)

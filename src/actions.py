@@ -203,6 +203,8 @@ class MeleeAction(ActionWithDirection):
                     f"{attack_desc} but missed because they suck", attack_color
                 )
             target.provoked_by(self.entity)
+            from household.alarm import report_aggression
+            report_aggression(self.entity, target)
 
 
 class FixtureAction(ActionWithDirection):

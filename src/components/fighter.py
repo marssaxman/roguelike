@@ -101,3 +101,5 @@ class Fighter(BaseComponent):
         self._set_hp(self.hp - amount, attacker)
         if self.hp < previous_hp:
             self.parent.provoked_by(attacker)
+            from household.alarm import report_aggression
+            report_aggression(attacker, self.parent)

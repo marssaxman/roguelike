@@ -43,12 +43,12 @@ def _fit_menu_background(columns: int, rows: int) -> NDArray[np.uint8]:
 
 def new_game(*, seed: int | None = None, decoration_variant: int = 0, print_seed: bool = False,
              household_demo: int | None = None, household_floor: int | None = None,
-             hostility_demo: int | None = None) -> Engine:
+             hostility_demo: int | None = None, witness_demo: int | None = None) -> Engine:
     """Return a brand new game session as an Engine instance."""
-    if sum(value is not None for value in (household_demo, household_floor, hostility_demo)) > 1:
+    if sum(value is not None for value in (household_demo, household_floor, hostility_demo, witness_demo)) > 1:
         raise ValueError("Choose a single demonstration or natural household.")
-    start_floor = hostility_demo if hostility_demo is not None else (
-        household_demo if household_demo is not None else household_floor)
+    start_floor = next((value for value in (witness_demo, hostility_demo, household_demo, household_floor)
+                        if value is not None), None)
     if start_floor is not None and not 1 <= start_floor <= TOWER_STORIES:
         raise ValueError(f"Choose a floor from 1 through {TOWER_STORIES}.")
     seeds = GenerationSeeds(choose_seed(seed), decoration_variant)
@@ -67,6 +67,9 @@ def new_game(*, seed: int | None = None, decoration_variant: int = 0, print_seed
     if hostility_demo is not None:
         from household.hostility_demo import configure_demo
         configure_demo(engine)
+    if witness_demo is not None:
+        from household.witness_demo import configure_demo as configure_witness_demo
+        configure_witness_demo(engine)
 
     seed_label = seeds.label()
     engine.message_log.add_message(seed_label)
@@ -95,12 +98,13 @@ class MainMenu(input_handlers.BaseEventHandler):
 
     def __init__(self, *, seed: int | None = None, decoration_variant: int = 0, household_demo: int | None = None,
                  household_floor: int | None = None, save_filename: str | None = None,
-                 hostility_demo: int | None = None) -> None:
+                 hostility_demo: int | None = None, witness_demo: int | None = None) -> None:
         self.seed = seed
         self.decoration_variant = decoration_variant
         self.household_demo = household_demo
         self.household_floor = household_floor
         self.hostility_demo = hostility_demo
+        self.witness_demo = witness_demo
         self.save_filename = save_filename
 
     def on_render(self, console: tcod.Console) -> None:
@@ -164,7 +168,10 @@ class MainMenu(input_handlers.BaseEventHandler):
                 return input_handlers.PopupMessage(self, f"Failed to load save:\n{exc}")
 
         elif event.sym == tcod.event.KeySym.N:
-            if self.hostility_demo is not None:
+            if self.witness_demo is not None:
+                engine = new_game(seed=self.seed, decoration_variant=self.decoration_variant, print_seed=True,
+                                  witness_demo=self.witness_demo)
+            elif self.hostility_demo is not None:
                 engine = new_game(seed=self.seed, decoration_variant=self.decoration_variant, print_seed=True,
                                   hostility_demo=self.hostility_demo)
             elif self.household_floor is not None:

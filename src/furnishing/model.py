@@ -23,6 +23,7 @@ class Kind(str, Enum):
     SETTEE = "settee"
     ARMCHAIR = "armchair"
     CHEST = "chest"
+    GUARD_STATION = "guard station"
 
 
 class Rejection(IntEnum):

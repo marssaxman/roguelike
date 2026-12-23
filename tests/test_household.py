@@ -365,14 +365,14 @@ class GeneratedHouseholdTests(TestCase):
         for floor in first.game_world.tower:
             occupants = [(a.x, a.y) for a in floor.actors]
             self.assertEqual(len(occupants), len(set(occupants)))
-            residents = {a for a in floor.actors if isinstance(a.ai, HouseholdAI)}
+            residents = {a for a in floor.actors if isinstance(a.ai, HouseholdAI) and not a.security}
             with patch.object(floor, "entities", floor.entities - residents):
                 space = residential_space(floor)
             self.assertTrue({(a.x, a.y) for a in residents} <= set(space.points))
             self.assertLessEqual(sum(a.appearance.sprite != SpriteId.CAT for a in residents), MAX_HUMANOIDS)
             self.assertLessEqual(sum(a.appearance.sprite == SpriteId.CAT for a in residents), MAX_CATS_PER_FLOOR)
             for actor in floor.actors:
-                if not isinstance(actor.ai, HouseholdAI):
+                if not isinstance(actor.ai, HouseholdAI) or actor.security:
                     continue
                 ai = actor.ai
                 identity = actor.household_identity
@@ -401,14 +401,17 @@ class GeneratedHouseholdTests(TestCase):
             if i != 8:
                 self.assertEqual([row[1:] for row in resident_state(demo_floor)],
                                  [row[1:] for row in resident_state(natural_floor)])
-        with patch("game_world.populate_households"), patch("procgen.build_environment", return_value=None):
+        with (patch("game_world.populate_households"), patch("household.security.populate_security"),
+              patch("procgen.build_environment", return_value=None)):
             baseline = new_game(seed=42)
         def monsters(floor: GameMap) -> list[tuple[str, int, int, int]]:
             return [(a.name, a.x, a.y, a.fighter.hp) for a in floor.actors
-                    if a is not floor.engine.player and a.hostile_toward(floor.engine.player)]
+                    if a is not floor.engine.player and (a.hostile_toward(floor.engine.player) or a.security)]
         for populated, original in zip(first.game_world.tower, baseline.game_world.tower):
             # The active player starts on a different floor in the demo.
-            self.assertEqual(monsters(populated), monsters(original))
+            self.assertTrue(set(monsters(original)) <= set(monsters(populated)))
+            extras = set(monsters(populated)) - set(monsters(original))
+            self.assertTrue(extras <= {(a.name, a.x, a.y, a.fighter.hp) for a in populated.actors if a.security})
         self.assertEqual(first.rng.bit_generator.state, baseline.rng.bit_generator.state)
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / 'demo.sav'

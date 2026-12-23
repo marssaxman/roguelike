@@ -4,6 +4,7 @@ from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from dataclasses import replace
 from unittest.mock import patch
 
 import numpy as np
@@ -50,18 +51,23 @@ class GameFurnitureTests(TestCase):
     def test_default_world_matches_direct_furnishing_and_population(self) -> None:
         engine = new_game(seed=42)
         world = engine.game_world
-        self.assertEqual(world.generator_revision, 5)
+        self.assertEqual(world.generator_revision, 6)
         self.assertEqual(len(world.tower), 10)
         populated_furnished_rooms = 0
         for level, game_map in enumerate(world.tower, 1):
             analysis = analyze_floor(game_map.base_map,
                                      exterior_door=world.base_tower.exterior_door if level == 1 else None)
             expected = furnish_floor(analysis, GenerationSeeds(42), level)
-            self.assertEqual(game_map.furnished_rooms, expected.rooms)
+            ordinary = {room_id: replace(room, placements=tuple(p for p in room.placements
+                                                                 if p.offering.kind is not Kind.GUARD_STATION))
+                        for room_id, room in game_map.furnished_rooms.items()}
+            self.assertEqual(ordinary, expected.rooms)
             self.assertFalse(game_map.room_plans)
             self.assertIsNone(game_map.floor_plan)
-            self.assertEqual(set(game_map.furniture_at), {point for p in expected.placements for point in occupied_tiles(p.site)})
-            self.assertEqual(len(game_map.furniture_by_id), len(expected.placements))
+            stations = [p for p in game_map.furniture_by_id.values() if p.offering.kind is Kind.GUARD_STATION]
+            placements = (*expected.placements, *stations)
+            self.assertEqual(set(game_map.furniture_at), {point for p in placements for point in occupied_tiles(p.site)})
+            self.assertEqual(len(game_map.furniture_by_id), len(placements))
             for point, item in game_map.furniture_at.items():
                 self.assertIs(item, game_map.furniture_by_id[(item.site.room_id, item.offering.id)])
                 self.assertFalse(game_map.walkable[point])

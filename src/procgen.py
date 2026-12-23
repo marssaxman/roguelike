@@ -228,6 +228,9 @@ def generate_dungeon(
     populate_rooms(
         dungeon, rooms, floor=floor, rng=seeds.rng(Stream.POPULATION, floor=floor), exterior_door=exterior_door, analysis=analysis,
     )
+    if base_map.exit is not None and not household_demo:
+        from household.security import add_station
+        add_station(dungeon, furnished, seeds.rng(Stream.SECURITY, floor=floor))
     if base_map.exit is not None or household_demo:
         dungeon.household_environment = build_environment(dungeon, furnished)
 

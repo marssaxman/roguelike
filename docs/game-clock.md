@@ -144,7 +144,10 @@ stores `suspended_at`, the global time at which it was last active
 current tick. On entering, shift its living actors' readiness by
 current time minus suspended_at. An actor ready when the floor was
 left is ready on return. A partially recovered actor retains its
-remaining delay. The player keeps one continuous global clock.
+remaining delay. The player keeps one continuous global clock. The Witness uses
+`GameMap.local_time`, the floor clock minus accumulated paused time, for
+observation and alarm expiration timestamps. `Engine.activate_floor` advances
+that offset along with actor readiness when a suspended floor resumes.
 GameWorld routes floor selection through Engine.activate_floor,
 and the existing Entity.place path preserves remaining delays when
 placing an actor on another floor.

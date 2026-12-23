@@ -81,7 +81,8 @@ action once. Acting at tick 0 and taking a 250-tick table step gives an
 ordinary-speed enemy ready at tick 0 actions at ticks 0, 100 and 200.
 Player and NPC capability hooks and existing combat durations continue to
 apply. Careful movement currently changes physical access and action time.
-Sneaking, sound and detection are future gameplay features.
+The Witness adds local audible warnings through terrain connectivity. Sneaking
+and sound from ordinary movement remain future gameplay features.
 
 When pursuit or following involves furniture, the AI searches for a legal
 reachable attack/approach position with the same contact and step_ticks

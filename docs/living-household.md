@@ -62,6 +62,14 @@ see the archer resume eating. F9 displays activity and combat decisions.
 See [Hostility as state](hostility.md) for the architecture, controls and
 behavioral comparisons.
 
+## The Witness
+
+Security personnel use the same household AI with an ordinary duty motivation.
+Witnessed player aggression creates local expiring information, and alarmed
+residents may warn nearby inhabitants or seek a guard station. See
+[The Witness](witness.md) for the new generation pass, demonstration, alarm
+model and results.
+
 ## Behavior and tuning
 
 The starting point is `household-lab` at `2b34749`, particularly Experiment 4's
@@ -190,8 +198,7 @@ the utility threshold. C2 retains the experimental appetite scales and the origi
 generator. Playtest the expanded population density, food access and
 off-screen/nearby resident activity before replacing that generator. Shared floor affordances currently model meals as
 available at furnished tables, with no consumed inventory or food depletion.
-Residents know the floor's realized destinations. They do not yet have jobs with
-obligations, individualized perception, social relationships, crime reactions,
-fleeing, alarms or retaliation. Ordinary bump attacks and automatic enemy
-selection exclude peaceful residents; existing area spell damage can hit them
-as collateral. No deliberate-attack binding has been added.
+Residents know the floor's realized destinations. Guard duty and local
+responses to witnessed attacks now use those destinations. Other occupational
+duties, social relationships, theft detection and broader recognition remain
+future work. Deliberate attacks and offensive spells can provoke inhabitants.

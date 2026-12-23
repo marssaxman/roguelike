@@ -48,10 +48,12 @@ def inspect(seed: int) -> dict:
             if not isinstance(actor.ai, HouseholdAI):
                 continue
             identity = actor.household_identity
-            assert identity is not None
-            residents.append(dict(name=actor.name, role=identity.role.value, species=identity.species.value,
-                                  category=identity.category.value, sprite=actor.appearance.sprite.value,
-                                  personality="cat" if identity.role == Role.CAT else
+            if identity is None and not actor.security:
+                continue
+            residents.append(dict(name=actor.name, role=identity.role.value if identity else actor.name.lower(),
+                                  species=identity.species.value if identity else "unspecified",
+                                  category=identity.category.value if identity else "security", sprite=actor.appearance.sprite.value,
+                                  personality="cat" if identity and identity.role == Role.CAT else
                                   PROFILE_NAMES[PROFILES.index(actor.ai.personality)],
                                   position=[actor.x, actor.y]))
         humanoids = [r for r in residents if r["role"] != Role.CAT.value]
