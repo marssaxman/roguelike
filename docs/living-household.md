@@ -11,8 +11,8 @@ actor scheduler. The research implementation remains on `household-lab`.
 ./run.sh --seed 42 --household-demo 8
 ```
 
-Press N, then Enter. The demonstration starts on the eighth floor with the eight
-suggested humanoid roles and a cat, space permitting. The residents begin at
+Press N, then Enter. The demonstration starts on the eighth floor with a sampled humanoid from each
+of the eight population categories and a cat, space permitting. The residents begin at
 their generated positions and choose activities as the player acts.
 Point at a creature or use `/` look mode to read its identity and activity. Bump
 a peaceful resident to exchange places when both physical steps are legal. A
@@ -28,13 +28,23 @@ scores include relief, exercise, curiosity and travel time. The demo enables thi
 inspector automatically. Use `--household-debug` with an ordinary run to enable it
 there as well. Ordinary inspection shows only visible activity and identity.
 
-For a normal run use `./run.sh --seed 42` as before. On ordinary furnished floors
-there is roughly one resident per 110 unoccupied room tiles, up to six per floor,
-with a 30% chance of a cat occupying the first slot. The summit is excluded from
-ordinary household generation. The population stream is independent of geometry,
-monsters, loot, decoration and the runtime simulation RNG. Generator revision 4
-identifies the generated resident arrival state without warm-up. Older saved
-worlds retain their existing inhabitants, activities, memories and readiness.
+For a normal run use `./run.sh --seed 42` as before. Use
+`./run.sh --seed 32 --household-floor 1` to enter a selected floor with its
+natural population. Like the demo, this enables F9 and uses the separate
+development save slot. Press N to generate the selected tower.
+
+C2 generates Bob's six independent household preferences, then plans humanoid
+and cat populations using all the realized furnished floors. Staff and
+tradespeople are more common below, prestigious and magical visitors above.
+There is roughly one humanoid per 115 usable room cells, capped at twelve,
+plus a tower-wide allocation of cats. The summit keeps its special content.
+Occupations, apparent ancestry, compatible appearances and individual
+personalities are separately represented. The profile and population use
+independent seeded streams. Generator revision 5 identifies this casting and
+placement model. Existing saves keep their previous resident states and cast.
+
+See [C2 population design and results](living-household-population.md) for the
+complete model, example towers, performance and inspection commands.
 
 ## Behavior and tuning
 
@@ -80,12 +90,12 @@ reading motive and capability and cannot use humanoid table-seat dining.
 The lab's assumed meals at tables remain abstract opportunities. Bed and couch
 opportunities use actual accessible footprint cells in production. All residents
 use real entity positions and the same careful movement and seating poses as the
-player. The cast uses the requested zero-based Player and Humanoid cells with
+player. The expanded cast uses zero-based Player and Humanoid cells with
 both frames and mirroring. The two Cat sheets came from the locally available
 original DawnLike v1.81 distribution, verified against its README, using cell 0
 and the existing DragonDePlatino/DawnBringer CC BY 4.0 attribution.
 
-## Initial state and performance (C1.2)
+## Initial state and historical performance (C1.2)
 
 All ten floors generate at startup, including their residents. Residents start
 at their seeded positions with their independently sampled profiles and motivation
@@ -160,10 +170,9 @@ cached furniture approaches.
 The original sampled idle fraction was 58% on 42/8, 61% on 78/1 and 44% on 14/1.
 The C1.1 time-weighted analysis confirms these fractions. Most idle time is
 spent seated and almost every idle selection has a reachable candidate below
-the utility threshold. The first pass retains the
-experimental appetite scales and the original monster generator. Playtest the
-population density, food access and off-screen/nearby resident activity before
-replacing that generator. Shared floor affordances currently model meals as
+the utility threshold. C2 retains the experimental appetite scales and the original monster
+generator. Playtest the expanded population density, food access and
+off-screen/nearby resident activity before replacing that generator. Shared floor affordances currently model meals as
 available at furnished tables, with no consumed inventory or food depletion.
 Residents know the floor's realized destinations. They do not yet have jobs with
 obligations, individualized perception, social relationships, crime reactions,

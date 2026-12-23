@@ -194,7 +194,7 @@ SDL caches a cell-to-frame map for the displayed floor. Every cell uses the same
 The renderer draws cached source atlases and uses a transparent tcod overlay
 for the interface. The comparison tests retain reference frames covering the six seed-42 views below, plus the
 entrance and furnished room of seed 78. Current fingerprints cover gameplay
-generator revision 4, including initial household positions.
+generator revision 5, including the expanded household cast and initial positions.
 
 ## Evidence from the review
 

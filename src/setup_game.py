@@ -42,9 +42,12 @@ def _fit_menu_background(columns: int, rows: int) -> NDArray[np.uint8]:
 
 
 def new_game(*, seed: int | None = None, decoration_variant: int = 0, print_seed: bool = False,
-             household_demo: int | None = None) -> Engine:
+             household_demo: int | None = None, household_floor: int | None = None) -> Engine:
     """Return a brand new game session as an Engine instance."""
-    if household_demo is not None and not 1 <= household_demo <= TOWER_STORIES:
+    if household_demo is not None and household_floor is not None:
+        raise ValueError("Choose either a demonstration or a natural household.")
+    start_floor = household_demo if household_demo is not None else household_floor
+    if start_floor is not None and not 1 <= start_floor <= TOWER_STORIES:
         raise ValueError(f"Choose a floor from 1 through {TOWER_STORIES}.")
     seeds = GenerationSeeds(choose_seed(seed), decoration_variant)
     player = copy.deepcopy(entity_factories.player)
@@ -57,7 +60,7 @@ def new_game(*, seed: int | None = None, decoration_variant: int = 0, print_seed
         map_shape=TOWER_SHAPE,
         household_demo=household_demo,
     )
-    engine.game_world.go_to_starting_level(household_demo or 1)
+    engine.game_world.go_to_starting_level(start_floor or 1)
     engine.update_fov()
 
     seed_label = seeds.label()
@@ -86,10 +89,11 @@ class MainMenu(input_handlers.BaseEventHandler):
     """Handle the main menu rendering and input."""
 
     def __init__(self, *, seed: int | None = None, decoration_variant: int = 0, household_demo: int | None = None,
-                 save_filename: str | None = None) -> None:
+                 household_floor: int | None = None, save_filename: str | None = None) -> None:
         self.seed = seed
         self.decoration_variant = decoration_variant
         self.household_demo = household_demo
+        self.household_floor = household_floor
         self.save_filename = save_filename
 
     def on_render(self, console: tcod.Console) -> None:
@@ -153,7 +157,10 @@ class MainMenu(input_handlers.BaseEventHandler):
                 return input_handlers.PopupMessage(self, f"Failed to load save:\n{exc}")
 
         elif event.sym == tcod.event.KeySym.N:
-            if self.household_demo is None:
+            if self.household_floor is not None:
+                engine = new_game(seed=self.seed, decoration_variant=self.decoration_variant, print_seed=True,
+                                  household_floor=self.household_floor)
+            elif self.household_demo is None:
                 engine = new_game(seed=self.seed, decoration_variant=self.decoration_variant, print_seed=True)
             else:
                 engine = new_game(seed=self.seed, decoration_variant=self.decoration_variant, print_seed=True,

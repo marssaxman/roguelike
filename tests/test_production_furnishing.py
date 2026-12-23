@@ -56,7 +56,7 @@ class ExposureTests(TestCase):
                           (6,2),(7,1),(13,2),(14,3)])
         self.assertEqual(room_seed(seeds,4,2),room_seed(GenerationSeeds(42,99),4,2))
         self.assertNotEqual(room_seed(seeds,4,2),room_seed(seeds,4,3))
-        self.assertEqual(GENERATOR_REVISION,4)
+        self.assertEqual(GENERATOR_REVISION,5)
 
 
 

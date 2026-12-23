@@ -4,6 +4,7 @@ from generation_seeds import GENERATOR_REVISION, GenerationSeeds, Stream
 import maze.create
 from maze.basemap import Position
 from procgen import generate_dungeon
+from household.population import HouseholdProfile, populate_households
 
 class GameWorld:
     """
@@ -16,6 +17,7 @@ class GameWorld:
     seed: int | None = None
     generator_revision: int | None = None
     decoration_variant: int = 0
+    household_profile: HouseholdProfile | None = None
 
     def __init__(
         self,
@@ -34,6 +36,7 @@ class GameWorld:
         self.seed = seeds.seed
         self.generator_revision = GENERATOR_REVISION
         self.decoration_variant = seeds.decoration_variant
+        self.household_profile = HouseholdProfile.generate(seeds)
         self.base_tower = maze.create.tower(
             shape=map_shape,
             box_size=maze.create.TOWER_BOX_SIZE,
@@ -48,6 +51,7 @@ class GameWorld:
             exterior_door=self.base_tower.exterior_door if floor == 1 else None,
             household_demo=floor == household_demo,
         ) for floor, base_map in enumerate(self.base_tower.levels, 1)]
+        populate_households(self.tower, seeds, self.household_profile, household_demo)
 
     def go_to_starting_level(self, floor: int = 1) -> None:
         self._arrive(floor, self.tower[floor - 1].entry_location)

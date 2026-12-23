@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from components.level import Level
     from components.mechanism import Mechanism
     from game_map import GameMap
+    from household.casting import ResidentIdentity
 
 T = TypeVar("T", bound="Entity")
 
@@ -87,6 +88,7 @@ class Actor(Entity):
     # Old saves have no recovery history.
     rest_ticks: int = 0
     peaceful: bool = False
+    household_identity: ResidentIdentity | None = None
 
     def __init__(
         self,

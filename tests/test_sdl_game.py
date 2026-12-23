@@ -86,12 +86,12 @@ class SDLGameTests(TestCase):
         self.assertEqual(sha256(pixels.tobytes()).hexdigest(), digest)
 
     def test_reference_views(self) -> None:
-        # Generator revision 4 shows residents at their initial generated positions.
+        # Generator revision 5 expands the household cast and initial population.
         digests = {
-            "42 floor 1": "31f827ba605639b97e45fa64a9f2f27d24a5bec4c380fca9b5849007adc3c2ca",
-            "42 inventory 1": "db225bb237b4218dd9a579992728aedfce7573d68af4bc6083debb92d013d046",
-            "42 floor 8": "cb666f5fc24ca92034736dfafc52e6596d909a3de08d51beab7dd8d681dbdc1f",
-            "42 inventory 8": "5a667ba1d91d23a2067d98e1d4ee0c6ed2d833cdb37264aa53d08d7e204e358e",
+            "42 floor 1": "c9b2ddb83c7a49c229ddaafd7f190b0799d711d8a61efe5848f63d7aa72276c8",
+            "42 inventory 1": "dc7562d189c33498adf9eb1059f1aa8daa78bcc3fc63f78e84731b6c3cc4dea7",
+            "42 floor 8": "66214b014b7610ed54e3636e74a3fc14a843ccaa56d1327b17cce841ab5f7295",
+            "42 inventory 8": "a13071a2c87d2b0b2b58911e2569e1f621f689bf08acdd6a0cefa350fedb6acf",
             "42 floor 9": "6a31acea5048783d44e0a13e8c11fe9547d5ca1521c4e4e100a7346954cc6a03",
             "42 floor 10": "9b877bdc5524d02783af91c256afd1333678eecf1d5240d4b5169435196c599a",
             "78 entrance": "beaaa16333ab2cf3c1714e761f400ac36add88f80a9757de991437903eb92850",
@@ -104,10 +104,10 @@ class SDLGameTests(TestCase):
     def test_modal_panels_composite_over_the_map(self) -> None:
         engine = new_game(seed=42)
         for handler_type, digest in (
-            (CharacterScreenEventHandler, "0b6cc0d4f9eb9a7ec1ab1d25fa8f6573f241a3c3fcdf45dca09d5de45b57f4e0"),
-            (LevelUpEventHandler, "1ef608cdd76c92005e2b9e7808bbddf3d36e2f7ea432e39b1803bac51757a951"),
+            (CharacterScreenEventHandler, "e05d3bfdad9babf418cded0bbacaa7f836564182fba56ce0f1e560e439971f79"),
+            (LevelUpEventHandler, "bb9eb38deb4ee9ba7ffca7c5ad05a26e7d35241195cb59e861d635cb1e509e90"),
             (HistoryViewer, "d35d778d48844fd267fe5ff9eff04e2773c582a096fb4c479332dff4a0687c6d"),
-            (GameOverEventHandler, "74f9f849785b8023693a06fc78d1a2379493e2a0f6019cc16a477fbd018b3423"),
+            (GameOverEventHandler, "3c99ef33b99a7d1f28498ef795dbeb734c5588d4ac5816cd7eababceb7b51b22"),
         ):
             with self.subTest(handler=handler_type.__name__):
                 self.assert_reference_frame(handler_type(engine), digest)

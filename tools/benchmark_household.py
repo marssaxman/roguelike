@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 
 import maze.create
 import procgen
+import game_world
 from actions import WaitAction
 from engine import RunOutcome
 from game_map import GameMap
@@ -53,7 +54,7 @@ def trial(seed: int, turns: int, demo_floor: int | None = None) -> dict:
         for module, attr, name in ((maze.create, 'tower', 'geometry'),
                                    (procgen, 'furnish_floor', 'furnishing'),
                                    (procgen, 'build_environment', 'environment'),
-                                   (procgen, 'populate_household', 'population'),
+                                   (game_world, 'populate_households', 'population'),
                                    (HouseholdAI, 'choose', 'decision')):
             stack.enter_context(patch.object(module, attr, timed(name, getattr(module, attr))))
         start = perf_counter()

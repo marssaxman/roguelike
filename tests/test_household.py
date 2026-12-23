@@ -18,7 +18,10 @@ from game_map import GameMap
 from household.ai import HouseholdAI
 from household.environment import Environment, Opportunity, Routes, environment, legal_approaches
 from household.motivation import Activity, Capability, CAT, CAT_PERSONALITY, HUMANOID, Need, PROFILES, NEED_SCALE
-from household.population import CAST, HOUSE_CAT, create_resident
+from household.casting import CAST, HOUSE_CAT, APPEARANCES_BY_ROLE, Category, Role, cast_role
+from household.population import (HouseholdProfile, ResidentialSpace, allocate_cats, create_resident,
+                                  populate_floor, residential_space, MAX_HUMANOIDS, MAX_CATS_PER_FLOOR)
+from generation_seeds import GenerationSeeds
 from maze.basemap import BaseMap, Tile
 from savegame import load_game
 from setup_game import new_game
@@ -30,9 +33,9 @@ def controller(actor: object) -> HouseholdAI:
     return ai
 
 
-def resident_state(floor: GameMap) -> list[object]:
+def resident_state(floor: GameMap) -> list[tuple[object, ...]]:
     return [(a.schedule_id, a.name, (a.x, a.y), a.next_ready - floor.clock_time,
-             a.appearance.sprite, a.appearance.facing, a.appearance.tint,
+             a.appearance.sprite, a.appearance.facing, a.appearance.tint, a.household_identity,
              deepcopy({key: value for key, value in vars(ai).items() if key != 'entity'}))
             for a in floor.actors if isinstance((ai := a.ai), HouseholdAI)]
 
@@ -62,7 +65,7 @@ class HouseholdTests(TestCase):
         return floor
 
     def resident(self, *, cat: bool = False, position: tuple[int, int] = (2, 3)) -> HouseholdAI:
-        return controller(create_resident(self.floor, position, HOUSE_CAT if cat else CAST[0],
+        return controller(create_resident(self.floor, position, (HOUSE_CAT if cat else CAST[0]).roles[0], HOUSE_CAT if cat else CAST[0],
                                           CAT if cat else HUMANOID, CAT_PERSONALITY if cat else PROFILES[0], self.rng))
 
     def wait(self, count: int) -> None:
@@ -222,6 +225,79 @@ class HouseholdTests(TestCase):
         self.assertEqual(ai.age, 500)
         self.assertEqual(ai.levels[Need.HUNGER], growth * 500)
 
+    def test_profile_weights_and_cat_allocation(self) -> None:
+        profile = HouseholdProfile.generate(GenerationSeeds(42))
+        self.assertEqual(profile, HouseholdProfile.generate(GenerationSeeds(42, decoration_variant=9)))
+        self.assertNotEqual(profile, HouseholdProfile.generate(GenerationSeeds(78)))
+        neutral = HouseholdProfile(.5, .5, .5, .5, .5, .5)
+        lower, upper = neutral.category_weights(1), neutral.category_weights(9)
+        self.assertGreater(lower[1], upper[1])
+        self.assertGreater(upper[5], lower[5])
+        self.assertGreater(upper[7], lower[7])
+        self.assertEqual(HouseholdProfile(.5, .5, .5, .5, .5, 0.).desired_cats, 0)
+        self.assertEqual(HouseholdProfile(.5, .5, .5, .5, .5, 1.).desired_cats, 12)
+        spaces = {1: ResidentialSpace(1000, [(i, 0) for i in range(20)], [1.] * 20),
+                  2: ResidentialSpace(100, [(i, 0) for i in range(5)], [1.] * 5),
+                  3: ResidentialSpace(500, [(i, 0) for i in range(3)], [1.] * 3)}
+        counts = allocate_cats(spaces, {1: 12, 2: 1, 3: 2}, 12, self.rng)
+        self.assertEqual(counts, {1: 4, 2: 0, 3: 1})
+
+    def test_occupation_and_appearance_have_multiple_compatible_choices(self) -> None:
+        self.assertTrue(all(APPEARANCES_BY_ROLE[role] for role in Role))
+        self.assertGreater(len({a.species for a in APPEARANCES_BY_ROLE[Role.GUEST]}), 2)
+        self.assertGreater(len({a.species for a in APPEARANCES_BY_ROLE[Role.COOK]}), 1)
+        choices = {cast_role(Category.DOMESTIC, self.rng, set(), {}) for _ in range(100)}
+        self.assertGreater(len({role for role, _ in choices}), 1)
+        self.assertGreater(len({appearance for role, appearance in choices if role == Role.VALET}), 1)
+        used: set[SpriteId] = set()
+        counts: dict[Role, int] = {}
+        for _ in range(10):
+            _, appearance = cast_role(Category.DOMESTIC, self.rng, used, counts)
+            self.assertIn(appearance.sprite, used)
+        self.assertEqual(len(used), 10)
+
+    def test_casting_does_not_shift_individual_personality_or_placement_streams(self) -> None:
+        points = [(2, 3), (2, 4), (2, 5)]
+        seeds = GenerationSeeds(42)
+        samples = []
+        for role, appearance in ((Role.BUTLER, CAST[0]), (Role.COOK, CAST[1])):
+            with patch("household.population.cast_role", return_value=(role, appearance)):
+                populate_floor(self.floor, 1, ResidentialSpace(40, points.copy(), [1.] * 3),
+                               [Category.DOMESTIC] * 3, 0, seeds)
+            residents = [a for a in self.floor.actors if isinstance(a.ai, HouseholdAI)]
+            samples.append([(controller(a).position, controller(a).personality, controller(a).appetites,
+                             controller(a).levels) for a in residents])
+            self.floor.entities.difference_update(residents)
+        self.assertEqual(samples[0], samples[1])
+
+    def test_initial_placement_rejects_a_cell_that_disconnects_floor_space(self) -> None:
+        tiles = np.full((7, 5), Tile.WALL, dtype=object)
+        tiles[:3, 1:4] = Tile.FLOOR
+        tiles[4:, 1:4] = Tile.FLOOR
+        tiles[3, 2] = Tile.FLOOR
+        base = BaseMap(tiles, [], [])
+        base.entry = (1, 2)
+        floor = GameMap(self.engine, base)
+        space = ResidentialSpace(19, [(3, 2), (5, 1)], [10000., 1.])
+        populate_floor(floor, 1, space, [Category.DOMESTIC], 0, GenerationSeeds(42))
+        self.assertEqual([(a.x, a.y) for a in floor.actors], [(5, 1)])
+
+    def test_extended_appearances_use_the_same_ai_with_independent_profiles(self) -> None:
+        for appearance in CAST:
+            role = appearance.roles[0]
+            first = create_resident(self.floor, (2, 3), role, appearance, HUMANOID, PROFILES[0],
+                                    np.random.default_rng(19))
+            second = create_resident(self.floor, (2, 4), role, appearance, HUMANOID, PROFILES[1],
+                                     np.random.default_rng(19))
+            self.assertEqual(controller(first).personality, PROFILES[0])
+            self.assertEqual(controller(second).personality, PROFILES[1])
+            self.wait(1)
+            self.assertTrue(controller(first).decisions)
+            self.assertTrue(controller(second).decisions)
+            self.floor.entities.remove(first)
+            self.floor.entities.remove(second)
+
+
 class GeneratedHouseholdTests(TestCase):
     def test_first_visits_and_returns_preserve_state_after_save(self) -> None:
         for seed, demo in ((42, 8), (78, None)):
@@ -280,16 +356,28 @@ class GeneratedHouseholdTests(TestCase):
         self.assertEqual([resident_state(f) for f in first.game_world.tower],
                          [resident_state(f) for f in second.game_world.tower])
         self.assertEqual(first.time, 0)
+        self.assertEqual(first.game_world.household_profile, second.game_world.household_profile)
         actors = [a for a in first.game_map.actors if isinstance(a.ai, HouseholdAI)]
         self.assertEqual(len(actors), 9)
         self.assertTrue(any(a.appearance.sprite is SpriteId.CAT for a in actors))
         for floor in first.game_world.tower:
             occupants = [(a.x, a.y) for a in floor.actors]
             self.assertEqual(len(occupants), len(set(occupants)))
+            residents = {a for a in floor.actors if isinstance(a.ai, HouseholdAI)}
+            with patch.object(floor, "entities", floor.entities - residents):
+                space = residential_space(floor)
+            self.assertTrue({(a.x, a.y) for a in residents} <= set(space.points))
+            self.assertLessEqual(sum(a.appearance.sprite != SpriteId.CAT for a in residents), MAX_HUMANOIDS)
+            self.assertLessEqual(sum(a.appearance.sprite == SpriteId.CAT for a in residents), MAX_CATS_PER_FLOOR)
             for actor in floor.actors:
                 if not isinstance(actor.ai, HouseholdAI):
                     continue
                 ai = actor.ai
+                identity = actor.household_identity
+                assert identity is not None
+                self.assertEqual(identity.name, actor.name)
+                self.assertTrue(any(a.sprite == actor.appearance.sprite and a.species == identity.species
+                                    for a in APPEARANCES_BY_ROLE[identity.role]))
                 self.assertTrue(floor.walkable[ai.position])
                 self.assertNotIn(ai.position, (floor.entry_location, floor.exit_location))
                 self.assertEqual(ai.room, environment(floor).room_at[ai.position])
@@ -301,7 +389,17 @@ class GeneratedHouseholdTests(TestCase):
                 self.assertIsNone(ai.goal)
                 self.assertFalse(ai.path)
                 self.assertFalse(ai.decisions)
-        with patch("procgen.populate_household"), patch("procgen.build_environment", return_value=None):
+        natural = new_game(seed=42, household_floor=8)
+        self.assertEqual(natural.game_world.current_floor, 8)
+        self.assertEqual(natural.game_world.household_profile, first.game_world.household_profile)
+        assert natural.game_world.household_profile is not None
+        self.assertEqual(sum(a.appearance.sprite == SpriteId.CAT for f in natural.game_world.tower for a in f.actors),
+                         natural.game_world.household_profile.desired_cats)
+        for i, (demo_floor, natural_floor) in enumerate(zip(first.game_world.tower, natural.game_world.tower), 1):
+            if i != 8:
+                self.assertEqual([row[1:] for row in resident_state(demo_floor)],
+                                 [row[1:] for row in resident_state(natural_floor)])
+        with patch("game_world.populate_households"), patch("procgen.build_environment", return_value=None):
             baseline = new_game(seed=42)
         def monsters(floor: GameMap) -> list[tuple[str, int, int, int]]:
             return [(a.name, a.x, a.y, a.fighter.hp) for a in floor.actors
@@ -314,7 +412,9 @@ class GeneratedHouseholdTests(TestCase):
             path = Path(tmp) / 'demo.sav'
             first.save_as(path)
             restored = load_game(path)
-            self.assertEqual(resident_state(restored.game_map), resident_state(first.game_map))
+            self.assertEqual(restored.game_world.household_profile, first.game_world.household_profile)
+            self.assertEqual([resident_state(f) for f in restored.game_world.tower],
+                             [resident_state(f) for f in first.game_world.tower])
             self.assertEqual(environment(restored.game_map), environment(first.game_map))
             self.assertEqual(environment(restored.game_world.tower[0]), environment(first.game_world.tower[0]))
             for engine in (first, restored):
@@ -327,8 +427,12 @@ class GeneratedHouseholdTests(TestCase):
             self.assertTrue(any(controller(a).decisions for a in actors))
 
     def test_cast_sprites_have_two_visible_frames_and_mirroring(self) -> None:
+        hostile_sprites = (SpriteId.PLAYER, SpriteId.ORC, SpriteId.TROLL, SpriteId.RAT, SpriteId.ARCHER,
+                           SpriteId.WIZARD, SpriteId.HELPER, SpriteId.ARMORED_RAT, SpriteId.SOLDIER, SpriteId.GIANT)
+        hostile_frames = {frame for key in hostile_sprites for frame in BUNDLED.sprite(key).frames}
         for role in (*CAST, HOUSE_CAT):
             sprite = BUNDLED.sprite(role.sprite)
+            self.assertTrue(hostile_frames.isdisjoint(sprite.frames))
             self.assertTrue(sprite.mirror_right)
             self.assertEqual(len(sprite.frames), 2)
             for frame in sprite.frames:

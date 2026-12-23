@@ -32,7 +32,8 @@ def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
 
 
 def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtPack = BUNDLED,
-         household_demo: int | None = None, household_debug: bool = False) -> None:
+         household_demo: int | None = None, household_debug: bool = False,
+         household_floor: int | None = None) -> None:
     # SDL emits routine driver and application details during startup.
     lib.SDL_SetLogPriorities(lib.SDL_LOG_PRIORITY_WARN)
 
@@ -43,9 +44,9 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
     config_path = preferences_path()
     preferences = DisplayPreferences.load(config_path)
     tileset = graphics.build_ui_tileset()
-    save_filename = HOUSEHOLD_DEMO_SAVE_FILENAME if household_demo is not None else SAVE_FILENAME
+    save_filename = HOUSEHOLD_DEMO_SAVE_FILENAME if household_demo is not None or household_floor is not None else SAVE_FILENAME
     menu = setup_game.MainMenu(seed=seed, decoration_variant=decoration_variant, household_demo=household_demo,
-                               save_filename=save_filename)
+                               household_floor=household_floor, save_filename=save_filename)
     handler: input_handlers.BaseEventHandler = menu
 
     # create a terminal window to put the game interface in
@@ -185,9 +186,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--seed", type=parse_seed, help="reuse a 32-bit tower seed for new games")
     parser.add_argument("--decoration-variant", type=nonnegative_int, default=0, help="vary a new tower's decoration")
-    parser.add_argument("--household-demo", type=int, choices=range(1, 11), metavar="FLOOR",
+    household = parser.add_mutually_exclusive_group()
+    household.add_argument("--household-demo", type=int, choices=range(1, 11), metavar="FLOOR",
                         help="start on a selected floor with a demonstration household")
+    household.add_argument("--household-floor", type=int, choices=range(1, 11), metavar="FLOOR",
+                           help="start on a selected floor with its naturally generated population")
     parser.add_argument("--household-debug", action="store_true", help="F9 prints resident decisions to the terminal")
     args = parser.parse_args()
     main(seed=args.seed, decoration_variant=args.decoration_variant, household_demo=args.household_demo,
-         household_debug=args.household_debug or args.household_demo is not None)
+         household_floor=args.household_floor,
+         household_debug=args.household_debug or args.household_demo is not None or args.household_floor is not None)

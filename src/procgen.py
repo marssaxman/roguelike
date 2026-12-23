@@ -11,7 +11,6 @@ from generation_seeds import GenerationSeeds, Stream
 from floor_analysis import FloorAnalysis, analyze_floor
 from furnishing import furnish_floor
 from household.environment import build_environment
-from household.population import populate_household
 from maze import basemap
 from room_plans import RoomStyle
 
@@ -231,6 +230,5 @@ def generate_dungeon(
     )
     if base_map.exit is not None or household_demo:
         dungeon.household_environment = build_environment(dungeon, furnished)
-        populate_household(dungeon, seeds.rng(Stream.HOUSEHOLD, floor=floor), demo=household_demo)
 
     return dungeon
