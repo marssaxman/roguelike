@@ -213,9 +213,9 @@ class ControlsScreen(input_handlers.BaseEventHandler):
     SECTIONS = (
         ("Movement", (*_movement_reference(),
             "Bump foes to attack, pass residents, use doors/stairs.",
-            "Shift + direction: move carefully or climb furniture.",
-            "Ctrl + direction: deliberately attack adjacent creature.",
-            "A: target an attack. Enter/click confirms, Esc cancels.",
+            "Shift + direction: move carefully or climb.",
+            "Ctrl + direction: attack adjacent creature.",
+            "A: target an attack.",
         )),
         ("Waiting and resting", (
             "Period / keypad 5 / Clear: wait one turn.",
