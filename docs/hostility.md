@@ -36,7 +36,8 @@ four-point bow damage and melee behavior remain as in the original game.
 Acquiring or clearing hostility does not change readiness or the clock.
 A target must still be living, present on the same floor and hostile from
 the attacker's perspective to be pursued. If sight is lost, the remaining
-previously established path can be followed. When the path runs out or the
+previously established path can be followed. Physical doors can be opened
+along that route while the movement waypoint remains pending. When the path runs out or the
 target is invalid, the active intention is released. A visible target with
 no applicable combat action allows an ordinary activity.
 
@@ -150,11 +151,11 @@ To provoke the archer through ordinary gameplay, start a fresh demonstration.
    This produces the identical first attack and reaction. A left click on the
    archer in attack targeting also works.
 4. To see hostility persist after sight is lost, following the first attack
-   leave the archer alive and move Page Down six times (southeast), then Right
-   twice across the doorway at (28, 14). At (29, 14) the archer abandons combat
-   and begins walking. Press Page Down, Down, Home twice (northwest) to return
-   through the doorway. The archer reacquires the player at (28, 14), with no
-   further provocation.
+   leave the archer alive and press Page Down seven times (southeast), then
+   Shift-Right twice to enter and close the door at (28, 14) behind you. At
+   (29, 14) the archer abandons combat and begins walking. Press Page Down,
+   Down, Home twice (northwest) to return toward the doorway. The archer
+   reacquires the player without further provocation. See [Interior doors](doors.md).
 
 The demo chooses a dining seat with a short walking approach near the arrival
 point. F8 remains a development-only toggle. Clearing it also clears the player's

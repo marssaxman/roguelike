@@ -47,11 +47,11 @@ coordinate system. No new scheduling loop or periodic decay is necessary.
 
 ## Warnings
 
-A warning is a 100-tick `WarnAction`. A bounded cardinal flood reaches eight
-steps through traversable terrain. Furniture is ignored for sound, and current
-traversable doors carry sound even though they obstruct sight. Future door
-states can use the same terrain connectivity. Only eligible listeners within
-that flood can learn the report. The scheduler awards no immediate turn or
+A warning is a 100-tick `WarnAction`. A bounded cardinal weighted search
+uses a budget of eight. Floor, furniture and open doorways cost one unit;
+closed doors cost four units and solid walls are impassable. The search
+considers cheaper routes around obstacles. Only eligible listeners within
+that hearing neighborhood can learn the report. See [Interior doors](doors.md). The scheduler awards no immediate turn or
 changes to recovery when someone receives information. The sender checks for
 useful recipients before attempting the action, using recipients' knowledge to
 avoid repeated identical shouts. The sender retains its own report and can
@@ -140,7 +140,8 @@ Press N then Enter to start a fresh run. This uses the ordinary generated
 eighth-floor terrain, station and furnishings. The demo isolates two ordinary
 humanoids and the neutral armed guard, placing the diners near an accessible
 meal and the guard at the actual post. Hunger and duty start high to make the
-initial choices easy to observe. The ordinary chooser and scheduler determine
+initial choices easy to observe. The dining-side door at (28, 14) begins
+open to keep the warning and investigation observable. The ordinary chooser and scheduler determine
 every subsequent action.
 
 1. Wait twice with the period key. The Valet is eating at (27, 8), the House
@@ -153,14 +154,15 @@ every subsequent action.
    target and scores, and combat investigation. The guard begins outside sight
    and hearing range. The warning takes time and the guard investigates the
    attack's location.
-4. Alternatively, immediately after the first punch follow the fleeing witness
-   part of the way, then hide in the side room at (24, 17). Starting at (27, 9),
-   use the following ordinary movement sequence. End, PageDown, End, Down,
-   PageDown, Right, PageDown twice, End, PageDown, End, Down three times, End,
-   Home twice, Up twice, PageUp, Home, Left twice. Wait there.
-   The witness warns the Archer around tick 2,750, and the Archer investigates
-   (27, 9) and gives up around tick 5,900 without ever seeing the player.
-   The alarm expires at tick 6,200. The Archer remains hostile.
+4. Alternatively, after the first punch hide in the side room at (24, 17).
+   Starting at (27, 9), use End, Page Down, End, Down, Page Down, Right,
+   Page Down twice, End, Page Down, End, Down three times, End, Home twice.
+   At (26, 21), use Shift-Up twice to open and enter the door at (26, 20),
+   then move off and close it behind you at (26, 19). Continue Page Up,
+   Home, Left twice to (24, 17). Wait there. The guard investigates the
+   original report and the closed side-room door conceals the burglar
+   during that investigation. Hostility persists after expiry.
+
 
 The demo uses `witness-demo.sav`, with no debug toggle required. The earlier
 household and hostility demo commands and F8/F9 controls remain available.

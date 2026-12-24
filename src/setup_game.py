@@ -247,10 +247,10 @@ class ControlsScreen(input_handlers.BaseEventHandler):
 
         y = 3
         for heading, lines in self.SECTIONS:
-            console.print(3, y, heading, fg=color.menu_title)
+            console.print(2, y, heading, fg=color.menu_title)
             y += 1
             for line in lines:
-                console.print(3, y, line, fg=color.menu_text)
+                console.print(2, y, line, fg=color.menu_text)
                 y += 1
             y += 1
 

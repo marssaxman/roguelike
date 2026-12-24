@@ -24,6 +24,7 @@ class MaterialTile:
 class TerrainCell:
     base: MaterialTile
     right: MaterialTile | None = None
+    # Orientation of an architectural door opening. Its fixture supplies live artwork.
     door: SpriteId | None = None
 
 
@@ -31,7 +32,7 @@ Terrain = dict[Position, TerrainCell]
 
 
 def paint_terrain(base_map: BaseMap, room_styles: dict[int, RoomStyle]) -> Terrain:
-    """Describe each cell's material, optional right half, and door overlay."""
+    """Describe each cell's material, optional right half, and door orientation."""
     terrain: Terrain = {}
     room_grid = _paint_floors(base_map, terrain, room_styles)
     _paint_doors(base_map, room_grid, terrain, room_styles)
@@ -72,7 +73,7 @@ def _paint_doors(
         if doorway is None:
             continue
         x, y = doorway
-        closed = base_map.tiles[x, y] == Tile.DOOR
+        has_door = base_map.tiles[x, y] == Tile.DOOR
         if base_map.tiles[x, y - 1] == Tile.WALL:
             assert base_map.tiles[x, y + 1] == Tile.WALL
             assert base_map.tiles[x - 1, y] != Tile.WALL
@@ -80,14 +81,14 @@ def _paint_doors(
             neighbors = Neighbors.WEST | Neighbors.EAST
             left = MaterialTile(styles[room_grid[x - 1, y]].floor, neighbors)
             right = MaterialTile(styles[room_grid[x + 1, y]].floor, neighbors)
-            terrain[x, y] = TerrainCell(left, right, SpriteId.DOOR_VERTICAL if closed else None)
+            terrain[x, y] = TerrainCell(left, right, SpriteId.DOOR_VERTICAL if has_door else None)
         elif base_map.tiles[x - 1, y] == Tile.WALL:
             assert base_map.tiles[x + 1, y] == Tile.WALL
             assert base_map.tiles[x, y - 1] != Tile.WALL
             assert base_map.tiles[x, y + 1] != Tile.WALL
             neighbors = Neighbors.NORTH | Neighbors.SOUTH
             lower = MaterialTile(styles[room_grid[x, y + 1]].floor, neighbors)
-            terrain[x, y] = TerrainCell(lower, door=SpriteId.DOOR_HORIZONTAL if closed else None)
+            terrain[x, y] = TerrainCell(lower, door=SpriteId.DOOR_HORIZONTAL if has_door else None)
 
 
 def _paint_walls(

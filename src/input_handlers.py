@@ -470,7 +470,12 @@ class AttackTargetingHandler(SelectIndexHandler):
         super().on_render(console)
         error = self.attack_error(self.engine.mouse_location)
         y = console.height - HUD_HEIGHT
-        console.print(0, y, "Attack: " + (error or "In reach"), fg=self.cursor_color)
+        door = self.engine.game_map.door_at.get(self.engine.mouse_location)
+        actor = self.engine.game_map.get_actor_at_location(*self.engine.mouse_location)
+        operation = "Attack"
+        if door is not None and actor is None and error is None:
+            operation = "Close door" if door.is_open else "Open door"
+        console.print(0, y, operation + ": " + (error or "In reach"), fg=self.cursor_color)
         console.print(0, y + 1, "Enter/click or Esc")
 
     def on_index_selected(self, map_loc: tuple[int, int]) -> Action:

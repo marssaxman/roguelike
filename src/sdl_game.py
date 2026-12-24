@@ -13,7 +13,7 @@ from tcod.render import SDLConsoleRender, SDLTilesetAtlas
 from tcod.sdl.render import BlendMode, LogicalPresentation, Renderer, RendererFlip, ScaleMode, Texture
 from tcod.tileset import Tileset
 
-from art_ids import FloorMaterial
+from art_ids import FloorMaterial, SpriteId
 from art_pack import ArtPack, BUNDLED, COOZ, Frame, Sheet, load_atlas
 import color
 from game_map import GameMap, MapViewport
@@ -185,9 +185,15 @@ class SDLGame:
                 self._draw_material(cell.base, pixel_x, pixel_y, tint, 0 if cell.right is not None else None)
                 if cell.right is not None:
                     self._draw_material(cell.right, pixel_x, pixel_y, tint, 1)
-                if cell.door is not None:
-                    source = self._pack.sprite(cell.door).frames[0]
-                    self._draw_source(source, pixel_x, pixel_y, tint)
+                door = game_map.door_at.get((x, y))
+                if door is not None:
+                    sprite_id = door.parent.appearance.sprite
+                    is_open = door.is_open if visible else (x, y) in game_map.remembered_open_doors
+                    if is_open:
+                        sprite_id = (SpriteId.DOOR_VERTICAL_OPEN if sprite_id is SpriteId.DOOR_VERTICAL
+                                     else SpriteId.DOOR_HORIZONTAL_OPEN)
+                    sprite = self._pack.sprite(sprite_id)
+                    self._draw_source(sprite.frames[0], pixel_x, pixel_y, tint, angle=sprite.angle)
 
     def _draw_furniture(self, game_map: GameMap, layout: MapPresentation) -> None:
         for (x, y), frame in self._furniture.items():

@@ -67,4 +67,12 @@ def configure_demo(engine: Engine) -> None:
         ai.room = 0
         ai.last_visits.clear()
         ai.observe_room()
+    # Let the dining-room approach start open so the messenger reaches the
+    # guard before settling in the narrow protection approach. Other doors
+    # retain their ordinary initial state and all subsequent actions are live.
+    assert guard.ai is not None
+    path = guard.ai.get_path_to(*approach)
+    approach_doors = [floor.door_at[point] for point in path if point in floor.door_at]
+    if approach_doors:
+        approach_doors[-1].set_open(True, refresh=False)
     engine.update_fov()

@@ -11,7 +11,7 @@ scheduler.
 | Gameplay command | Keys |
 | --- | --- |
 | Ordinary move/bump | Arrows, Home/End/PageUp/PageDown, keypad directions, H/J/K/L/Y/U/B/N |
-| Careful move/clamber | Shift + any of those directions |
+| Careful move/clamber, open or close a door in passing | Shift + any of those directions |
 | Dismount to clear floor | Ordinary or careful direction through an accessible edge |
 | Single ordinary wait | Period, keypad 5, Clear |
 | Extended rest/wait | Shift-period (greater-than), Shift-keypad 5, Shift-Clear |
@@ -81,7 +81,9 @@ action once. Acting at tick 0 and taking a 250-tick table step gives an
 ordinary-speed enemy ready at tick 0 actions at ticks 0, 100 and 200.
 Player and NPC capability hooks and existing combat durations continue to
 apply. Careful movement currently changes physical access and action time.
-The Witness adds local audible warnings through terrain connectivity. Sneaking
+The Witness adds local audible warnings through terrain connectivity.
+[Interior doors](doors.md) add a 50-tick surcharge for each door operation
+during careful movement, retaining the physical furniture step cost. Sneaking
 and sound from ordinary movement remain future gameplay features.
 
 When pursuit or following involves furniture, the AI searches for a legal
@@ -91,7 +93,8 @@ If that fails, it can deliberately clamber through eligible furniture with
 the same costs as the player. The search accounts for actual blocking entities
 and stops at a legal adjacent position. Melee contact involving furniture
 uses cardinal accessible edges, including contact within a single footprint.
-The ordinary floor-to-floor tcod pathfinder and melee range remain in use
+The ordinary floor-to-floor tcod pathfinder uses actor-local door costs,
+and melee range remains in use
 for ordinary encounters. Steps must be adjacent, so a stale path cannot
 jump over a failed step.
 

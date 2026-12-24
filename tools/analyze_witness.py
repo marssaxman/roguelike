@@ -121,7 +121,8 @@ def trial(seed: int, floor_number: int, *, demonstration: bool, provoke: bool, t
                 path = routes.path((24, 17), route[1]) if route is not None else []
                 if path:
                     dx, dy = path[0][0]-player.x, path[0][1]-player.y
-                    action = MovementAction(player, dx, dy, careful=path[0] in floor.furniture_at)
+                    action = MovementAction(player, dx, dy, careful=path[0] in floor.furniture_at
+                                            or path[0] == (26, 20) or (player.x, player.y) == (26, 20))
             if not engine.perform_player_action(action):
                 engine.perform_player_action(WaitAction(player))
             elapsed = floor.local_time - started

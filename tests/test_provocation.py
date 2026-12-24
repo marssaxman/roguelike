@@ -302,8 +302,10 @@ class DeliberateDemoTests(TestCase):
                 if targeting:
                     # The adjoining room breaks sight. Return without another attack.
                     assert archer.combat is not None
-                    for key in (*([KeySym.PAGEDOWN]*6), KeySym.RIGHT, KeySym.RIGHT):
+                    for key in [KeySym.PAGEDOWN]*7:
                         handler = press(handler, key)
+                    for _ in range(2):
+                        handler = press(handler, KeySym.RIGHT, Modifier.SHIFT)
                     self.assertEqual((engine.player.x, engine.player.y), (29, 14))
                     self.assertIsNone(archer.combat.target)
                     self.assertTrue(archer.hostile_toward(engine.player))

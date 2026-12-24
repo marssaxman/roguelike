@@ -14,6 +14,7 @@ from furnishing.activities import room_affordances
 from furnishing.model import prepare_floor
 from furnishing.geometry import nearby_steps
 import furniture_movement as physical
+from doors import route_cost, blocking_for_routes, DOOR_OPERATION_TICKS
 from household.motivation import Activity, Capability
 from maze.basemap import Position
 
@@ -142,9 +143,9 @@ class Routes:
         self.floor = floor = actor.gamemap
         self.origin = actor.x, actor.y
         self.furniture_approaches = environment(floor).furniture_approaches
-        self.blocked = {(e.x, e.y) for e in floor.entities if e.blocks_movement and e is not actor}
+        self.blocked = blocking_for_routes(actor)
         self.blocked.update(p for p in (floor.entry_location, floor.exit_location) if p is not None and p != self.origin)
-        cost = np.array(floor.walkable, dtype=np.int8)
+        cost = route_cost(actor)
         for point in self.blocked:
             cost[point] = 0
         ordinary = actor.action_duration(ORDINARY_ACTION_TICKS)
@@ -156,7 +157,9 @@ class Routes:
                 if floor.in_bounds(*point) and cost[point]:
                     ticks = physical.step_ticks(floor, self.origin, point, careful=False, ordinary_ticks=ORDINARY_ACTION_TICKS)
                     if ticks is not None:
-                        self.finder.add_root(point, actor.action_duration(ticks))
+                        extra = DOOR_OPERATION_TICKS if cost[point] == 2 else 0
+                        opening = actor.action_duration(extra) if extra else 0
+                        self.finder.add_root(point, actor.action_duration(ticks) + opening)
         self.finder.resolve()
         self.distances = self.finder.distance
         self.approaches: dict[Position, tuple[int, Position] | None] = {}

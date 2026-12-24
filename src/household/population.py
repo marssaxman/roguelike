@@ -122,6 +122,7 @@ def create_resident(floor: GameMap, position: Position, role: Role, appearance: 
     actor = Actor(name=identity.name, appearance=Appearance(appearance.sprite), ai_cls=HouseholdAI,
                   equipment=Equipment(), fighter=Fighter(hp=10, base_defense=0, base_power=0),
                   inventory=Inventory(capacity=0), level=Level(xp_given=0),
+                  can_operate_doors=characteristics is not CAT,
                   protected=True, can_report=Capability.WARN in characteristics.capabilities)
     actor.household_identity = identity
     if characteristics is CAT:

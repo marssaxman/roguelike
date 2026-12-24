@@ -1,13 +1,14 @@
 """Local reports of player aggression and the ordinary action of warning others."""
 from __future__ import annotations
 
-from collections import deque
+from heapq import heappop, heappush
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from actions import Action, ORDINARY_ACTION_TICKS
 import color
 from exceptions import Impossible
+from doors import CLOSED_DOOR_SOUND_COST
 from perception import sight_field
 
 if TYPE_CHECKING:
@@ -73,18 +74,23 @@ def report_aggression(attacker: Actor | None, victim: Actor) -> None:
 
 
 def hearing_cells(floor: GameMap, origin: Position) -> set[Position]:
-    """Bounded cardinal flood through traversable terrain, ignoring furnishings."""
-    reached = {origin}
-    queue = deque([(origin, 0)])
+    """Bounded weighted cardinal search through architecture, ignoring furniture."""
+    reached = {origin: 0}
+    queue = [(0, origin)]
     while queue:
-        (x, y), distance = queue.popleft()
-        if distance == HEARING_RANGE:
+        distance, (x, y) = heappop(queue)
+        if distance != reached[x, y] or distance == HEARING_RANGE:
             continue
         for point in ((x-1, y), (x+1, y), (x, y-1), (x, y+1)):
-            if point not in reached and floor.in_bounds(*point) and floor.terrain_walkable[point]:
-                reached.add(point)
-                queue.append((point, distance + 1))
-    return reached
+            if not floor.in_bounds(*point) or not floor.terrain_walkable[point]:
+                continue
+            door = floor.door_at.get(point)
+            cost = CLOSED_DOOR_SOUND_COST if door is not None and not door.is_open else 1
+            total = distance + cost
+            if total <= HEARING_RANGE and total < reached.get(point, HEARING_RANGE + 1):
+                reached[point] = total
+                heappush(queue, (total, point))
+    return set(reached)
 
 
 def listeners(speaker: Actor, report: Alarm, heard: set[Position]) -> list[Actor]:

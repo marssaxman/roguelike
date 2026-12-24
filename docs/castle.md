@@ -8,8 +8,9 @@ the scullery. A burglar might prefer the scullery.
 The generator already produces a connected tower, and the first-floor
 prototype can pick a kitchen and an adjacent pantry and fit fixtures against
 their walls. The next goal is a furnished tower worth exploring on its own.
-Use generated openings for planning and traversal checks. Add live door
-behavior before building the encounter budget and resident behaviors.
+Generated openings supply architectural connectivity for planning and
+traversal checks. [Interior doors](doors.md) now supply physical state and
+actor-local traversal costs in the furnished production tower.
 
 Room function, formality, access and nearby activity guide the seeded
 choices. A room recipe specifies what must fit and what can vary. The

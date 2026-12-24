@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from actions import Action, MeleeAction, MovementAction, ORDINARY_ACTION_TICKS, ShootBowAction, WaitAction
+from actions import Action, MeleeAction, MovementAction, ShootBowAction, WaitAction
+from doors import blocking_for_routes
 import furniture_movement as physical
 from maze.basemap import Position
 from perception import can_see
@@ -56,12 +57,10 @@ class CombatBehavior:
                 return candidate
         return None
 
-    def next_step(self, actor: Actor) -> Action | None:
-        if not self.path:
-            return None
-        x, y = self.path.pop(0)
-        return MovementAction(actor, x - actor.x, y - actor.y,
-                              careful=(x, y) in actor.gamemap.furniture_at)
+    def next_step(self, actor: Actor) -> MovementAction | None:
+        from components.ai import NavigationAction, pending_step
+        point = pending_step(actor, self.path)
+        return NavigationAction(actor, point, path=self.path) if point is not None else None
 
     def sighting(self, actor: Actor, target: Actor) -> None:
         self.last_seen = target.x, target.y
@@ -106,13 +105,11 @@ class CombatBehavior:
         floor = actor.gamemap
         report = self.investigation
         if (report is not None and report.intensity(floor.local_time)
-                and self.valid_target(actor, report.culprit) and self.path):
-            point = self.path[0]
-            if (floor.get_blocking_entity_at_location(*point) is None
-                    and physical.step_ticks(floor, (actor.x, actor.y), point,
-                                            careful=point in floor.furniture_at,
-                                            ordinary_ticks=ORDINARY_ACTION_TICKS) is not None):
-                return self.next_step(actor)
+                and self.valid_target(actor, report.culprit)):
+            action = self.next_step(actor)
+            if action is not None and action.dest_xy not in blocking_for_routes(actor):
+                if action.step_cost() is not None:
+                    return action
         self.clear_target()
         return None
 
@@ -128,7 +125,9 @@ class CombatBehavior:
                     self.clear_target()
                 return action
             if self.path and self.new_report(actor) is None:
-                return self.next_step(actor)
+                action = self.next_step(actor)
+                if action is not None:
+                    return action
         target = self.acquire(actor)
         if target is not None:
             if self.investigation is not None:

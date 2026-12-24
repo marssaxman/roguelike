@@ -3,6 +3,8 @@ from __future__ import annotations
 from typing import Optional, Tuple, TYPE_CHECKING
 import color
 from entity import Fixture
+from components.mechanism import DoorMechanism
+from doors import DOOR_OPERATION_TICKS, CAREFUL_OPERATION_TICKS
 import exceptions
 import furniture_movement as physical
 
@@ -159,7 +161,12 @@ class MeleeAction(ActionWithDirection):
     def at(cls, entity: Actor, position: tuple[int, int]) -> MeleeAction:
         return cls(entity, position[0] - entity.x, position[1] - entity.y)
 
-    def validate_target(self) -> Actor:
+    def duration(self) -> int:
+        cost = (DOOR_OPERATION_TICKS if self.dest_xy in self.entity.gamemap.door_at
+                and self.target_actor is None else self.base_duration)
+        return self.entity.action_duration(cost)
+
+    def validate_target(self) -> Actor | DoorMechanism:
         """Resolve an attack target without applying effects or spending time."""
         floor = self.entity.gamemap
         if self.dest_xy == (self.entity.x, self.entity.y):
@@ -170,6 +177,10 @@ class MeleeAction(ActionWithDirection):
             raise exceptions.Impossible("You can't see that location.")
         target = self.target_actor
         if target is None:
+            door = floor.door_at.get(self.dest_xy)
+            if door is not None:
+                door.validate(self.entity)
+                return door
             raise exceptions.Impossible("Nothing to attack.")
         source = self.entity.x, self.entity.y
         if (not physical.occupiable(floor, source) or not physical.occupiable(floor, self.dest_xy)
@@ -180,6 +191,9 @@ class MeleeAction(ActionWithDirection):
     def perform(self) -> None:
         target = self.validate_target()
         self.entity.appearance.move(self.dx, self.dy)
+        if isinstance(target, DoorMechanism):
+            target.operate(self.entity)
+            return
         damage = self.entity.fighter.power - target.fighter.defense
         floor = self.entity.gamemap
         observed = floor.player_observes_attack(self.entity, target)
@@ -208,8 +222,13 @@ class MeleeAction(ActionWithDirection):
 
 
 class FixtureAction(ActionWithDirection):
+    def duration(self) -> int:
+        cost = DOOR_OPERATION_TICKS if self.dest_xy in self.entity.gamemap.door_at else self.base_duration
+        return self.entity.action_duration(cost)
+
     def perform(self) -> None:
-        target = self.blocking_entity
+        door = self.entity.gamemap.door_at.get(self.dest_xy)
+        target = door.parent if door is not None else self.blocking_entity
         self.entity.appearance.move(self.dx, self.dy)
         assert target
         if not physical.contact(self.entity.gamemap, (self.entity.x, self.entity.y), self.dest_xy):
@@ -221,15 +240,39 @@ class FixtureAction(ActionWithDirection):
 
 
 class MovementAction(ActionWithDirection):
-    def __init__(self, entity: Actor, dx: int, dy: int, *, careful: bool = False):
+    def __init__(self, entity: Actor, dx: int, dy: int, *, careful: bool = False,
+                 close_behind: bool | None = None):
         super().__init__(entity, dx, dy)
         self.careful = careful
+        self.close_behind = careful if close_behind is None else close_behind
+
+    def leaving_door(self) -> DoorMechanism | None:
+        floor = self.entity.gamemap
+        door = floor.door_at.get((self.entity.x, self.entity.y))
+        if (self.close_behind and self.entity.can_operate_doors and door is not None and door.is_open
+                and not any(e.blocks_movement and e is not self.entity and (e.x, e.y) == door.position
+                            for e in floor.entities)):
+            return door
+        return None
 
     def step_cost(self) -> int | None:
-        return physical.step_ticks(
-            self.entity.gamemap, (self.entity.x, self.entity.y), self.dest_xy,
+        floor = self.entity.gamemap
+        cost = physical.step_ticks(
+            floor, (self.entity.x, self.entity.y), self.dest_xy,
             careful=self.careful, ordinary_ticks=self.base_duration,
         )
+        if cost is None:
+            return None
+        door = floor.door_at.get(self.dest_xy)
+        if door is not None and not door.is_open:
+            if not self.entity.can_operate_doors:
+                return None
+            if not self.careful:
+                return DOOR_OPERATION_TICKS
+            cost += CAREFUL_OPERATION_TICKS
+        if self.leaving_door() is not None:
+            cost += CAREFUL_OPERATION_TICKS if self.careful else DOOR_OPERATION_TICKS
+        return cost
 
     def duration(self) -> int:
         cost = self.step_cost()
@@ -240,16 +283,42 @@ class MovementAction(ActionWithDirection):
         if not game_map.in_bounds(*self.dest_xy):
             self.entity.appearance.move(self.dx, self.dy)
             raise exceptions.Impossible("You can't walk outside the map.")
+        door = game_map.door_at.get(self.dest_xy)
+        if door is not None and not door.is_open and not self.entity.can_operate_doors:
+            if physical.contact(game_map, (self.entity.x, self.entity.y), self.dest_xy):
+                self.entity.known_closed_doors[self.dest_xy] = game_map.local_time
         if self.step_cost() is None:
             self.entity.appearance.move(self.dx, self.dy)
             raise exceptions.Impossible("Sorry man, I don't think you walk there")
-        if self.blocking_entity:
+        if door is not None and not door.is_open:
+            self.entity.appearance.move(self.dx, self.dy)
+            if not self.careful:
+                door.operate(self.entity)
+                return
+            door.validate(self.entity)
+        elif self.blocking_entity:
             self.entity.appearance.move(self.dx, self.dy)
             raise exceptions.Impossible("Are you blind? There is a creature RIGHT there")
 
         source = game_map.furniture_at.get((self.entity.x, self.entity.y))
         destination = game_map.furniture_at.get(self.dest_xy)
+        leaving = self.leaving_door()
+        opening = door is not None and not door.is_open
+        if opening:
+            assert door is not None
+            door.set_open(True, refresh=False)
         self.entity.move(self.dx, self.dy)
+        if door is not None:
+            self.entity.known_closed_doors.pop(door.position, None)
+        if leaving is not None:
+            leaving.set_open(False, refresh=False)
+        if opening or leaving is not None:
+            game_map.refresh_door_visibility()
+            if self.entity is self.engine.player:
+                if opening:
+                    self.engine.message_log.add_message("You open the door and step through.")
+                if leaving is not None:
+                    self.engine.message_log.add_message("You close the door behind you.")
         if self.entity is self.engine.player and destination is not None and destination is not source:
             self.engine.message_log.add_message(f"You climb onto the {destination.offering.kind.value}.")
 
@@ -257,11 +326,16 @@ class MovementAction(ActionWithDirection):
 class ExchangeAction(MovementAction):
     """Exchange places with a willing resident using both physical step rules."""
 
+    def __init__(self, entity: Actor, dx: int, dy: int, *, careful: bool = False):
+        super().__init__(entity, dx, dy, careful=careful, close_behind=False)
+
     def perform(self) -> None:
         target = self.target_actor
         floor = self.entity.gamemap
         source = self.entity.x, self.entity.y
+        door = floor.door_at.get(self.dest_xy)
         if (target is None or target.hostile_toward(self.entity) or self.entity.hostile_toward(target)
+            or (door is not None and not door.is_open)
             or self.step_cost() is None
             or any(e.blocks_movement and e is not self.entity and (e.x, e.y) == source for e in floor.entities)
             or physical.step_ticks(floor, self.dest_xy, source, careful=source in floor.furniture_at,
@@ -291,7 +365,7 @@ class BumpAction(ActionWithDirection):
                 action = ExchangeAction(self.entity, self.dx, self.dy, careful=self.careful)
             else:
                 action = MovementAction(self.entity, self.dx, self.dy, careful=self.careful)
-        elif self.blocking_entity:
+        elif self.blocking_entity and self.dest_xy not in self.entity.gamemap.door_at:
             action = FixtureAction(self.entity, self.dx, self.dy)
         else:
             action = MovementAction(self.entity, self.dx, self.dy, careful=self.careful)

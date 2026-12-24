@@ -90,3 +90,48 @@ class DoorOutside(Mechanism):
                 f"The door outside is firmly locked.", color.impossible
             )
 
+
+
+class DoorMechanism(Mechanism):
+    """The persistent physical state of a door installed in an opening."""
+
+    def __init__(self, *, is_open: bool = False) -> None:
+        self.is_open = is_open
+
+    @property
+    def position(self) -> tuple[int, int]:
+        return self.parent.x, self.parent.y
+
+    def sync(self) -> None:
+        self.parent.blocks_movement = not self.is_open
+        self.gamemap.transparent[self.position] = self.is_open
+
+    def validate(self, actor: Actor) -> None:
+        import furniture_movement as physical
+
+        floor = self.gamemap
+        if (actor.gamemap is not floor
+                or not physical.occupiable(floor, (actor.x, actor.y))
+                or not physical.contact(floor, (actor.x, actor.y), self.position)):
+            raise Impossible("You can't reach that door.")
+        if not actor.can_operate_doors:
+            raise Impossible("You can't operate the door.")
+        if any(e.blocks_movement and e is not self.parent and (e.x, e.y) == self.position
+               for e in floor.entities):
+            raise Impossible("The doorway is occupied.")
+
+    def set_open(self, is_open: bool, *, refresh: bool = True) -> None:
+        """Apply a validated operation, optionally within an atomic movement."""
+        if not is_open and any(e.blocks_movement and e is not self.parent and (e.x, e.y) == self.position
+                               for e in self.gamemap.entities):
+            raise Impossible("The doorway is occupied.")
+        self.is_open = is_open
+        self.sync()
+        if refresh:
+            self.gamemap.refresh_door_visibility()
+
+    def operate(self, entity: Actor) -> None:
+        self.validate(entity)
+        self.set_open(not self.is_open)
+        if entity is self.engine.player:
+            self.engine.message_log.add_message("You open the door." if self.is_open else "You close the door.")

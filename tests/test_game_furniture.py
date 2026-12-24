@@ -51,7 +51,7 @@ class GameFurnitureTests(TestCase):
     def test_default_world_matches_direct_furnishing_and_population(self) -> None:
         engine = new_game(seed=42)
         world = engine.game_world
-        self.assertEqual(world.generator_revision, 6)
+        self.assertEqual(world.generator_revision, 7)
         self.assertEqual(len(world.tower), 10)
         populated_furnished_rooms = 0
         for level, game_map in enumerate(world.tower, 1):
@@ -139,6 +139,11 @@ class GameFurnitureTests(TestCase):
 
         def walk(goal: Position) -> None:
             for x,y in cardinal_path(engine.game_map,(engine.player.x,engine.player.y),goal):
+                door = engine.game_map.door_at.get((x, y))
+                if door is not None and not door.is_open:
+                    origin = engine.player.x, engine.player.y
+                    self.assertTrue(engine.perform_player_action(BumpAction(engine.player, x-origin[0], y-origin[1])))
+                    self.assertEqual((engine.player.x, engine.player.y), origin)
                 self.assertTrue(engine.perform_player_action(BumpAction(engine.player,x-engine.player.x,y-engine.player.y)))
 
         for level in range(1,10):

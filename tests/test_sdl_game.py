@@ -153,6 +153,45 @@ class SDLGameTests(TestCase):
             self.game.draw(handler, self.console)
             self.assertTrue(np.any(self.renderer.read_pixels(rect=rect, format="RGB") != background))
 
+    def test_open_closed_door_art_and_unseen_memory(self) -> None:
+        engine = new_game(seed=42)
+        floor = engine.game_map
+        handler = MainGameEventHandler(engine)
+        for sprite in (SpriteId.DOOR_HORIZONTAL, SpriteId.DOOR_VERTICAL):
+            door = next(d for d in floor.door_at.values() if d.parent.appearance.sprite is sprite)
+            x, y = door.position
+            # Keep the camera on the threshold and expose a stable view for the
+            # artwork comparison. Ordinary FOV and memory are tested separately.
+            position = next(p for p in ((x-1,y), (x+1,y), (x,y-1), (x,y+1))
+                            if floor.in_bounds(*p) and floor.walkable[p] and p not in floor.door_at)
+            engine.player.place(*position)
+            floor.visible[:] = True
+            floor.explored[:] = True
+            self.game.draw(handler, self.console)
+            rect = self.layout(self.game).cell_rect(x, y)
+            closed = self.renderer.read_pixels(rect=rect, format="RGB")
+            door.set_open(True, refresh=False)
+            self.game.draw(handler, self.console)
+            opened = self.renderer.read_pixels(rect=rect, format="RGB")
+            self.assertFalse(np.array_equal(closed, opened))
+            self.assertIn("open door", floor.get_names_at_location(x, y).lower())
+            # An occupied open doorway draws the actor above the threshold.
+            engine.player.place(x, y)
+            self.assertIn(engine.player, list(floor.render_entities(self.layout(self.game).view, 0., BUNDLED)))
+            floor.remember_doors()
+            # Move the player to a neighboring clear tile before closing.
+            engine.player.place(*position)
+            floor.visible[x, y] = False
+            self.game.draw(handler, self.console)
+            rect = self.layout(self.game).cell_rect(x, y)
+            remembered = self.renderer.read_pixels(rect=rect, format="RGB")
+            door.set_open(False, refresh=False)
+            self.game.draw(handler, self.console)
+            np.testing.assert_array_equal(remembered, self.renderer.read_pixels(rect=rect, format="RGB"))
+            floor.visible[x, y] = True
+            self.game.draw(handler, self.console)
+            self.assertFalse(np.array_equal(remembered, self.renderer.read_pixels(rect=rect, format="RGB")))
+
     def test_furniture_cells_render_independently_at_viewport_edge(self) -> None:
         from engine import Engine
         from furnishing import FurnishedRoom, Kind, Placement, Pose, RectSite, SizedOffering

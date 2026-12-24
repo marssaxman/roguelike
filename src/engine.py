@@ -36,6 +36,7 @@ class Engine:
     mouse_location: Tuple[int, int] # map coordinates, not console coordinates
     player: Actor
     hostility_demo_archer: Actor | None = None
+    resolving_player_action = False
     rng: np.random.Generator
 
     def __init__(self, player: Actor, rng: np.random.Generator):
@@ -66,6 +67,7 @@ class Engine:
         del state["_processing_enemy_batch"]
         state.pop("last_wait_interrupted", None)
         state.pop("_watching_rest", None)
+        state.pop("resolving_player_action", None)
         return state
 
     def __setstate__(self, state: dict[str, object]) -> None:
@@ -95,11 +97,14 @@ class Engine:
         started_at = self.time
         hp = self.player.fighter.hp
         self.last_wait_interrupted = waiting and self.visible_threat()
+        self.resolving_player_action = True
         try:
             duration = action.execute()
         except exceptions.Impossible as exc:
             self.message_log.add_message(exc.args[0], color.impossible)
             return False
+        finally:
+            self.resolving_player_action = False
 
         if not waiting:
             self.player.rest_ticks = 0
@@ -207,6 +212,7 @@ class Engine:
         darken = np.logical_and(lower_edge, walls)
         viz = np.logical_and(fov, np.invert(darken))
         self.game_map.visible[:] = viz
+        self.game_map.remember_doors()
 
     def render_hud(self, console: Console) -> None:
         status_width = 20

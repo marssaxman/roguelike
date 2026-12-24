@@ -234,4 +234,6 @@ def generate_dungeon(
     if base_map.exit is not None or household_demo:
         dungeon.household_environment = build_environment(dungeon, furnished)
 
+    from doors import install_doors
+    install_doors(dungeon)
     return dungeon

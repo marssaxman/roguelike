@@ -64,6 +64,7 @@ class Entity:
         clone.y = y
         if isinstance(clone, Actor):
             clone.schedule_id = -1
+            clone.known_closed_doors = {}
         gamemap.add_entity(clone)
         return clone
 
@@ -123,6 +124,7 @@ class Actor(Entity):
         protected: bool = False,
         can_report: bool = False,
         security: bool = False,
+        can_operate_doors: bool = True,
     ):
         super().__init__(
             x=x,
@@ -142,6 +144,8 @@ class Actor(Entity):
         self.protected = protected
         self.can_report = can_report
         self.security = security
+        self.can_operate_doors = can_operate_doors
+        self.known_closed_doors: dict[tuple[int, int], int] = {}
         self.alarm = None
         self.schedule_id = -1
         self.next_ready = 0
@@ -219,6 +223,8 @@ class Actor(Entity):
         self.rest_ticks = 0
 
     def place(self, x: int, y: int, gamemap: Optional[GameMap] = None) -> None:
+        if gamemap is not None and getattr(self, "parent", None) is not gamemap:
+            self.known_closed_doors = {}
         super().place(x, y, gamemap)
         self.rest_ticks = 0
 
@@ -273,13 +279,14 @@ class Fixture(Entity):
         appearance: Appearance | None = None,
         name: str = "<Unnamed>",
         mechanism: Optional[Mechanism] = None,
+        blocks_movement: bool = True,
     ):
         super().__init__(
             x=x,
             y=y,
             appearance=appearance,
             name=name,
-            blocks_movement=True,
+            blocks_movement=blocks_movement,
             render_order=RenderOrder.FIXTURE,
             mobile=False,
         )
@@ -287,3 +294,16 @@ class Fixture(Entity):
         if self.mechanism:
             self.mechanism.parent = self
 
+
+    def __getstate__(self) -> dict[str, object]:
+        from components.mechanism import DoorMechanism
+        state = vars(self).copy()
+        if isinstance(self.mechanism, DoorMechanism):
+            state.pop("blocks_movement", None)
+        return state
+
+    def __setstate__(self, state: dict[str, object]) -> None:
+        from components.mechanism import DoorMechanism
+        vars(self).update(state)
+        if isinstance(self.mechanism, DoorMechanism):
+            self.blocks_movement = not self.mechanism.is_open

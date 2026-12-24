@@ -50,6 +50,8 @@ class SpriteId(str, Enum):
     CORPSE = "remains.corpse"
     DOOR_HORIZONTAL = "door.horizontal"
     DOOR_VERTICAL = "door.vertical"
+    DOOR_HORIZONTAL_OPEN = "door.horizontal.open"
+    DOOR_VERTICAL_OPEN = "door.vertical.open"
     ENTRANCE = "fixture.entrance"
     STAIRS_UP = "fixture.stairs-up"
     STAIRS_DOWN = "fixture.stairs-down"

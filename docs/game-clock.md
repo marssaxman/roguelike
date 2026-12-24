@@ -152,17 +152,16 @@ GameWorld routes floor selection through Engine.activate_floor,
 and the existing Entity.place path preserves remaining delays when
 placing an actor on another floor.
 
-Player movement and stairs refresh FOV before the next non-player batch;
-non-player actions use the same current visibility, live locations and
-movement/terrain masks. Existing NPC actions cannot change the player's
-position or the map's opacity. Future effects that do so must refresh
-sight before another actor perceives the change. The simulation stops
+Player movement and stairs refresh FOV before the next non-player batch.
+[Interior door](doors.md) operations by NPCs can change terrain opacity
+and refresh the player's FOV immediately, before the next actor acts.
+Compound player door movements refresh sight once before enemy recovery. The simulation stops
 after the action that produces a terminal outcome, at that action's tick.
 An individual action's effects, including an area attack, remain atomic.
 Animations, combat markers, camera, rendering and event waits use their
 existing presentation clocks and never advance Engine.time.
 
-Save version 3 persists engine time, readiness and actor IDs, the next
+Save version 3 introduced engine time, readiness and actor IDs, the next
 identity to allocate, floor suspension timestamps, and existing RNG and
 world state. Equal-time snapshots are derived from saved positions and
 readiness when simulation resumes. Ordinary saves occur at player
@@ -173,7 +172,8 @@ an unexpected exception interrupts recovery. Older version 1, version 2
 and compatible unversioned saves migrate to tick zero, with every living
 actor ready, the player first, and IDs assigned in floor/spatial order.
 Old saves had no elapsed-time history. Geometry, items, AI and RNG are
-retained, and FOV is rebuilt as before.
+retained, and FOV is rebuilt as before. Save version 4 adds physical door
+state and observed door memory. See [Interior doors](doors.md) for migration.
 
 ## Verification and extension
 

@@ -338,7 +338,8 @@ class WitnessDemoTests(TestCase):
                 if path:
                     x, y = path[0]
                     self.assertTrue(engine.perform_player_action(MovementAction(
-                        player, x-player.x, y-player.y, careful=(x, y) in floor.furniture_at)))
+                        player, x-player.x, y-player.y, careful=(x, y) in floor.furniture_at
+                        or (x, y) == (26, 20) or (player.x, player.y) == (26, 20))))
                 else:
                     self.assertTrue(engine.perform_player_action(WaitAction(player)))
             else:

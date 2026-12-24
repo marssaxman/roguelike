@@ -21,7 +21,7 @@ from maze.towermap import TowerMap
 
 
 SAVE_FILENAME = "savegame.sav"
-SAVE_VERSION = 3
+SAVE_VERSION = 4
 _MAGIC = b"BOBSAVE\0"
 _HEADER = Struct(">8sH")
 _XZ_MAGIC = b"\xfd7zXZ\0"
@@ -37,7 +37,7 @@ def load_game(filename: str | Path) -> Engine:
     version = 0
     if data.startswith(_MAGIC) and len(data) >= _HEADER.size:
         _, version = _HEADER.unpack_from(data)
-        if version not in (1, 2, SAVE_VERSION):
+        if version not in (1, 2, 3, SAVE_VERSION):
             raise SaveError(f"Save version {version} is unsupported. This game uses version {SAVE_VERSION}.")
         compressed = data[_HEADER.size:]
     elif data.startswith(_XZ_MAGIC):
@@ -104,6 +104,18 @@ def _restore(snapshot: object, version: int) -> Engine:
         raise SaveError("The saved tower and its floors disagree.")
     if version < 3 and not hasattr(engine, "time"):
         _migrate_clock(engine, floors)
+    from doors import install_doors
+    for floor in floors:
+        if version < 4:
+            install_doors(floor, migrating=True)
+        for actor in floor.actors:
+            if not hasattr(actor, "can_operate_doors"):
+                actor.can_operate_doors = getattr(actor, "creature_kind", None) is None
+            if not hasattr(actor, "known_closed_doors"):
+                actor.known_closed_doors = {}
+        if any(door.parent.blocks_movement and floor.get_actor_at_location(*point) is not None
+               for point, door in floor.door_at.items()):
+            raise SaveError("A closed doorway is occupied.")
     _validate_clock(engine, floors)
     engine.update_fov(record_exploration=False)
     return engine

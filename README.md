@@ -3,8 +3,8 @@
 Climb a ten-story castle, steal the magical amulet that represents Bob's life
 savings, and escape through the front door. Bob has already asked you to leave.
 Each new game generates a furnished castle. Furniture blocks ordinary walking.
-Shift-direction lets you climb onto suitable pieces. Sight remains governed by
-the architecture. You can travel back down through the floors you've explored,
+Shift-direction lets you climb onto suitable pieces and open or close doors
+in passing. Closed doors block movement and sight and attenuate warnings. You can travel back down through the floors you've explored,
 so remember how you got in.
 
 ## Play
@@ -22,10 +22,10 @@ or **H** to view the controls reference.
 
 | Key | Action |
 | --- | --- |
-| Arrows, keypad directions, Home/End/PageUp/PageDown, H/J/K/L/Y/U/B/N | Move, bump to attack hostile creatures, exchange places with peaceful residents, or operate fixtures. Walk into stairs or the outside door to use them. |
-| **Shift + direction** | Move carefully or clamber onto chairs, couches, beds and tables. Move off through an accessible edge. |
-| **Ctrl + direction** | Deliberately attack an adjacent creature |
-| **A** | Target an attack, confirm with Enter or a map click, cancel with Esc |
+| Arrows, keypad directions, Home/End/PageUp/PageDown, H/J/K/L/Y/U/B/N | Move, bump to attack hostile creatures, exchange places with peaceful residents, or operate fixtures. Bump a closed interior door to open it, then move through. Walk into stairs or the outside door to use them. |
+| **Shift + direction** | Move carefully or clamber onto chairs, couches, beds and tables. Open and enter a closed door, or leave an open doorway and close it behind you. Move off furniture through an accessible edge. |
+| **Ctrl + direction** | Deliberately attack an adjacent creature or open/close an unoccupied adjacent door |
+| **A** | Target an attack or door operation, confirm with Enter or a map click, cancel with Esc |
 | **Z** | Pick up an item |
 | **E** | Open inventory |
 | **A** (inventory) | Use or equip an item |
@@ -41,6 +41,7 @@ or **H** to view the controls reference.
 | **Q** or **Esc** | Save and quit from normal play |
 
 In targeting and look mode, Shift/Ctrl/Alt move the cursor 5/10/20 cells.
+See [Interior doors](docs/doors.md) for timing and a reproducible bedroom playtest.
 
 The game initially uses fullscreen and 2× map zoom. F10 and F11 remember
 your choices across games and application launches. Preferences live in

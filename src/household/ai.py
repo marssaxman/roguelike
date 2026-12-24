@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from actions import ORDINARY_ACTION_TICKS, WaitAction
-from components.ai import BaseAI
+from components.ai import BaseAI, pending_step
+from doors import DOOR_OPERATION_TICKS
 import exceptions
 from furnishing import Kind
 import furniture_movement as physical
@@ -215,7 +216,10 @@ class HouseholdAI(BaseAI):
         self.goal = selected.opportunity
         self.path = routes.path(self.goal.position, selected.approach)
         self.activity_remaining = RULES[self.goal.activity].duration
-        self.travel_deadline = self.age + 2 * selected.travel_ticks + 1000
+        # Allow time for actual openings and household closing preferences,
+        # including unknown doors in an otherwise optimistic route.
+        door_ticks = sum(p in floor.door_at for p in self.path) * self.entity.action_duration(DOOR_OPERATION_TICKS)
+        self.travel_deadline = self.age + 2 * selected.travel_ticks + door_ticks + 1000
         self.reconsider_at = self.age + 500
         self.reason = f"utility {selected.score:.3f}"
         if self.goal.activity is Activity.SEEK:
@@ -251,7 +255,9 @@ class HouseholdAI(BaseAI):
             return self.schedule(HouseholdWait(self.entity).execute(), "idle")
         if self.goal is not None:
             occupant = floor.get_blocking_entity_at_location(*self.goal.position)
-            if not self.goal.valid(floor) or (occupant is not None and occupant is not self.entity):
+            door = floor.door_at.get(self.goal.position)
+            if not self.goal.valid(floor) or (occupant is not None and occupant is not self.entity
+                                             and (door is None or occupant is not door.parent)):
                 self.abandon("destination unavailable")
             elif self.activity_remaining <= 0:
                 self.abandon("activity complete")
@@ -272,15 +278,17 @@ class HouseholdAI(BaseAI):
         if self.goal is None:
             return self.schedule(HouseholdWait(self.entity).execute(), "idle")
         if self.position != self.goal.position:
-            if self.path:
+            if (step := pending_step(self.entity, self.path)) is not None:
+                origin = self.position
                 try:
-                    duration = self.follow_step(self.path.pop(0))
+                    duration = self.follow_step(step, path=self.path, close_behind=self.personality.closes_doors and not active)
                 except exceptions.Impossible:
                     self.abandon("route blocked; reconsidering")
                 else:
                     self.observe_room()
                     mode = "running" if self.goal.activity is Activity.SEEK else "walking"
-                    return self.schedule(duration, mode, moving=True)
+                    moving = self.position != origin
+                    return self.schedule(duration, mode, moving=moving)
             else:
                 self.abandon("route lost; reconsidering")
             return self.schedule(HouseholdWait(self.entity).execute(), "idle")

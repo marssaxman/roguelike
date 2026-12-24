@@ -3,10 +3,10 @@ from __future__ import annotations
 from heapq import heappop, heappush
 from typing import List, Optional, Tuple, TYPE_CHECKING
 
-import numpy as np
 import tcod
 
 import furniture_movement as physical
+from doors import route_cost, blocking_for_routes, known_closed, DOOR_OPERATION_TICKS
 from maze.basemap import Position
 
 from actions import ORDINARY_ACTION_TICKS, Action, BumpAction, MeleeAction, MovementAction, WaitAction
@@ -34,16 +34,16 @@ class BaseAI(Action):
             return self.path_near_furniture(destination)
 
         # Copy the walkable array.
-        cost = np.array(self.entity.gamemap.walkable, dtype=np.int8)
+        cost = route_cost(self.entity)
 
-        for entity in self.entity.gamemap.entities:
+        for point in blocking_for_routes(self.entity):
             # Check that an entity blocks movement and the cost isn't zero (blocking.)
-            if entity.blocks_movement and cost[entity.x, entity.y]:
+            if cost[point]:
                 # Add to the cost of a blocked position.
                 # A lower number means more enemies will crowd behind each other in
                 # hallways.  A higher number means enemies will take longer paths in
                 # order to surround the player.
-                cost[entity.x, entity.y] += 10
+                cost[point] += 10
 
         # Create a graph from the cost array and pass that graph to a new pathfinder.
         graph = tcod.path.SimpleGraph(cost=cost, cardinal=2, diagonal=3)
@@ -61,8 +61,10 @@ class BaseAI(Action):
         """Find a reachable attack position, preferring ordinary approaches."""
         game_map = self.entity.gamemap
         origin = self.entity.x, self.entity.y
-        blocked = {(entity.x, entity.y) for entity in game_map.entities
-                   if entity.blocks_movement and entity is not self.entity}
+        blocked = blocking_for_routes(self.entity)
+        closed = known_closed(self.entity)
+        if not self.entity.can_operate_doors:
+            blocked.update(closed)
         blocked.add(target)
         goals = {
             (target[0] + dx, target[1] + dy)
@@ -101,18 +103,48 @@ class BaseAI(Action):
                         )
                         if ticks is None:
                             continue
-                        total = cost + ticks
+                        total = cost + ticks + (DOOR_OPERATION_TICKS if neighbor in closed else 0)
                         if neighbor not in distances or total < distances[neighbor]:
                             distances[neighbor] = total
                             previous[neighbor] = point
                             heappush(pending, (total, neighbor))
         return []
 
-    def follow_step(self, destination: Position) -> int:
-        return MovementAction(
-            self.entity, destination[0] - self.entity.x, destination[1] - self.entity.y,
-            careful=destination in self.entity.gamemap.furniture_at,
-        ).execute()
+    def follow_step(self, destination: Position, *, path: list[Position] | None = None,
+                    close_behind: bool = False) -> int:
+        return NavigationAction(self.entity, destination, path=path, close_behind=close_behind).execute()
+
+
+def pending_step(actor: Actor, path: list[Position]) -> Position | None:
+    """Consume only waypoints actually reached by the actor."""
+    position = actor.x, actor.y
+    while path and path[0] == position:
+        path.pop(0)
+    if path and max(abs(position[0] - path[0][0]), abs(position[1] - path[0][1])) != 1:
+        path.clear()
+    return path[0] if path else None
+
+
+class NavigationAction(MovementAction):
+    """Commit a selected route step only after the movement actually succeeds."""
+
+    def __init__(self, actor: Actor, destination: Position, *, path: list[Position] | None = None,
+                 close_behind: bool = False):
+        super().__init__(actor, destination[0] - actor.x, destination[1] - actor.y,
+                         careful=destination in actor.gamemap.furniture_at, close_behind=close_behind)
+        self.path = path
+
+    def perform(self) -> None:
+        destination = self.dest_xy
+        try:
+            super().perform()
+        except exceptions.Impossible:
+            # The controller can plan again on its next ready action.
+            if self.path is not None:
+                self.path.clear()
+            raise
+        if self.path and self.path[0] == destination == (self.entity.x, self.entity.y):
+            self.path.pop(0)
 
 
 class ConfusedEnemy(BaseAI):
@@ -193,8 +225,8 @@ class Epic_friend(BaseAI):
         elif (target.x, target.y) in self.entity.gamemap.furniture_at:
             self.path = []
 
-        if self.path:
-            return self.follow_step(self.path.pop(0))
+        if (step := pending_step(self.entity, self.path)) is not None:
+            return self.follow_step(step, path=self.path)
 
         return WaitAction(self.entity).execute()
 

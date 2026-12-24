@@ -6,7 +6,8 @@ from numpy.typing import NDArray
 import time
 import numpy as np
 
-from entity import Actor, Item
+from entity import Actor, Fixture, Item
+from components.mechanism import DoorMechanism
 from maze.basemap import BaseMap, Position, Tile
 from furnishing import FurnishedRoom, Placement, occupied_tiles
 import graphics
@@ -58,6 +59,8 @@ class GameMap:
         self.suspended_at = engine.time
         self.clock_offset = engine.time
         self.entities: set[Entity] = set()
+        self.door_at: dict[Position, DoorMechanism] = {}
+        self.remembered_open_doors: set[Position] = set()
         for entity in entities:
             self.add_entity(entity)
         self.floor_plan: FloorPlan | None = None
@@ -72,7 +75,7 @@ class GameMap:
 
     def _derive_terrain_masks(self) -> None:
         self.household_environment: Environment | None = None
-        # An open passage is floor. A door can be crossed but blocks sight.
+        # Architecture stays traversable for generation and static furniture geometry.
         tiles = self.base_map.tiles
         self.transparent = np.asfortranarray(tiles == Tile.FLOOR)
         self.terrain_walkable = self.transparent | (tiles == Tile.DOOR)
@@ -93,11 +96,15 @@ class GameMap:
                         raise ValueError(f"Invalid furniture footprint at {point}")
                     self.furniture_at[point] = item
                     self.walkable[point] = False
+        self.door_at = {e.mechanism.position: e.mechanism for e in self.entities
+                        if isinstance(e, Fixture) and isinstance(e.mechanism, DoorMechanism)}
+        for door in self.door_at.values():
+            door.sync()
 
     def __getstate__(self) -> dict[str, object]:
         state = vars(self).copy()
         del state["combat_effects"], state["last_animate_time"]
-        for key in ("walkable", "terrain_walkable", "transparent", "visible", "furniture_at", "furniture_by_id", "household_environment"):
+        for key in ("walkable", "terrain_walkable", "transparent", "visible", "furniture_at", "furniture_by_id", "household_environment", "door_at"):
             state.pop(key, None)
         return state
 
@@ -111,6 +118,7 @@ class GameMap:
         state.setdefault("room_styles", {})
         state.setdefault("furnished_rooms", {})
         state.setdefault("clock_offset", 0)
+        state.setdefault("remembered_open_doors", set())
         vars(self).update(state)
         self.combat_effects = {}
         self.last_animate_time = None
@@ -140,6 +148,10 @@ class GameMap:
                 entity.next_ready += self.clock_time - entity.gamemap.clock_time
         entity.parent = self
         self.entities.add(entity)
+        if isinstance(entity, Fixture) and isinstance(entity.mechanism, DoorMechanism):
+            self.door_at[entity.x, entity.y] = entity.mechanism
+            if hasattr(self, "transparent"):
+                entity.mechanism.sync()
 
     @property
     def entry_location(self) -> tuple[int, int] | None:
@@ -189,6 +201,8 @@ class GameMap:
         for entity in at_location:
             household = entity.household_controller if isinstance(entity, Actor) else None
             name = entity.name
+            if isinstance(entity, Fixture) and isinstance(entity.mechanism, DoorMechanism):
+                name = "Open door" if entity.mechanism.is_open else "Closed door"
             if household is not None:
                 name = f"{name}, {household.observable_activity}"
                 activity_described = True
@@ -197,6 +211,18 @@ class GameMap:
         if furniture is not None and not activity_described:
             names.append(furniture.offering.kind.value)
         return ", ".join(names).capitalize()
+
+    def refresh_door_visibility(self) -> None:
+        if self is getattr(self.engine, "game_map", None) and not self.engine.resolving_player_action:
+            self.engine.update_fov()
+
+    def remember_doors(self) -> None:
+        for point, door in self.door_at.items():
+            if self.visible[point]:
+                if door.is_open:
+                    self.remembered_open_doors.add(point)
+                else:
+                    self.remembered_open_doors.discard(point)
 
     def in_bounds(self, x: int, y: int) -> bool:
         """Return True if x and y are inside of the bounds of this map."""
@@ -235,6 +261,9 @@ class GameMap:
             elapsed_ms = max(0.0, (now - self.last_animate_time) * 1000)
         self.last_animate_time = now
         for entity in sorted(self.entities, key=lambda entity: entity.render_order.value):
+            # Doors are drawn over their architectural threshold, beneath actors.
+            if isinstance(entity, Fixture) and isinstance(entity.mechanism, DoorMechanism):
+                continue
             if self.visible[entity.x, entity.y]:
                 if elapsed_ms:
                     graphics.animate(entity.appearance, pack.sprite(entity.appearance.sprite), elapsed_ms)

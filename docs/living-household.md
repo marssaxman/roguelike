@@ -98,8 +98,11 @@ Candidate utility is the sum of personality-weighted finite differences in
 discomfort after anticipated relief, exercise benefit and room novelty, less
 travel cost. A single resolved production terrain distance field evaluates
 all candidates, including the actual legal approach and climb cost at furniture.
-Travel reserves a destination tile and checks occupancy each step. A blockage
-releases the intention and triggers another decision after a short idle wait.
+Travel reserves a destination tile and checks occupancy each step.
+[Interior doors](doors.md) add actor-local route costs and preserve the pending
+step while a capable actor opens a door. Two seeded profiles prefer closing
+behind themselves during ordinary travel. Cats cannot operate doors. A physical
+blockage releases the intention and triggers another decision after a short idle wait.
 Reading and strolling can be reconsidered if hunger or fatigue reaches .85.
 Activity progress is scheduled in waits of at most 300 ticks. Need growth and
 relief use elapsed action time, including partial elapsed intervals, and stop
@@ -138,7 +141,8 @@ playtest judgments. Production warm-up was removed in favor of seeded initial
 placement followed by ordinary simulation.
 
 The environment still caches static legal furniture approaches and movement costs
-derived from production step rules. The cache is rebuilt with terrain masks.
+derived from production step rules. The cache is rebuilt with static terrain masks. Operating a door updates live
+transparency and leaves this environment cache available.
 The [C1.1 performance and idle analysis](living-household-performance.md) is a
 historical record of the prior warm-up lifecycle and its measured behavior.
 

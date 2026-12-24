@@ -37,6 +37,7 @@ class Sprite:
     anchor_px: tuple[int, int] = (8, 16)
     frame_ms: int = 250
     mirror_right: bool = False
+    angle: float = 0
 
     def frame(self, index: int, facing: Facing) -> Frame:
         source = self.frames[index % len(self.frames)]
@@ -203,6 +204,8 @@ _SPRITES = {
     SpriteId.CORPSE: Sprite((Frame(_REDJACK, 35),)),
     SpriteId.DOOR_HORIZONTAL: Sprite((Frame(_DOOR, 0),)),
     SpriteId.DOOR_VERTICAL: Sprite((Frame(_DOOR, 1),)),
+    SpriteId.DOOR_HORIZONTAL_OPEN: Sprite((Frame(_DOOR, 40),)),
+    SpriteId.DOOR_VERTICAL_OPEN: Sprite((Frame(_DOOR, 40),), angle=90),
     SpriteId.ENTRANCE: Sprite((Frame(_DOOR, 45),)),
     SpriteId.STAIRS_UP: Sprite((Frame(_REDJACK, 60),)),
     SpriteId.STAIRS_DOWN: Sprite((Frame(_REDJACK, 62),)),

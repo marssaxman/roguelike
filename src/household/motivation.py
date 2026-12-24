@@ -52,6 +52,7 @@ class Characteristics:
 class Personality:
     appetites: dict[Need, Appetite]
     curiosity: float
+    closes_doors: bool = False
 
 
 HUMANOID = Characteristics(
@@ -71,12 +72,12 @@ CAT = Characteristics(
 # Ada, Basil, Celia, Dorian, Edith and Felix, with social motives removed.
 # Absent recreational interests are omitted. Curiosity is half the lab value.
 PROFILES = (
-    Personality({Need.READING: Appetite(33, 1.35), Need.COMFORT: Appetite(10, .8), Need.EXERCISE: Appetite(12, .65)}, .09),
+    Personality({Need.READING: Appetite(33, 1.35), Need.COMFORT: Appetite(10, .8), Need.EXERCISE: Appetite(12, .65)}, .09, closes_doors=True),
     Personality({Need.COMFORT: Appetite(14), Need.EXERCISE: Appetite(22, .85)}, .15),
     Personality({Need.READING: Appetite(11, .75), Need.EXERCISE: Appetite(48, 1.35)}, .325),
     Personality({Need.READING: Appetite(27, 1.15), Need.COMFORT: Appetite(14), Need.EXERCISE: Appetite(28)}, .21),
     Personality({Need.READING: Appetite(43, 1.5), Need.EXERCISE: Appetite(28)}, .30),
-    Personality({Need.COMFORT: Appetite(27, 1.4), Need.EXERCISE: Appetite(9, .6)}, .06),
+    Personality({Need.COMFORT: Appetite(27, 1.4), Need.EXERCISE: Appetite(9, .6)}, .06, closes_doors=True),
 )
 CAT_PERSONALITY = Personality({Need.COMFORT: Appetite(30, 1.4), Need.EXERCISE: Appetite(32)}, .42)
 ESSENTIAL = (Need.HUNGER, Need.FATIGUE)
