@@ -161,19 +161,15 @@ An individual action's effects, including an area attack, remain atomic.
 Animations, combat markers, camera, rendering and event waits use their
 existing presentation clocks and never advance Engine.time.
 
-Save version 3 introduced engine time, readiness and actor IDs, the next
+Saves retain engine time, readiness and actor IDs, the next
 identity to allocate, floor suspension timestamps, and existing RNG and
 world state. Equal-time snapshots are derived from saved positions and
 readiness when simulation resumes. Ordinary saves occur at player
 decision boundaries, where no non-player batch is partially processed.
 Terminal snapshots retain the exact terminal tick. The validated writer
 rejects unfinished in-progress turns, preserving the previous save if
-an unexpected exception interrupts recovery. Older version 1, version 2
-and compatible unversioned saves migrate to tick zero, with every living
-actor ready, the player first, and IDs assigned in floor/spatial order.
-Old saves had no elapsed-time history. Geometry, items, AI and RNG are
-retained, and FOV is rebuilt as before. Save version 4 adds physical door
-state and observed door memory. See [Interior doors](doors.md) for migration.
+an unexpected exception interrupts recovery. See the
+[current save format](graphics.md#what-persists).
 
 ## Verification and extension
 
@@ -182,7 +178,7 @@ locked-door cost, invalid actions, spell and bow feedback, visibility,
 stairs, and terminal outcomes. `tests/test_game_clock.py` exercises
 mixed 50/70/100/130/200-tick schedules, a 182,000-tick exact action trace,
 long and short player actions, creation/removal, AI replacement,
-suspended floors, v2 migration and deterministic resumed scheduling.
+suspended floors and deterministic resumed scheduling.
 SDL regressions exercise time-free navigation, rendering and zoom.
 
 A before/after comparison on actual production castles with seeds 42

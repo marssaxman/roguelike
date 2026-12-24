@@ -160,11 +160,11 @@ Furniture remains identifiable around the actor. Camera, mouse picking,
 inspection names, spell selection and combat markers use the authoritative
 tile. The visuals scale with the existing map zoom and art atlas.
 
-Save version 3 retains physical occupancy in actor coordinates and saves
+The save retains physical occupancy in actor coordinates and saves
 rest_ticks with the actor. The reader validates static occupancy, including
-eligible furniture, and nonnegative integer recovery time. Older saves
-default to zero recovery progress. Derived furniture indices and visibility
-are rebuilt on load. The rest handler and interruption latches are transient.
+eligible furniture, and nonnegative integer recovery time. Derived furniture
+indices and visibility are rebuilt on load. The rest handler and interruption
+latches are transient.
 Continue opens normal gameplay, retaining partial safe waiting time until an
 action or event interrupts it. Stair travel uses existing floor activation
 and suspension rules and clears recovery progress when relocating.

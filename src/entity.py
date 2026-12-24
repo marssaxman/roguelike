@@ -97,14 +97,6 @@ class CreatureKind(Enum):
 
 
 class Actor(Entity):
-    # Old saves have no recovery history.
-    rest_ticks: int = 0
-    household_identity: ResidentIdentity | None = None
-    alarm: Alarm | None = None
-    protected: bool = True
-    can_report: bool = False
-    security: bool = False
-
     def __init__(
         self,
         *,
@@ -146,7 +138,8 @@ class Actor(Entity):
         self.security = security
         self.can_operate_doors = can_operate_doors
         self.known_closed_doors: dict[tuple[int, int], int] = {}
-        self.alarm = None
+        self.household_identity: ResidentIdentity | None = None
+        self.alarm: Alarm | None = None
         self.schedule_id = -1
         self.next_ready = 0
         self.rest_ticks = 0

@@ -120,17 +120,14 @@ burglar's half-finished trip.
 | Simulation time, actor readiness and identity, floor suspension times, partial recovery ticks | Equal-time scheduling snapshots and extended-rest automation |
 
 The local save uses a version header followed by a compressed Python object
-snapshot. Version 3 adds the [game clock](game-clock.md) to the generated
-castle and physical furnishing records introduced in version 2.
-The reader accepts versions 1 and 2 and compatible unversioned snapshots
-as the worlds they already contain. Older saves without clock data start
-with all living actors ready at tick zero. Old fixtures and room plans
-continue to load.
+snapshot. The reader accepts only the current format (version 5). Development
+saves are disposable. An incompatible save requires a new game.
 
 The writer reads and validates a temporary file in the same directory before
-atomically replacing the previous save. Continue reports unsupported versions
-and leaves the file intact. The game rebuilds field of view and graphics on
-resume, using saved exploration history, geometry and physical records.
+atomically replacing the previous save. The game leaves incompatible files
+intact. Move the file aside to reuse its save slot. The game rebuilds field
+of view and graphics on resume from saved exploration history, geometry and
+physical records.
 
 Tests can create a situation with `new_game(seed=...)`, write it to a temporary
 path with `engine.save_as(path)`, and load it with `savegame.load_game(path)`.

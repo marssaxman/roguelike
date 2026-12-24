@@ -95,10 +95,7 @@ The demo can replace the chosen floor's household with one humanoid of
 each category and one cat, space permitting. Other floor populations are
 unchanged.
 
-New saves preserve the profile and each resident's identity as well as
-existing AI state. Older saves retain their previous population, names,
-sprites and activities, with the newly introduced profile and identity
-metadata absent. The save format version is unchanged.
+Saves preserve the profile, each resident's identity and their AI state.
 
 ## Inspect a natural household
 

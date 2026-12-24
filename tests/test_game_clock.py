@@ -1,7 +1,5 @@
 from copy import deepcopy
-import lzma
 from pathlib import Path
-import pickle
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
@@ -21,7 +19,7 @@ from game_map import GameMap
 from game_world import GameWorld
 from maze.basemap import BaseMap, Tile
 from maze.towermap import TowerMap
-from savegame import _HEADER, _MAGIC, load_game
+from savegame import load_game
 from setup_game import new_game
 
 
@@ -374,19 +372,3 @@ class GameClockTests(TestCase):
         self.wait(200)
         self.assertEqual(trace(self.engine)[-1], "@1200:visitor")
         self.assertEqual(self.engine.time, 1300)
-
-    def test_version_two_save_without_clock_state_migrates(self) -> None:
-        self.add_actor("second", 5)
-        self.add_actor("first", 3)
-        for actor in self.engine.game_map.actors:
-            del actor.next_ready, actor.schedule_id
-        del self.engine.time, self.engine._next_actor_id, self.engine.game_map.suspended_at
-        with TemporaryDirectory() as directory:
-            path = Path(directory) / "old.sav"
-            path.write_bytes(_HEADER.pack(_MAGIC, 2) + lzma.compress(pickle.dumps(self.engine)))
-            restored = load_game(path)
-            self.assertEqual(restored.time, 0)
-            self.assertTrue(restored.perform_player_action(TimedWait(restored.player)))
-            self.assertEqual(trace(restored), ["@0:player", "@0:first", "@0:second"])
-            restored.save_as(path)
-            self.assertEqual(load_game(path).time, 100)

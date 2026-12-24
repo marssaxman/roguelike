@@ -62,7 +62,7 @@ type information from older supported Pillow releases.
 [Pillow 10.3 release notes](https://pillow.readthedocs.io/en/stable/releasenotes/10.3.0.html#type-hints)
 
 The [game clock design](game-clock.md) documents action costs, actor
-readiness, ordering, floor suspension and save migration.
+readiness, ordering, floor suspension and save validation.
 The [furniture movement design](furniture-movement.md) describes physical
 occupancy, careful movement, recovery and reproducible manual test routes.
 

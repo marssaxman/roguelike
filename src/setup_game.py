@@ -4,7 +4,6 @@ from __future__ import annotations
 import copy
 import traceback
 from functools import lru_cache
-from pathlib import Path
 from typing import Optional
 
 import numpy as np
@@ -21,7 +20,7 @@ from generation_seeds import GenerationSeeds, Stream, choose_seed
 import input_handlers
 from maze.create import TOWER_SHAPE, TOWER_STORIES
 from opening_screen import OpeningScreen
-from savegame import SAVE_FILENAME, SaveError, load_game as load_game
+from savegame import SAVE_FILENAME, SaveError, clear_save, load_game as load_game
 
 
 # The menu's semigraphics use RGB pixels.
@@ -152,7 +151,7 @@ class MainMenu(input_handlers.BaseEventHandler):
             try:
                 engine = load_game(save_filename)
                 if engine.outcome is not RunOutcome.IN_PROGRESS:
-                    Path(save_filename).unlink(missing_ok=True)
+                    clear_save(save_filename)
                     return input_handlers.PopupMessage(self, "No saved game to load.")
                 if getattr(engine, "game_world", None) is None:
                     raise SaveError("This snapshot has no tower to continue.")
@@ -215,14 +214,14 @@ class ControlsScreen(input_handlers.BaseEventHandler):
             "Bump foes to attack, pass residents, use doors/stairs.",
             "Shift + direction: move carefully or climb.",
             "Ctrl + direction: attack adjacent creature.",
-            "A: target an attack.",
+            "A: target an attack. Enter/click to confirm, Esc back.",
         )),
         ("Waiting and resting", (
             "Period / keypad 5 / Clear: wait one turn.",
-            "Shift + wait key (also >): rest or wait for events.",
+            "Shift + wait key or >: rest. Press a key to stop.",
         )),
         ("Items and equipment", (
-            "Z: pick up an item at your feet. E: open inventory.",
+            "Z: pick up. E: open inventory. A: use. D: drop.",
         )),
         ("Information", (
             "/: look around.",
@@ -231,8 +230,7 @@ class ControlsScreen(input_handlers.BaseEventHandler):
         )),
         ("Display and saving", (
             "F10: toggle map zoom. F11: toggle fullscreen.",
-            "Defaults: 2x zoom and fullscreen. Choices are saved.",
-            "Q/Esc: save and quit (or close the window).",
+            "Q/Esc: save and quit.",
         )),
     )
 

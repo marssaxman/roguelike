@@ -235,7 +235,7 @@ class HouseholdAI(BaseAI):
         if seeking and not active:
             self.abandon("alarm expired")
         if (active and Capability.SEEK in self.characteristics.capabilities
-                and report != getattr(self, "considered_alarm", None)):
+                and report != self.considered_alarm):
             self.considered_alarm = report
             if not seeking:
                 self.abandon("alarmed; seeking assistance")

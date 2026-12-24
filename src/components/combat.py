@@ -18,18 +18,13 @@ if TYPE_CHECKING:
 class CombatBehavior:
     """One active target and a route based on its last visible position."""
 
-    investigation: Alarm | None = None
-    handled_report: Alarm | None = None
-    observed_target: Actor | None = None
-    observed_at: int = -1
-
     def __init__(self) -> None:
         self.target: Actor | None = None
         self.last_seen: Position | None = None
         self.path: list[Position] = []
-        self.investigation = None
-        self.handled_report = None
-        self.observed_target = None
+        self.investigation: Alarm | None = None
+        self.handled_report: Alarm | None = None
+        self.observed_target: Actor | None = None
         self.observed_at = -1
 
     def set_target(self, target: Actor | None) -> None:

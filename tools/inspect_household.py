@@ -68,7 +68,6 @@ def inspect(seed: int) -> dict:
                            invalid_placements=invalid, narrow_starts=int(narrow),
                            temporarily_unreachable_room_cells=int(stranded), residents=residents))
     profile = world.household_profile
-    assert profile is not None
     return dict(seed=seed, profile=asdict(profile), desired_cats=profile.desired_cats,
                 total=sum(f["humanoids"] + f["cats"] for f in floors),
                 cats=sum(f["cats"] for f in floors),

@@ -21,7 +21,7 @@ from household.environment import Environment, Opportunity, Routes
 from household.motivation import Activity, Capability, Need
 from maze.basemap import BaseMap, Tile
 from perception import can_see
-from savegame import load_game
+from savegame import SaveError, load_game
 from setup_game import new_game
 
 
@@ -245,6 +245,12 @@ class DoorTests(TestCase):
         self.assertTrue(loaded.game_map.transparent[5, 3])
         self.assertEqual((loaded.player.x, loaded.player.y), (5, 3))
 
+    def test_rejects_occupied_closed_door(self) -> None:
+        self.player.place(5, 3)
+        with TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(SaveError, "closed doorway"):
+                self.engine.save_as(Path(directory) / "door.sav")
+
     def test_generated_doors_and_suspension(self) -> None:
         engine = new_game(seed=42)
         for floor in engine.game_world.tower:
@@ -259,6 +265,13 @@ class DoorTests(TestCase):
         door.set_open(True)
         engine.game_world.go_to_next_level()
         self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
+        self.assertTrue(door.is_open)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "tower.sav"
+            engine.save_as(path)
+            engine = load_game(path)
+        floor = engine.game_world.tower[0]
+        door = floor.door_at[door.position]
         self.assertTrue(door.is_open)
         engine.game_world.go_to_prev_level()
         self.assertTrue(door.is_open)
@@ -307,22 +320,6 @@ class DoorTests(TestCase):
         self.assertEqual(BumpAction(self.player, -1, 0, careful=True).execute(), 200)
         self.assertEqual(BumpAction(self.player, 1, 0, careful=True).execute(), 300)
         self.assertFalse(self.door.is_open)
-
-    def test_migration_opens_an_occupied_legacy_doorway(self) -> None:
-        import lzma
-        import pickle
-        self.floor.entities.remove(self.door.parent)
-        self.floor._derive_terrain_masks()
-        self.player.place(5, 3)
-        del self.player.can_operate_doors
-        del self.player.known_closed_doors
-        with TemporaryDirectory() as directory:
-            path = Path(directory) / "legacy.sav"
-            path.write_bytes(lzma.compress(pickle.dumps(self.engine)))
-            restored = load_game(path)
-        self.assertTrue(restored.player.can_operate_doors)
-        self.assertTrue(restored.game_map.door_at[5, 3].is_open)
-        self.assertTrue(restored.game_map.transparent[5, 3])
 
     def test_burglar_in_bedroom_resident_opens_door_in_ordinary_play(self) -> None:
         engine = new_game(seed=42)

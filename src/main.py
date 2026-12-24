@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import argparse
-from pathlib import Path
 import sys
 import traceback
 import tcod
@@ -15,7 +14,7 @@ from display_preferences import DisplayPreferences, preferences_path
 from engine import RunOutcome
 from generation_seeds import nonnegative_int, parse_seed
 from opening_screen import OpeningScreen
-from savegame import SAVE_FILENAME
+from savegame import SAVE_FILENAME, SaveError, clear_save
 from sdl_game import SDLGame
 
 HOUSEHOLD_DEMO_SAVE_FILENAME = "household-demo.sav"
@@ -30,7 +29,7 @@ def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
             handler.engine.save_as(filename)
             print("Game saved.")
         else:
-            Path(filename).unlink(missing_ok=True)
+            clear_save(filename)
 
 
 def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtPack = BUNDLED,
@@ -181,7 +180,10 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
         except exceptions.QuitWithoutSaving:
             raise
         except SystemExit:  # Save and quit.
-            save_game(handler, save_filename)
+            try:
+                save_game(handler, save_filename)
+            except SaveError as exc:
+                raise SystemExit(f"Game not saved. {exc} Move {save_filename} aside to save again.") from None
             raise
         except BaseException:  # Save on any other unexpected exception.
             try:

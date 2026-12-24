@@ -16,8 +16,7 @@ if TYPE_CHECKING:
     from art_pack import ArtPack
     from engine import Engine
     from entity import Entity
-    from floor_planner import FloorPlan
-    from room_plans import RoomPlan, RoomStyle
+    from room_plans import RoomStyle
     from household.environment import Environment
 
 
@@ -63,8 +62,6 @@ class GameMap:
         self.remembered_open_doors: set[Position] = set()
         for entity in entities:
             self.add_entity(entity)
-        self.floor_plan: FloorPlan | None = None
-        self.room_plans: dict[int, RoomPlan] = {}
         self.room_styles: dict[int, RoomStyle] = {}
         self.furnished_rooms = furnished_rooms if furnished_rooms is not None else {}
         self._derive_terrain_masks()
@@ -107,20 +104,10 @@ class GameMap:
         del state["combat_effects"], state["alarm_effects"], state["last_animate_time"]
         for key in ("walkable", "terrain_walkable", "transparent", "visible", "furniture_at",
                     "furniture_by_id", "household_environment", "door_at"):
-            state.pop(key, None)
+            del state[key]
         return state
 
     def __setstate__(self, state: dict[str, object]) -> None:
-        # Older snapshots may include presentation fields from the console map.
-        state.pop("terrain_graphics", None)
-        state.pop("render_origin", None)
-        state.pop("household_warmed", None)
-        state.setdefault("floor_plan", None)
-        state.setdefault("room_plans", {})
-        state.setdefault("room_styles", {})
-        state.setdefault("furnished_rooms", {})
-        state.setdefault("clock_offset", 0)
-        state.setdefault("remembered_open_doors", set())
         vars(self).update(state)
         self.combat_effects = {}
         self.alarm_effects = {}

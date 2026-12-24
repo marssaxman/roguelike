@@ -311,15 +311,11 @@ class GeneratedHouseholdTests(TestCase):
                     self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
                 self.assertGreater(engine.time, 0)
                 before_save = [resident_state(f) for f in engine.game_world.tower]
-                # Older snapshots could include either value of this obsolete flag.
-                for number, floor in enumerate(engine.game_world.tower, 1):
-                    vars(floor)['household_warmed'] = number in visited
                 with TemporaryDirectory() as tmp:
                     path = Path(tmp) / 'visit.sav'
                     engine.save_as(path)
                     engine = load_game(path)
                 self.assertEqual([resident_state(f) for f in engine.game_world.tower], before_save)
-                self.assertTrue(all('household_warmed' not in vars(f) for f in engine.game_world.tower))
                 # Exercise first arrivals in either direction, then revisit after time passes.
                 directions = (-1, 1, 1, -1) if demo else (1, 1, -1, -1)
                 for index, direction in enumerate(directions):
@@ -394,7 +390,6 @@ class GeneratedHouseholdTests(TestCase):
         natural = new_game(seed=42, household_floor=8)
         self.assertEqual(natural.game_world.current_floor, 8)
         self.assertEqual(natural.game_world.household_profile, first.game_world.household_profile)
-        assert natural.game_world.household_profile is not None
         self.assertEqual(sum(a.appearance.sprite == SpriteId.CAT for f in natural.game_world.tower for a in f.actors),
                          natural.game_world.household_profile.desired_cats)
         for i, (demo_floor, natural_floor) in enumerate(zip(first.game_world.tower, natural.game_world.tower), 1):

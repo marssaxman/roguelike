@@ -76,9 +76,6 @@ class Engine:
         self._processing_enemy_batch = False
         self.last_wait_interrupted = False
         self._watching_rest = False
-        if "_escaped" not in state:
-            # Older victories cleared the player's AI while leaving their HP intact.
-            self._escaped = not self.player.is_alive and self.player.fighter.hp > 0
 
     def save_as(self, filename: str | Path) -> None:
         """Write a validated snapshot of this run."""

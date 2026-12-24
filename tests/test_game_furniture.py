@@ -62,8 +62,6 @@ class GameFurnitureTests(TestCase):
                                                                  if p.offering.kind is not Kind.GUARD_STATION))
                         for room_id, room in game_map.furnished_rooms.items()}
             self.assertEqual(ordinary, expected.rooms)
-            self.assertFalse(game_map.room_plans)
-            self.assertIsNone(game_map.floor_plan)
             stations = [p for p in game_map.furniture_by_id.values() if p.offering.kind is Kind.GUARD_STATION]
             placements = (*expected.placements, *stations)
             self.assertEqual(set(game_map.furniture_at), {point for p in placements for point in occupied_tiles(p.site)})

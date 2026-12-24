@@ -143,8 +143,7 @@ The wall-face lighting adjustment still uses permanent architectural
 walkability, so a visible closed door is not darkened as a lower-edge wall.
 Exploration accumulates as before. The remembered appearance of a doorway
 records whether it was open when last visible. Rendering an unseen explored
-door uses that remembered state. Legacy explored doors initially remember
-the historical closed-door artwork.
+door uses that remembered state.
 
 The existing on-demand bounded cardinal hearing search uses integer weights
 and a priority queue. A sound enters ordinary floor, furniture or open
@@ -172,20 +171,14 @@ door and the lower row a vertical door.
 
 ## Saves and suspended floors
 
-Save version 4 persists the mechanisms, exploration memory, creature
+The save persists the mechanisms, exploration memory, creature
 capability, actor-local observations and existing pending routes. Fixture
 blocking, transparency and the door lookup are reconstructed from state
 on load. The ordinary floor lifecycle freezes door state and actor recovery.
 No inhabitants operate doors on suspended floors.
 
-Versions 1–3 and compatible unversioned games migrate in place. Install
-doors on legacy architectural `Tile.DOOR` cells, excluding special fixtures
-and landings. A legacy occupied threshold starts open so its occupant can
-continue the journey. Other thresholds start closed. The older architecture,
-furniture, cast, generation metadata, RNG, clock and existing alarms are
-retained. Older actors receive appropriate capabilities from their saved
-creature classification. Pre-classification actors use the humanoid default. Old household profiles without a closing preference
-default to leaving doors open.
+An occupied doorway must be open. The loader rejects a closed doorway
+containing a living actor.
 
 ## Playtest
 
@@ -332,7 +325,7 @@ source and test files. The original regression suite and the focused door
 tests cover
 player commands and timing, compound movement failures, furniture transitions,
 peaceful exchanges, creature capability, visibility and rest, alarm
-propagation, path retention, migration, resumed household travel and SDL
+propagation, path retention, resumed household travel and SDL
 rendering. The existing frozen SDL reference digests matched without changes.
 The revision assertions now identify revision 7. The full tower round-trip
 test explicitly opens each closed door before taking its pending step. The

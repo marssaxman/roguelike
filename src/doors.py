@@ -23,21 +23,19 @@ CLOSED_DOOR_SOUND_COST = 4
 CLOSED_DOOR_MEMORY_TICKS = 3000
 
 
-def install_doors(floor: GameMap, *, migrating: bool = False) -> None:
+def install_doors(floor: GameMap) -> None:
     """Install deterministic fixtures in interior openings, preserving special fixtures."""
     fixtures = {(e.x, e.y) for e in floor.entities if isinstance(e, Fixture)}
     for x, y in np.argwhere(floor.base_map.tiles == Tile.DOOR):
         point = int(x), int(y)
         if point in fixtures or point in (floor.entry_location, floor.exit_location):
             continue
-        occupied = floor.get_blocking_entity_at_location(*point) is not None
-        if occupied and not migrating:
+        if floor.get_blocking_entity_at_location(*point) is not None:
             raise ValueError(f"Occupied generated doorway at {point}")
         vertical = y > 0 and floor.base_map.tiles[x, y - 1] == Tile.WALL
         sprite = SpriteId.DOOR_VERTICAL if vertical else SpriteId.DOOR_HORIZONTAL
-        door = DoorMechanism(is_open=occupied)
         fixture = Fixture(x=point[0], y=point[1], name="Door", appearance=Appearance(sprite),
-                          mechanism=door, blocks_movement=not occupied)
+                          mechanism=DoorMechanism())
         floor.add_entity(fixture)
 
 

@@ -13,11 +13,6 @@ class GameWorld:
     engine: Engine
     map_shape: Tuple[int, int]
     current_floor: int
-    # Snapshots made before generation metadata was recorded have no known seed or revision.
-    seed: int | None = None
-    generator_revision: int | None = None
-    decoration_variant: int = 0
-    household_profile: HouseholdProfile | None = None
 
     def __init__(
         self,

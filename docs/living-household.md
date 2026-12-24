@@ -41,7 +41,7 @@ plus a tower-wide allocation of cats. The summit keeps its special content.
 Occupations, apparent ancestry, compatible appearances and individual
 personalities are separately represented. The profile and population use
 independent seeded streams. Generator revision 5 identifies this casting and
-placement model. Existing saves keep their previous resident states and cast.
+placement model.
 
 See [C2 population design and results](living-household-population.md) for the
 complete model, example towers, performance and inspection commands.
@@ -132,8 +132,7 @@ levels, aware of their starting room and ready at the initial floor clock. Their
 first activities and subsequent decisions use the ordinary actor scheduler.
 Entering a previously unvisited floor rebases actor readiness to the current
 player clock. Leaving and returning preserves existing progress and remaining
-delays. Loading an earlier save retains the recorded actor state and discards
-the obsolete warm-up flag.
+delays. Loading a save restores the recorded actor state.
 
 Experiment 5 compared arrival states after 0, 5, 10, 25, 50, 100 and 200 ordinary
 movement turns in a blind visual gallery. Zero warm-up was among the preferred

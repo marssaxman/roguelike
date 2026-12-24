@@ -2,10 +2,9 @@
 
 Climb a ten-story castle, steal the magical amulet that represents Bob's life
 savings, and escape through the front door. Bob has already asked you to leave.
-Each new game generates a furnished castle. Furniture blocks ordinary walking.
-Shift-direction lets you climb onto suitable pieces and open or close doors
-in passing. Closed doors block movement and sight and attenuate warnings. You can travel back down through the floors you've explored,
-so remember how you got in.
+Each game generates a new furnished castle. You can retrace your steps,
+so remember how you got in. If someone sees you attack an inhabitant,
+they may call for the guards.
 
 ## Play
 
@@ -22,37 +21,23 @@ or **H** to view the controls reference.
 
 | Key | Action |
 | --- | --- |
-| Arrows, keypad directions, Home/End/PageUp/PageDown, H/J/K/L/Y/U/B/N | Move, bump to attack hostile creatures, exchange places with peaceful residents, or operate fixtures. Bump a closed interior door to open it, then move through. Walk into stairs or the outside door to use them. |
-| **Shift + direction** | Move carefully or clamber onto chairs, couches, beds and tables. Open and enter a closed door, or leave an open doorway and close it behind you. Move off furniture through an accessible edge. |
-| **Ctrl + direction** | Deliberately attack an adjacent creature or open/close an unoccupied adjacent door |
-| **A** | Target an attack or door operation, confirm with Enter or a map click, cancel with Esc |
+| Arrows, keypad, Home/End/PageUp/PageDown, H/J/K/L/Y/U/B/N | Move. Bump foes to attack, pass residents, or use doors and stairs. |
+| **Shift + direction** | Move carefully, climb furniture or close a door behind you |
+| **Ctrl + direction** | Attack an adjacent creature or open or close a door |
+| **A** | Target an attack or door. Enter or click to confirm, Esc to cancel. |
 | **Z** | Pick up an item |
-| **E** | Open inventory |
-| **A** (inventory) | Use or equip an item |
-| **D** (inventory) | Drop an item |
+| **E** | Open inventory. Use Up/Down to select, A to use or equip, D to drop. |
 | **/** | Look around |
 | **V** | Read the message history |
 | **C** | Character information |
 | **.**, keypad 5, Clear | Wait one turn |
-| **Shift + .** or **Shift + keypad 5** (also Shift-Clear) | Rest until healed, interrupted or the time limit. At full health, wait for events. |
-| Any fresh gameplay key or map click during rest | Cancel rest |
-| **F10** | Toggle between 1× and 2× map zoom during play |
+| **Shift + wait key** or **>** | Rest or wait for events. Press a key or click to stop. |
+| **F10** | Toggle map zoom |
 | **F11** | Toggle fullscreen |
-| **Q** or **Esc** | Save and quit from normal play |
+| **Q** or **Esc** | Save and quit during play |
 
-In targeting and look mode, Shift/Ctrl/Alt move the cursor 5/10/20 cells.
-See [Interior doors](docs/doors.md) for timing and a reproducible bedroom playtest.
-
-The game initially uses fullscreen and 2× map zoom. F10 and F11 remember
-your choices across games and application launches. Preferences live in
-`$XDG_CONFIG_HOME/bobs-insanity/display.json` (normally
-`~/.config/bobs-insanity/display.json`). On small windows, the map uses
-1× if 2× would leave room for fewer than 20 columns or 12 rows, and
-restores your requested zoom when there is enough room again.
-
-Safe waiting gradually restores health, with faster recovery on seating and
-beds. For the movement costs, recovery rates, and short furniture playtest
-routes, see [Furniture movement and recovery](docs/furniture-movement.md).
+When looking or targeting, hold Shift, Ctrl or Alt to move the cursor
+5, 10 or 20 squares. Rest somewhere safe to recover health. A bed helps.
 
 ## Replay a castle
 

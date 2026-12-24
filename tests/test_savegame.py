@@ -1,7 +1,6 @@
 from copy import deepcopy
 from hashlib import sha256
 import json
-import lzma
 import os
 from pathlib import Path
 import pickle
@@ -43,8 +42,6 @@ def _floor_state(game_map: GameMap) -> dict[str, object]:
         "rooms": sorted(
             (room.id, sorted(room.connection_ids())) for room in game_map.base_map.rooms
         ),
-        "plans": sorted((room, plan.role, plan.furniture) for room, plan in game_map.room_plans.items()),
-        "floor_plan": repr(game_map.floor_plan),
         "furnished": sha256(repr(sorted(game_map.furnished_rooms.items())).encode()).hexdigest(),
         "walkable": sha256(game_map.walkable.tobytes()).hexdigest(),
         "styles": sorted((room, style.floor.value, style.wall.value) for room, style in game_map.room_styles.items()),
@@ -166,26 +163,17 @@ print(json.dumps(report))
         self.assertEqual(child.returncode, 0, child.stderr)
         self.assertEqual(json.loads(child.stdout), json.loads(json.dumps(expected)))
 
-    def test_legacy_snapshot_loads_and_the_next_save_has_a_version(self) -> None:
-        original = self._small_run()
-        del original.game_map.floor_plan
-        del original.game_map.furnished_rooms
-        fixture = entity_factories.pantry_cupboard.spawn(original.game_map, 1, 1)
-        legacy = lzma.compress(pickle.dumps(original))
-        self.path.write_bytes(legacy)
-        loaded = load_game(self.path)
-        self.assertIsNone(loaded.game_map.floor_plan)
-        self.assertFalse(loaded.game_map.furnished_rooms)
-        self.assertFalse(loaded.game_map.furniture_at)
-        self.assertEqual(sum(e.name == fixture.name for e in loaded.game_map.entities), 1)
-        self.path.write_bytes(_HEADER.pack(_MAGIC, 1) + legacy)
-        loaded_v1 = load_game(self.path)
-        self.assertFalse(loaded_v1.game_map.furniture_at)
-        self.path.write_bytes(legacy)
-        self.assertEqual((loaded.player.x, loaded.player.y), (2, 2))
-        self.assertEqual(self.path.read_bytes(), legacy)
-        loaded.save_as(self.path)
+    def test_current_snapshot_round_trip(self) -> None:
+        engine = self._small_run()
+        self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
+        engine.save_as(self.path)
         self.assertTrue(self.path.read_bytes().startswith(_HEADER.pack(_MAGIC, SAVE_VERSION)))
+        loaded = load_game(self.path)
+        self.assertEqual(loaded.time, engine.time)
+        self.assertEqual((loaded.player.x, loaded.player.y), (2, 2))
+        self.assertIs(loaded.player.gamemap, loaded.game_map)
+        self.assertIs(loaded.game_map.engine, loaded)
+        self.assertIs(loaded.player.fighter.parent, loaded.player)
 
     def test_finished_outcomes_survive_reload(self) -> None:
         for outcome in (RunOutcome.VICTORY, RunOutcome.DEFEAT):
@@ -214,19 +202,29 @@ print(json.dumps(report))
         with patch("savegame.pickle.loads") as decode, patch("setup_game.SAVE_FILENAME", self.path):
             handler = menu.handle_events(KeyDown(sym=KeySym.C, scancode=Scancode.UNKNOWN, mod=Modifier.NONE))
             assert isinstance(handler, PopupMessage)
-            self.assertIn(f"Save version {future_version} is unsupported", handler.text)
+            self.assertIn("Incompatible save version. Start a new game.", handler.text)
             decode.assert_not_called()
         self.assertEqual(self.path.read_bytes(), data)
 
-    def test_rejects_truncated_saves(self) -> None:
+    def test_rejects_corrupt_saves(self) -> None:
         self._small_run().save_as(self.path)
         data = self.path.read_bytes()
-        for partial in (data[:3], data[:_HEADER.size], data[:-1]):
-            with self.subTest(length=len(partial)):
-                self.path.write_bytes(partial)
+        for corrupt in (data[:3], data[:_HEADER.size], data[:-1], data + b"extra",
+                        data[:_HEADER.size] + b"invalid payload"):
+            with self.subTest(length=len(corrupt)):
+                self.path.write_bytes(corrupt)
                 with self.assertRaises(SaveError):
                     load_game(self.path)
-                self.assertEqual(self.path.read_bytes(), partial)
+                self.assertEqual(self.path.read_bytes(), corrupt)
+
+    def test_invalid_schedule_preserves_the_last_save(self) -> None:
+        engine = self._small_run()
+        engine.save_as(self.path)
+        previous = self.path.read_bytes()
+        engine.player.next_ready += 100
+        with self.assertRaisesRegex(SaveError, "between player decisions"):
+            engine.save_as(self.path)
+        self.assertEqual(self.path.read_bytes(), previous)
 
     def test_failed_validation_or_interrupted_replacement_preserves_the_last_save(self) -> None:
         engine = self._small_run()

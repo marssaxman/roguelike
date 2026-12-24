@@ -19,7 +19,7 @@ from input_handlers import EventHandler, GameOverEventHandler, PopupMessage
 import main
 from maze.basemap import BaseMap, Tile
 from maze.towermap import TowerMap
-from savegame import load_game
+from savegame import SAVE_VERSION, _HEADER, _MAGIC, load_game
 from sdl_game import SDLGame
 from sdl_support import software_video
 from setup_game import ControlsScreen, MainMenu
@@ -226,6 +226,19 @@ class GameSessionTests(TestCase):
             self.launch([key(KeySym.N), key(KeySym.ESCAPE), Quit()])
         self.assertEqual(self.path.read_bytes(), previous)
 
+    def test_new_run_preserves_an_incompatible_save_on_quit_and_game_over(self) -> None:
+        data = _HEADER.pack(_MAGIC, SAVE_VERSION + 1)
+        self.path.write_bytes(data)
+        with patch("setup_game.new_game", return_value=small_run()), self.assertRaises(SystemExit) as exit_game:
+            self.launch([key(KeySym.N), key(KeySym.RETURN), key(KeySym.Q)])
+        self.assertIn("Game not saved", str(exit_game.exception))
+        self.assertEqual(self.path.read_bytes(), data)
+
+        engine = small_run()
+        engine.player.fighter.hp = 0
+        main.save_game(EventHandler(engine), str(self.path))
+        self.assertEqual(self.path.read_bytes(), data)
+
     def test_controls_reference_can_be_viewed_without_starting_a_run(self) -> None:
         small_run().save_as(self.path)
         previous = self.path.read_bytes()
@@ -243,9 +256,12 @@ class GameSessionTests(TestCase):
                 "PageDown", "pass residents", "Ctrl + direction", "A: target an attack", "Shift + wait key", "Z: pick up", "E: open inventory",
                 "/: look around", "C: character information", "V: message history",
                 "F10: toggle map zoom", "F11: toggle fullscreen", "Q/Esc: save and quit",
-                "Defaults: 2x zoom and fullscreen", "Choices are saved",
+                "Enter/click", "A: use", "D: drop",
             ):
                 self.assertIn(label, content)
+            for _, lines in handler.SECTIONS:
+                for line in lines:
+                    self.assertLessEqual(len(line), console.width - 4)
             frames.append(rows)
 
         with (
