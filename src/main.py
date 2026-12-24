@@ -99,13 +99,13 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                     context.present(root_console, integer_scaling=True)
 
                 try:
-                    animating_combat = (
+                    animating_effects = (
                         isinstance(handler, input_handlers.EventHandler)
-                        and bool(handler.engine.game_map.combat_effects)
+                        and bool(handler.engine.game_map.combat_effects or handler.engine.game_map.alarm_effects)
                     )
                     resting = isinstance(handler, input_handlers.RestingEventHandler)
                     cancelled_rest = False
-                    for event in tcod.event.wait(timeout=0.04 if animating_combat or resting else 0.3):
+                    for event in tcod.event.wait(timeout=0.04 if animating_effects or resting else 0.3):
                         if cancelled_rest and isinstance(event, (tcod.event.KeyDown, tcod.event.MouseButtonDown)):
                             continue
                         if (

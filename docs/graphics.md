@@ -78,6 +78,33 @@ cells. Reject events on UI, outside the viewport and outside the map. Use
 the inverse for rendering a selection. Clamp at map edges and test after
 resizing, changing packs, entering fullscreen and switching floors.
 
+## Transient map effects
+
+Combat strikes and [Witness reactions](witness.md#visual-feedback) use
+monotonic wall time. The SDL loop requests another frame after at most
+40 ms while effects are active. Input can wake it sooner. Drawing and
+waiting for input leave the simulation clock and gameplay RNG alone.
+
+The renderer draws the floor and furniture, then the warning arcs, actors
+with their reaction outlines, the existing combat tint and strike markers,
+and the targeting cursor. The map rectangle clips every layer. The HUD and
+inventory are drawn afterward. The active viewport determines pixel placement
+and the player's actual sight determines which actors can produce effects.
+
+The gold outline traces the eight-neighbor boundary of the source frame's
+opaque pixels, with one source pixel of padding. SDL draws the mask behind
+the body with the same anchor, mirroring, seated dimensions or reclining
+rotation. Each source frame shares one cached mask across its two facings.
+The warning arcs use cached textures indexed by displayed radius and rebuilt
+on a zoom change. Both use golden yellow RGB (255, 218, 62). The arcs have
+a thin brown edge for contrast on pale floors.
+
+The outline reaches peak intensity immediately, holds for 80 ms and fades
+over the next 280 ms. Two successive wavefronts begin 160 ms apart. Each
+pair of arcs expands from 0.56 to 1.375 displayed tile widths over 360 ms
+while fading. The full shout lasts 520 ms. The wavefronts express a shout
+locally. The simulated hearing neighborhood still uses its own terrain rules.
+
 ## What persists
 
 Save the actual generated castle and changes to it. A seed helps reproduce

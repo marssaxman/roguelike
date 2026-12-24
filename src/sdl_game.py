@@ -93,6 +93,8 @@ class SDLGame:
         self.ui: SDLConsoleRender | None = SDLConsoleRender(SDLTilesetAtlas(renderer, ui_tileset))
         self._atlases: dict[tuple[Sheet, bool], Texture] = {}
         self._markers: dict[graphics.CombatMarker, Texture] = {}
+        self._outlines: dict[Frame, Texture] = {}
+        self._arcs: dict[int, Texture] = {}
         self._floor: GameMap | None = None
         self._terrain: Terrain = {}
         self._furniture: dict[tuple[int, int], Frame] = {}
@@ -109,6 +111,8 @@ class SDLGame:
         """Release renderer-owned resources before the context destroys its SDL renderer."""
         self._atlases.clear()
         self._markers.clear()
+        self._outlines.clear()
+        self._arcs.clear()
         self.ui = None
 
     def _atlas(self, sheet: Sheet, warm: bool) -> Texture:
@@ -203,6 +207,48 @@ class SDLGame:
                 tint = _LIT if game_map.visible[x, y] else _REMEMBERED
                 self._draw_source(frame, *layout.cell_rect(x, y)[:2], tint)
 
+    def _draw_reaction(
+        self, source: Frame, dest: tuple[int, int, int, int], angle: float, age: float,
+    ) -> None:
+        # A mirrored sprite shares the same mask. Apply the body's exact pose
+        # and anchor to the padded outline before drawing the body over it.
+        key = Frame(source.sheet, source.cell)
+        texture = self._outlines.get(key)
+        if texture is None:
+            texture = self.renderer.upload_texture(graphics.alarm_outline(key))
+            texture.blend_mode = BlendMode.BLEND
+            texture.scale_mode = ScaleMode.NEAREST
+            self._outlines[key] = texture
+        duration = graphics.AlarmEffect.REACTION.value
+        texture.alpha_mod = round(255 * min(1., (duration - age) / (duration - graphics.REACTION_HOLD)))
+        x, y, width, height = dest
+        pad = max(1, round(self._cell_px / source.sheet.cell_px))
+        self.renderer.copy(
+            texture, dest=(x - pad, y - pad, width + 2 * pad, height + 2 * pad),
+            angle=angle, flip=RendererFlip.HORIZONTAL if source.flip_x else RendererFlip.NONE,
+        )
+
+    def _draw_warnings(self, game_map: GameMap, layout: MapPresentation, now: float) -> None:
+        for (actor, effect), start in game_map.alarm_effects.items():
+            if effect is not graphics.AlarmEffect.WARNING or not layout.view.contains(actor.x, actor.y):
+                continue
+            x, y, size, _ = layout.cell_rect(actor.x, actor.y)
+            for delay in (0., graphics.WAVE_DELAY):
+                progress = (now - start - delay) / (effect.value - graphics.WAVE_DELAY)
+                if not 0 <= progress < 1:
+                    continue
+                inner, outer = graphics.WAVE_RADIUS
+                radius = max(1, round(size * (inner + (outer - inner) * progress)))
+                texture = self._arcs.get(radius)
+                if texture is None:
+                    pixels = graphics.warning_arcs(radius, max(1, round(size / 16)))
+                    texture = self.renderer.upload_texture(pixels)
+                    texture.blend_mode = BlendMode.BLEND
+                    self._arcs[radius] = texture
+                texture.alpha_mod = round(255 * (1 - progress))
+                offset = (size - texture.width) // 2
+                self.renderer.copy(texture, dest=(x + offset, y + offset, texture.width, texture.height))
+
     def _draw_entities(
         self, game_map: GameMap, layout: MapPresentation, now: float, *, resting: bool = False,
     ) -> None:
@@ -221,23 +267,26 @@ class SDLGame:
                     or isinstance(entity.ai, HouseholdAI) and entity.ai.observable_activity in ("asleep", "lying down")) and item is not None
                 and item.offering.kind is Kind.BED
             )
+            angle = 0
             if isinstance(entity, Actor) and entity.is_alive and traversal is not None and (traversal.seating or reclining):
                 # Compact seated and reclining sprites leave the furnishing
                 # visible. Each body stays within its authoritative map cell.
                 width = max(1, size * 9 // 10)
                 height = max(1, size * 4 // 5)
-                angle = 0
                 if reclining and item is not None:
                     if isinstance(item.site, RectSite):
                         angle = {"north": 0, "east": 90, "south": 180, "west": 270}[item.site.pose.back]
                     width = max(1, size * 4 // 5)
                     height = max(1, size * 9 // 10)
                 dest = (x + (size - width) // 2, y + (size - height) // 2, width, height)
-                self._draw_source(source, x, y, tint, dest=dest, angle=angle)
             else:
-                self._draw_source(
-                    source, x + size // 2 - anchor_x * size // source_px, y + size - anchor_y * size // source_px, tint,
-                )
+                dest = (x + size // 2 - anchor_x * size // source_px, y + size - anchor_y * size // source_px,
+                        size, size)
+            if game_map.alarm_effects and isinstance(entity, Actor):
+                start = game_map.alarm_effects.get((entity, graphics.AlarmEffect.REACTION))
+                if start is not None:
+                    self._draw_reaction(source, dest, angle, now - start)
+            self._draw_source(source, x, y, tint, dest=dest, angle=angle)
 
     def _draw_effects(self, game_map: GameMap, layout: MapPresentation, now: float) -> None:
         for position, markers in game_map.combat_markers(layout.view, now).items():
@@ -280,10 +329,14 @@ class SDLGame:
         game_map = handler.engine.game_map
         renderer = self.renderer
         now = time.monotonic()
+        if game_map.alarm_effects:
+            game_map.prune_alarm_effects(now)
         renderer.clip_rect = layout.rect
         try:
             self._draw_terrain(game_map, layout)
             self._draw_furniture(game_map, layout)
+            if game_map.alarm_effects:
+                self._draw_warnings(game_map, layout, now)
             self._draw_entities(game_map, layout, now, resting=isinstance(handler, RestingEventHandler))
             renderer.draw_blend_mode = BlendMode.BLEND
             self._draw_effects(game_map, layout, now)
@@ -346,6 +399,7 @@ class SDLGame:
             self._cell_px = size
             self._atlases.clear()
             self._markers.clear()
+            self._arcs.clear()
         target = handler.engine.mouse_location if isinstance(handler, SelectIndexHandler) else None
         view = game_map.get_viewport(width // size, map_height // size, target=target)
         layout = MapPresentation(view, (width - view.width * size) // 2, (map_height - view.height * size) // 2, size)

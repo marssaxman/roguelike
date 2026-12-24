@@ -72,6 +72,7 @@ class GameMap:
         self.explored: NDArray[np.bool_] = np.full(shape, fill_value=False, order="F")
         self.last_animate_time: float | None = None
         self.combat_effects: dict[tuple[int, int, int, int], tuple[float, bool]] = {}
+        self.alarm_effects: dict[tuple[Actor, graphics.AlarmEffect], float] = {}
 
     def _derive_terrain_masks(self) -> None:
         self.household_environment: Environment | None = None
@@ -103,8 +104,9 @@ class GameMap:
 
     def __getstate__(self) -> dict[str, object]:
         state = vars(self).copy()
-        del state["combat_effects"], state["last_animate_time"]
-        for key in ("walkable", "terrain_walkable", "transparent", "visible", "furniture_at", "furniture_by_id", "household_environment", "door_at"):
+        del state["combat_effects"], state["alarm_effects"], state["last_animate_time"]
+        for key in ("walkable", "terrain_walkable", "transparent", "visible", "furniture_at",
+                    "furniture_by_id", "household_environment", "door_at"):
             state.pop(key, None)
         return state
 
@@ -121,6 +123,7 @@ class GameMap:
         state.setdefault("remembered_open_doors", set())
         vars(self).update(state)
         self.combat_effects = {}
+        self.alarm_effects = {}
         self.last_animate_time = None
         self.visible = np.zeros(self.base_map.shape, dtype=np.bool_, order="F")
         self._derive_terrain_masks()
@@ -242,6 +245,17 @@ class GameMap:
         dx = max(-1, min(1, attacker.x - target.x))
         dy = max(-1, min(1, attacker.y - target.y))
         self.combat_effects[target.x, target.y, dx, dy] = time.monotonic(), hit
+
+    def show_alarm(self, actor: Actor, effect: graphics.AlarmEffect) -> None:
+        if self.player_sees(actor):
+            self.alarm_effects[actor, effect] = time.monotonic()
+
+    def prune_alarm_effects(self, now: float | None = None) -> None:
+        """Drop lost subjects during turns and also expire effects on redraw."""
+        for key, start in list(self.alarm_effects.items()):
+            actor, effect = key
+            if not actor.is_alive or not self.player_sees(actor) or (now is not None and now - start >= effect.value):
+                del self.alarm_effects[key]
 
     def get_viewport(self, width: int, height: int, *, target: tuple[int, int] | None = None) -> MapViewport:
         """Center on the player, shifting just enough to show a targeting cursor."""

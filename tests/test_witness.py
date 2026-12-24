@@ -3,6 +3,7 @@ from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
 import numpy as np
 from tcod.event import KeyDown, KeySym, Modifier, Scancode
@@ -15,6 +16,7 @@ import entity_factories
 from exceptions import Impossible
 from furnishing import FurnishedRoom, Kind, Placement, Site, SizedOffering
 from game_map import GameMap
+from graphics import AlarmEffect
 from household.ai import HouseholdAI
 from household.alarm import ALARM_TICKS, Alarm, WarnAction, hearing_cells, learn, useful, warning_action
 from household.casting import CAST, HOUSE_CAT
@@ -78,6 +80,78 @@ class WitnessTests(TestCase):
         self.assertIsNone(guard.alarm)
         self.assertFalse(guard.hostile_toward(self.player))
         self.assertIsNone(victim.alarm)
+        self.assertFalse(self.floor.alarm_effects)
+        self.floor.visible[:] = True
+        self.assertFalse(self.floor.alarm_effects)
+
+    def test_reaction_only_on_transition_to_active_alarm(self) -> None:
+        actor = self.resident((3, 3))
+        key = actor, AlarmEffect.REACTION
+        report = Alarm(self.player, (2, 3), 0, ALARM_TICKS)
+        with patch("game_map.time.monotonic", return_value=10.) as clock:
+            learn(actor, report)
+            self.assertEqual(self.floor.alarm_effects, {key: 10.})
+            clock.return_value = 10.1
+            learn(actor, report)
+            self.engine.time = 100
+            newer = Alarm(self.player, (2, 4), 100, ALARM_TICKS + 100)
+            learn(actor, newer)
+            learn(actor, report)
+            self.assertEqual(actor.alarm, newer)
+            self.assertEqual(self.floor.alarm_effects, {key: 10.})
+            self.floor.prune_alarm_effects(10.37)
+            self.assertFalse(self.floor.alarm_effects)
+            self.engine.time = newer.expires_at
+            clock.return_value = 20.
+            MeleeAction(self.player, 1, 0).execute()
+            self.assertEqual(self.floor.alarm_effects, {key: 20.})
+            self.assertTrue(self.floor.combat_effects)
+
+    def test_warning_and_reactions_coexist_only_on_successful_delivery(self) -> None:
+        speaker = self.resident((3, 3))
+        listeners = [self.resident((4, 3)), self.resident((5, 3))]
+        report = Alarm(self.player, (2, 3), 0, ALARM_TICKS)
+        with patch("game_map.time.monotonic", return_value=5.) as clock:
+            learn(speaker, report)
+            action = warning_action(speaker)
+            assert action is not None
+            self.assertEqual(set(self.floor.alarm_effects), {(speaker, AlarmEffect.REACTION)})
+            self.assertEqual(action.execute(), 100)
+            expected = {(a, AlarmEffect.REACTION) for a in [speaker, *listeners]}
+            expected.add((speaker, AlarmEffect.WARNING))
+            self.assertEqual(set(self.floor.alarm_effects), expected)
+            self.floor.prune_alarm_effects(5.4)
+            self.assertEqual(set(self.floor.alarm_effects), {(speaker, AlarmEffect.WARNING)})
+            clock.return_value = 5.45
+            with self.assertRaises(Impossible):
+                action.execute()
+            self.assertEqual(self.floor.alarm_effects, {(speaker, AlarmEffect.WARNING): 5.})
+            self.floor.prune_alarm_effects(5.53)
+            self.assertFalse(self.floor.alarm_effects)
+
+    def test_effects_end_on_sight_loss_death_removal_and_floor_change(self) -> None:
+        actor = self.resident((3, 3))
+        report = Alarm(self.player, (2, 3), 0, ALARM_TICKS)
+        learn(actor, report)
+        self.assertTrue(self.floor.alarm_effects)
+        self.player.place(12, 3)
+        self.engine.update_fov()
+        self.player.place(2, 3)
+        self.engine.update_fov()
+        self.assertFalse(self.floor.alarm_effects)
+        for cause in ("death", "removal", "transition"):
+            with self.subTest(cause=cause):
+                subject = self.resident((4, 3))
+                learn(subject, report)
+                self.assertTrue(self.floor.alarm_effects)
+                if cause == "death":
+                    subject.fighter.hp = 0
+                elif cause == "removal":
+                    self.floor.entities.remove(subject)
+                else:
+                    self.engine.activate_floor(GameMap(self.engine, self.floor.base_map))
+                self.floor.prune_alarm_effects()
+                self.assertFalse(self.floor.alarm_effects)
 
     def test_zero_damage_victim_alarm_and_invalid_attempt(self) -> None:
         victim = self.resident((3, 3))
@@ -142,6 +216,21 @@ class WitnessTests(TestCase):
         self.assertEqual(self.engine.message_log.messages[-1].plain_text,
                          "You hear someone yelling for the guards.")
         self.assertIs(listener.alarm, speaker.alarm)
+        self.assertFalse(self.floor.alarm_effects)
+
+    def test_unseen_inaudible_warning_stays_hidden_on_later_sight(self) -> None:
+        speaker = self.resident((12, 2))
+        listener = self.resident((13, 2))
+        learn(speaker, Alarm(self.player, (2, 3), 0, ALARM_TICKS))
+        action = warning_action(speaker)
+        assert action is not None
+        action.execute()
+        self.assertIs(listener.alarm, speaker.alarm)
+        self.assertFalse(self.engine.message_log.messages)
+        self.player.place(12, 3)
+        self.engine.update_fov()
+        self.assertTrue(self.floor.player_sees(speaker))
+        self.assertFalse(self.floor.alarm_effects)
 
     def test_cat_protection_and_damaging_spell_incident(self) -> None:
         cat = create_resident(self.floor, (3, 3), HOUSE_CAT.roles[0], HOUSE_CAT,
@@ -268,6 +357,8 @@ class WitnessTests(TestCase):
         self.assertEqual(actor.next_ready, 2500)
         assert actor.alarm is not None
         self.assertEqual(actor.alarm.intensity(self.floor.local_time), 1.)
+        self.assertFalse(self.floor.alarm_effects)
+        self.floor.show_alarm(actor, AlarmEffect.REACTION)
         with TemporaryDirectory() as directory:
             path = Path(directory) / "alarm.sav"
             self.engine.save_as(path)
@@ -278,6 +369,7 @@ class WitnessTests(TestCase):
         self.assertEqual(loaded.game_map.local_time, 0)
         self.assertEqual(restored.next_ready, 2500)
         self.assertTrue(restored.hostile_toward(loaded.player))
+        self.assertFalse(loaded.game_map.alarm_effects)
 
 
 class WitnessDemoTests(TestCase):
@@ -295,6 +387,9 @@ class WitnessDemoTests(TestCase):
         handler.handle_events(KeyDown(sym=KeySym.UP, scancode=Scancode.UP, mod=Modifier.CTRL))
         self.assertEqual(engine.time, 300)
         self.assertIsNotNone(witness.alarm)
+        self.assertIn((witness, AlarmEffect.REACTION), floor.alarm_effects)
+        self.assertIn((27, 8), {key[:2] for key in floor.combat_effects})
+        self.assertEqual(len(floor.alarm_effects), 2)
         self.assertIsNone(guard.alarm)
         self.assertFalse(guard.hostile_toward(player))
         assert guard.combat is not None

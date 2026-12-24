@@ -157,6 +157,7 @@ class Engine:
             return
         if previous is not None:
             previous.suspended_at = self.time
+            previous.alarm_effects.clear()
         elapsed = self.time - floor.suspended_at
         for actor in floor.actors:
             if actor is not self.player:
@@ -188,6 +189,8 @@ class Engine:
                     except exceptions.Impossible:
                         duration = WaitAction(actor).execute()
                     actor.next_ready = actor.gamemap.clock_time + duration
+                    if self.game_map.alarm_effects:
+                        self.game_map.prune_alarm_effects()
                     if self._watching_rest and not self.last_wait_interrupted:
                         self.last_wait_interrupted = self.visible_threat()
             finally:
@@ -213,6 +216,8 @@ class Engine:
         viz = np.logical_and(fov, np.invert(darken))
         self.game_map.visible[:] = viz
         self.game_map.remember_doors()
+        if self.game_map.alarm_effects:
+            self.game_map.prune_alarm_effects()
 
     def render_hud(self, console: Console) -> None:
         status_width = 20

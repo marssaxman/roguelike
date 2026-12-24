@@ -63,6 +63,23 @@ up to readiness and the warning interval provides no activity relief. The
 player hears a visible inhabitant shout for the guards or a generic shout
 behind a wall only if the player is in the hearing flood.
 
+## Visual feedback
+
+An inhabitant flashes gold on acquiring an active alarm through direct
+witnessing, surviving an attack or receiving a warning. A newer report
+during an existing alarm updates the information without restarting the
+flash. Once the alarm expires, a new incident can start another reaction.
+A successful warning that reaches an eligible listener produces two pairs
+of expanding gold arcs around the speaker. The victim's combat strike,
+multiple witnesses' reactions and a speaker's warning can appear together.
+
+The player must see the actor both when the event occurs and while it is
+displayed. A reaction that falls out of sight ends immediately. An unseen
+speaker retains the anonymous message when audible. Effects follow actors
+in view, expire in wall time, clear on a floor change and are omitted from
+saves. See [transient map effects](graphics.md#transient-map-effects) for
+timing, dimensions and layering.
+
 ## Stations and guard duty
 
 A `guard station` is a distinct one-cell solid furnishing using the bundled
@@ -147,8 +164,9 @@ every subsequent action.
 1. Wait twice with the period key. The Valet is eating at (27, 8), the House
    guest is eating at (26, 8), and the unseen Archer is standing watch at
    (17, 26). You stand at (27, 9).
-2. Ctrl + Up punches the Valet. Both diners become hostile and alarmed. After
-   another wait the House guest begins running toward the station.
+2. Ctrl + Up punches the Valet. Both diners flash gold as they become
+   alarmed. The Valet also shows the combat strike. After another wait the
+   House guest begins running toward the station.
 3. Stay in the room and wait to see the Archer arrive and attack. F9 prints
    the alarm's culprit, location, age, intensity, expiration, duty, activity
    target and scores, and combat investigation. The guard begins outside sight
@@ -166,6 +184,40 @@ every subsequent action.
 
 The demo uses `witness-demo.sav`, with no debug toggle required. The earlier
 household and hostility demo commands and F8/F9 controls remain available.
+
+### Crowded dining room preview
+
+Run the following command from the project root to capture a comparison
+and a looping preview with the software SDL renderer.
+
+```sh
+venv/bin/python tools/preview_alarms.py
+```
+
+The capture starts with the seed-42 Witness demonstration after two waits.
+It adds a Cook at (24, 10), a Housekeeper at (25, 11) and a Footman at
+(28, 14). The Footman can see the player but lacks sight of the Valet.
+The two extra witnesses are ready at tick 300 and the Footman at tick 400.
+Ctrl + Up produces four simultaneous reactions at tick 200. The next wait
+lets the Cook shout at tick 300, informing the Footman. The ordinary
+scheduler and warning rules determine the outcome.
+
+The script uses fixed wall-clock timestamps at 40 ms intervals and crops
+the actual rendered map at 32 pixels per tile. The stills show the quiet
+room, the strike and peak reactions, then the warning at 40 and 240 ms.
+The preview holds the initial and final frames for readability.
+
+[Animated preview](screenshots/alarm-effects.gif) · [Four-frame comparison](screenshots/alarm-effects.png)
+
+In the standard demo, the SDL launcher showed both reactions and the
+combat strike at tick 300. Two idle redraws left the clock at 300. The
+next wait took the game to tick 400 with the House guest running. Saving
+and reloading retained the alarms and cleared the transient effects.
+A 67-action comparison with main matched actor positions, health,
+readiness, hostility, alarm priorities, household modes, combat paths,
+messages and simulation RNG on every turn. The original SDL reference
+frames still match. Two runs of the preview command produced identical
+PNG and GIF files.
 
 ## Reproducing the measurements
 

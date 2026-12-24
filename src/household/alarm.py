@@ -9,6 +9,7 @@ from actions import Action, ORDINARY_ACTION_TICKS
 import color
 from exceptions import Impossible
 from doors import CLOSED_DOOR_SOUND_COST
+from graphics import AlarmEffect
 from perception import sight_field
 
 if TYPE_CHECKING:
@@ -48,6 +49,8 @@ def learn(listener: Actor, report: Alarm) -> None:
         return
     listener.become_hostile_toward(report.culprit)
     if listener.alarm is None or report.priority > listener.alarm.priority:
+        if listener.alarm is None or not listener.alarm.intensity(listener.gamemap.local_time):
+            listener.gamemap.show_alarm(listener, AlarmEffect.REACTION)
         listener.alarm = report
 
 
@@ -115,6 +118,7 @@ class WarnAction(Action):
             raise Impossible("Nobody needs that warning.")
         for actor in recipients:
             learn(actor, self.report)
+        floor.show_alarm(self.entity, AlarmEffect.WARNING)
         player = floor.engine.player
         if player in floor.entities and (player.x, player.y) in heard:
             message = (f'{self.entity.name} shouts, "Guards!"' if floor.player_sees(self.entity)

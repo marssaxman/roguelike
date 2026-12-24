@@ -14,6 +14,7 @@ from display_preferences import DisplayPreferences
 import entity_factories
 from game_map import GameMap
 from game_world import GameWorld
+from graphics import AlarmEffect
 from input_handlers import EventHandler, GameOverEventHandler, PopupMessage
 import main
 from maze.basemap import BaseMap, Tile
@@ -82,6 +83,32 @@ class GameSessionTests(TestCase):
             finish = key(KeySym.DOWN)
         engine.save_as(self.path)
         return engine, finish
+
+    def test_warning_alone_keeps_redrawing_without_advancing_time(self) -> None:
+        engine = small_run()
+        actor = entity_factories.soldier.spawn(engine.game_map, 3, 4)
+        timeouts: list[float] = []
+        with patch("game_map.time.monotonic", return_value=100.) as clock:
+            engine.game_map.show_alarm(actor, AlarmEffect.WARNING)
+
+            def wait(*, timeout: float) -> list[Event]:
+                timeouts.append(timeout)
+                if len(timeouts) == 1:
+                    return [key(KeySym.N)]
+                if len(timeouts) == 2:
+                    return [key(KeySym.RETURN)]
+                if len(timeouts) == 3:
+                    clock.return_value = 100.6
+                    return []
+                return [key(KeySym.Q)]
+
+            with (software_video(), patch("main.SAVE_FILENAME", str(self.path)),
+                  patch("setup_game.new_game", return_value=engine),
+                  patch("tcod.event.wait", side_effect=wait), self.assertRaises(SystemExit)):
+                main.main(seed=42)
+        self.assertEqual(timeouts, [0.3, 0.3, 0.04, 0.3])
+        self.assertEqual(engine.time, 0)
+        self.assertFalse(engine.game_map.alarm_effects)
 
     def test_completed_game_returns_to_menu_and_starts_another_run(self) -> None:
         draw = SDLGame.draw

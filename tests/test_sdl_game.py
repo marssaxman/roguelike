@@ -3,6 +3,7 @@ from copy import deepcopy
 from dataclasses import replace
 from functools import cache
 from hashlib import sha256
+import pickle
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -309,6 +310,88 @@ class SDLGameTests(TestCase):
         with patch("game_map.time.monotonic", return_value=100.25):
             self.game.draw(handler, self.console)
         self.assertNotIn(key, game_map.combat_effects)
+
+    def test_alarm_effects_follow_sprite_and_clip_at_viewport(self) -> None:
+        from game_map import MapViewport
+        engine = new_game(seed=42, witness_demo=8)
+        floor = engine.game_map
+        handler = MainGameEventHandler(engine)
+        actor = floor.get_actor_at_location(26, 8)
+        assert actor is not None
+        with patch("game_map.time.monotonic", return_value=100.) as clock:
+            for size in (16, 32, 48):
+                with self.subTest(size=size):
+                    game = SDLGame(self.renderer, self.ui_tileset, 60, 32, cell_px=size)
+                    game.draw(handler, self.console)
+                    layout = MapPresentation(MapViewport(26, 8, 30, 12), 40, 40, size)
+                    self.renderer.draw_color = (0, 0, 0, 255)
+                    self.renderer.clear()
+                    game._draw_map(handler, layout)
+                    before = self.renderer.read_pixels(format="RGB")
+                    floor.show_alarm(actor, graphics.AlarmEffect.REACTION)
+                    floor.show_alarm(actor, graphics.AlarmEffect.WARNING)
+                    clock.return_value = 100.04
+                    game._draw_map(handler, layout)
+                    pixels = self.renderer.read_pixels(format="RGB")
+                    x, y, width, height = layout.rect
+                    self.assertTrue(np.any(pixels[y:y+size, x:x+size] != before[y:y+size, x:x+size]))
+                    self.assertTrue(np.any(pixels[y:y+size, x+size:x+2*size] != before[y:y+size, x+size:x+2*size]))
+                    self.assertFalse(pixels[:y].any())
+                    self.assertFalse(pixels[:, :x].any())
+                    self.assertFalse(pixels[y+height:].any())
+                    self.assertFalse(pixels[:, x+width:].any())
+                    cached = dict(game._outlines), dict(game._arcs)
+                    game._draw_map(handler, layout)
+                    self.assertEqual((game._outlines, game._arcs), cached)
+                    # A camera shift moves the effects with the actor.
+                    moved = replace(layout, view=MapViewport(25, 7, 29, 11))
+                    game._draw_map(handler, moved)
+                    left, top, _, _ = moved.cell_rect(actor.x, actor.y)
+                    np.testing.assert_array_equal(
+                        self.renderer.read_pixels(rect=(left, top, size, size), format="RGB"),
+                        pixels[y:y+size, x:x+size],
+                    )
+                    clock.return_value = 100.6
+                    game._draw_map(handler, moved)
+                    self.assertFalse(floor.alarm_effects)
+                    clock.return_value = 100.
+                    floor.last_animate_time = None
+
+    def test_alarm_rendering_preserves_simulation_and_combat(self) -> None:
+        engine = new_game(seed=42, witness_demo=8)
+        floor = engine.game_map
+        handler = MainGameEventHandler(engine)
+        with patch("game_map.time.monotonic", return_value=100.) as clock:
+            for _ in range(2):
+                handler.handle_events(key_press(KeySym.PERIOD))
+            handler.handle_events(KeyDown(sym=KeySym.UP, scancode=Scancode.UP, mod=Modifier.CTRL))
+            state = pickle.dumps(engine)
+            self.game.draw(handler, self.console)
+            self.assertTrue(self.game._markers)
+            self.assertEqual(len(self.game._outlines), 2)
+            clock.return_value = 100.28
+            self.game.draw(handler, self.console)
+            self.assertFalse(floor.combat_effects)
+            self.assertTrue(floor.alarm_effects)
+            clock.return_value = 100.37
+            self.game.draw(handler, self.console)
+            self.assertFalse(floor.alarm_effects)
+            self.assertEqual(pickle.dumps(engine), state)
+
+    def test_alarm_outline_matches_both_frames_and_facings(self) -> None:
+        sprite = BUNDLED.sprite(SpriteId.PLAYER)
+        self.renderer.draw_color = (0, 0, 0, 255)
+        for frame in range(2):
+            views = []
+            for facing in (Facing.LEFT, Facing.RIGHT):
+                self.renderer.clear()
+                source = sprite.frame(frame, facing)
+                self.game._draw_reaction(source, (20, 20, 16, 16), 0, 0.)
+                pixels = self.renderer.read_pixels(rect=(19, 19, 18, 18), format="RGB")
+                self.assertTrue(np.any(np.all(pixels == graphics.ALARM_GOLD, axis=2)))
+                views.append(pixels)
+            np.testing.assert_array_equal(views[0][:, ::-1], views[1])
+        self.assertEqual(len(self.game._outlines), 2)
 
     def test_default_map_and_hud_enlarge_with_the_window(self) -> None:
         engine = new_game(seed=78)
