@@ -18,10 +18,8 @@ class AlarmEffect(Enum):
 
 
 ALARM_GOLD = (255, 218, 62)
-WAVE_EDGE = (91, 53, 15, 200)
 REACTION_HOLD = 0.08
-WAVE_DELAY = 0.16
-WAVE_RADIUS = (0.56, 1.375)  # Displayed tile widths.
+WARNING_FADE = 0.16
 
 
 def alarm_outline(frame: Frame) -> NDArray[np.uint8]:
@@ -40,16 +38,26 @@ def alarm_outline(frame: Frame) -> NDArray[np.uint8]:
     return pixels
 
 
-def warning_arcs(radius: int, thickness: int) -> NDArray[np.uint8]:
-    """Two short, opposing arcs in a transparent square."""
-    y, x = np.ogrid[-radius - 1:radius + 2, -radius - 1:radius + 2]
-    distance = x * x + y * y
-    sides = np.abs(y) <= radius * 0.65
-    arc = sides & ((radius - thickness) ** 2 < distance) & (distance <= radius ** 2)
-    edge = sides & ((radius - thickness - 1) ** 2 < distance) & (distance <= (radius + 1) ** 2)
-    pixels = np.zeros((*arc.shape, 4), dtype=np.uint8)
-    pixels[edge] = WAVE_EDGE
-    pixels[arc] = (*ALARM_GOLD, 255)
+def reaction_marker() -> NDArray[np.uint8]:
+    """A small, outlined exclamation mark in the upper-right of a 16px tile."""
+    glyph = (
+        ".###.",
+        "#hyy#",
+        "#hyy#",
+        "#yyy#",
+        "#yyo#",
+        ".#o#.",
+        ".###.",
+        ".###.",
+        "#yyy#",
+        ".###.",
+    )
+    palette = {"#": (30, 18, 29), "h": (255, 250, 169), "y": ALARM_GOLD, "o": (241, 147, 37)}
+    pixels = np.zeros((16, 16, 4), dtype=np.uint8)
+    for y, row in enumerate(glyph):
+        for x, ink in enumerate(row):
+            if ink != ".":
+                pixels[y, 11 + x] = (*palette[ink], 255)
     return pixels
 
 

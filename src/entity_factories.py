@@ -13,6 +13,7 @@ from entity import Actor, CreatureKind, Item, Fixture
 player = Actor(
     appearance=Appearance(SpriteId.PLAYER),
     name="Player",
+    protected=False,
     ai_cls=Passive,
     equipment=Equipment(),
     fighter=Fighter(hp=30, base_defense=1, base_power=2),
@@ -23,6 +24,7 @@ player = Actor(
 orc = Actor(
     appearance=Appearance(SpriteId.ORC),
     name="Orc",
+    can_report=True,
     ai_cls=Passive,
     combat=MeleeCombat(),
     hostile_to_player=True,
@@ -47,6 +49,7 @@ troll=Actor(
 rat=Actor(
     appearance=Appearance(SpriteId.RAT),
     name="Rat",
+    protected=False,
     creature_kind=CreatureKind.RAT,
     can_operate_doors=False,
     ai_cls=Passive,
@@ -74,6 +77,7 @@ archer=Actor(
 wizard=Actor(
     appearance=Appearance(SpriteId.WIZARD, tint=(255, 0, 255)),
     name="Wizard",
+    can_report=True,
     ai_cls=Passive,
     combat=MeleeCombat(),
     hostile_to_player=True,
@@ -86,6 +90,8 @@ wizard=Actor(
 silly=Actor(
     appearance=Appearance(SpriteId.HELPER, tint=(255, 0, 255)),
     name="Helper",
+    # A companion of the burglar, outside Bob's household.
+    protected=False,
     ai_cls=Epic_friend,
     fighter=Fighter(hp=10, base_defense=0, base_power=3),
     equipment=Equipment(),
@@ -96,6 +102,7 @@ silly=Actor(
 armored_rat=Actor(
     appearance=Appearance(SpriteId.ARMORED_RAT),
     name="Armored Rat",
+    protected=False,
     creature_kind=CreatureKind.ARMORED_RAT,
     can_operate_doors=False,
     ai_cls=Passive,

@@ -44,12 +44,12 @@ def useful(listener: Actor, report: Alarm) -> bool:
                  or report.priority > listener.alarm.priority))
 
 
-def learn(listener: Actor, report: Alarm) -> None:
+def learn(listener: Actor, report: Alarm, *, show_reaction: bool = True) -> None:
     if not useful(listener, report):
         return
     listener.become_hostile_toward(report.culprit)
     if listener.alarm is None or report.priority > listener.alarm.priority:
-        if listener.alarm is None or not listener.alarm.intensity(listener.gamemap.local_time):
+        if show_reaction and (listener.alarm is None or not listener.alarm.intensity(listener.gamemap.local_time)):
             listener.gamemap.show_alarm(listener, AlarmEffect.REACTION)
         listener.alarm = report
 
@@ -73,7 +73,9 @@ def report_aggression(attacker: Actor | None, victim: Actor) -> None:
         # not grant knowledge of the caster's location.
         visible = sight_field(witness)
         if visible[position] and visible[incident]:
-            learn(witness, report)
+            # The victim learns the incident as usual. The strike already
+            # provides its visual feedback.
+            learn(witness, report, show_reaction=witness is not victim)
 
 
 def hearing_cells(floor: GameMap, origin: Position) -> set[Position]:

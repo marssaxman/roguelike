@@ -66,7 +66,9 @@ behavioral comparisons.
 
 Security personnel use the same household AI with an ordinary duty motivation.
 Witnessed player aggression creates local expiring information, and alarmed
-residents may warn nearby inhabitants or seek a guard station. See
+residents may warn nearby inhabitants or seek a guard station. Household
+protection includes hostile orcs, trolls, giants, wizards and security
+personnel. Orcs and wizards can also pass on accusations. See
 [The Witness](witness.md) for the new generation pass, demonstration, alarm
 model and results.
 

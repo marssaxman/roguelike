@@ -84,9 +84,9 @@ def trial(seed: int, floor_number: int, *, demonstration: bool, provoke: bool, t
         firsthand.update(set(informed) - before)
         return result
 
-    def learn(listener, record):
+    def learn(listener, record, *, show_reaction=True):
         before = listener.alarm
-        original_learn(listener, record)
+        original_learn(listener, record, show_reaction=show_reaction)
         if listener.alarm is not before:
             informed.setdefault(listener, (listener.x, listener.y))
 

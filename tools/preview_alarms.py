@@ -1,4 +1,5 @@
-"""Capture timed SDL frames from a crowded version of the Witness demonstration."""
+"""Capture timed SDL frames from the Witness demonstration or ordinary orc combat."""
+import argparse
 from pathlib import Path
 import sys
 from unittest.mock import patch
@@ -23,8 +24,8 @@ from sdl_support import software_video
 from setup_game import new_game
 
 
-def capture() -> None:
-    engine = new_game(seed=42, witness_demo=8)
+def capture(*, orc: bool = False) -> None:
+    engine = new_game(seed=14) if orc else new_game(seed=42, witness_demo=8)
     floor = engine.game_map
     handler = MainGameEventHandler(engine)
     console = tcod.console.Console(60, 32, order="F")
@@ -44,43 +45,63 @@ def capture() -> None:
             game.draw(handler, console)
             layout = game._map
             assert layout is not None
-            x, y, size, _ = layout.cell_rect(21, 5)
-            return Image.fromarray(renderer.read_pixels(rect=(x, y, size * 10, size * 11), format="RGB"))
+            x, y, size, _ = layout.cell_rect(18, 4) if orc else layout.cell_rect(21, 5)
+            width, height = (12, 12) if orc else (10, 11)
+            return Image.fromarray(renderer.read_pixels(rect=(x, y, size * width, size * height), format="RGB"))
 
         clock.return_value = 100.
-        press(KeySym.PERIOD)
-        press(KeySym.PERIOD)
-        # Two extra witnesses and a listener just around the corner from
-        # the Valet. Only the setup changes. The scheduler chooses the shout.
-        for position, index in (((24, 10), 1), ((25, 11), 3), ((28, 14), 5)):
-            appearance = CAST[index]
-            actor = create_resident(floor, position, appearance.roles[0], appearance,
-                                    HUMANOID, PROFILES[index], np.random.default_rng(index))
-            actor.next_ready = 400 if position == (28, 14) else 300
-        listener = actor
-        before = frame(100.)
-        highlights.append(("Before the attack", before))
+        if orc:
+            for key in (KeySym.DOWN, KeySym.END, KeySym.DOWN, *([KeySym.END] * 6), KeySym.LEFT):
+                press(key)
+            assert (engine.player.x, engine.player.y) == (27, 10)
+            before = frame(100.6)
+        else:
+            press(KeySym.PERIOD)
+            press(KeySym.PERIOD)
+            # Two extra witnesses and a listener just around the corner from
+            # the Valet. Only the setup changes. The scheduler chooses the shout.
+            for position, index in (((24, 10), 1), ((25, 11), 3), ((28, 14), 5)):
+                appearance = CAST[index]
+                actor = create_resident(floor, position, appearance.roles[0], appearance,
+                                        HUMANOID, PROFILES[index], np.random.default_rng(index))
+                actor.next_ready = 400 if position == (28, 14) else 300
+            listener = actor
+            before = frame(100.)
+        highlights.append(("Before retaliation" if orc else "Before the attack", before))
         frames.extend([before] * 12)
 
         clock.return_value = 101.
-        press(KeySym.UP, Modifier.CTRL)
-        assert listener.alarm is None and len(floor.alarm_effects) == 4
+        press(KeySym.UP, Modifier.NONE if orc else Modifier.CTRL)
+        if orc:
+            assert sum(a.alarm is not None and a.household_controller is not None for a in floor.actors) == 3
+        else:
+            assert listener.alarm is None and len(floor.alarm_effects) == 3
         for ms in range(0, 480, 40):
             image = frame(101. + ms / 1000)
             frames.append(image)
             if ms == 40:
-                highlights.append(("Attack and reaction, 40 ms", image))
+                highlights.append(("Strike and witnesses, 40 ms", image))
 
         clock.return_value = 102.
-        press(KeySym.PERIOD)
-        assert listener.alarm is not None
-        assert (listener, graphics.AlarmEffect.REACTION) in floor.alarm_effects
+        # Step southwest to see the listener through the open dining-room door.
+        press(KeySym.UP if orc else KeySym.END)
+        if not orc:
+            assert listener.alarm is not None
+            assert (listener, graphics.AlarmEffect.REACTION) in floor.alarm_effects
         assert any(effect is graphics.AlarmEffect.WARNING for _, effect in floor.alarm_effects)
         for ms in range(0, 640, 40):
             image = frame(102. + ms / 1000)
             frames.append(image)
-            if ms in (40, 240):
+            if ms == 40 or (ms == 440 and not orc):
                 highlights.append((f"Warning, {ms} ms", image))
+        if orc:
+            clock.return_value = 103.
+            press(KeySym.UP)
+            for ms in range(0, 640, 40):
+                image = frame(103. + ms / 1000)
+                frames.append(image)
+                if ms == 240:
+                    highlights.append(("After the third strike, 240 ms", image))
         frames.extend([frames[-1]] * 8)
         game.release_textures()
 
@@ -93,10 +114,13 @@ def capture() -> None:
         x, y = index % 2 * (width + 12), index // 2 * (height + 28)
         labels.text((x + 6, y + 6), title, fill=(255, 235, 180))
         sheet.paste(image, (x, y + 24))
-    sheet.save(out / "alarm-effects.png")
-    frames[0].save(out / "alarm-effects.gif", save_all=True, append_images=frames[1:],
+    name = "orc-witness" if orc else "alarm-effects"
+    sheet.save(out / f"{name}.png")
+    frames[0].save(out / f"{name}.gif", save_all=True, append_images=frames[1:],
                    duration=40, loop=0, optimize=True)
 
 
 if __name__ == "__main__":
-    capture()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--orc", action="store_true", help="capture the ordinary seed-14 encounter")
+    capture(orc=parser.parse_args().orc)

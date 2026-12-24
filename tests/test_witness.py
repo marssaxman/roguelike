@@ -8,7 +8,7 @@ from unittest.mock import patch
 import numpy as np
 from tcod.event import KeyDown, KeySym, Modifier, Scancode
 
-from actions import ItemAction, MeleeAction, MovementAction, WaitAction
+from actions import BumpAction, ItemAction, MeleeAction, MovementAction, WaitAction
 from components.combat import RangedCombat
 from engine import Engine
 from entity import Actor
@@ -64,6 +64,75 @@ class WitnessTests(TestCase):
         for _ in range(count):
             self.assertTrue(self.engine.perform_player_action(WaitAction(self.player)))
 
+    def test_creature_capabilities(self) -> None:
+        for prototype, protected, reports, security in (
+            (entity_factories.player, False, False, False),
+            (entity_factories.silly, False, False, False),
+            (entity_factories.orc, True, True, False),
+            (entity_factories.wizard, True, True, False),
+            (entity_factories.troll, True, False, False),
+            (entity_factories.giant, True, False, False),
+            (entity_factories.soldier, True, True, True),
+            (entity_factories.archer, True, True, True),
+            (entity_factories.rat, False, False, False),
+            (entity_factories.armored_rat, False, False, False),
+        ):
+            with self.subTest(creature=prototype.name):
+                self.assertEqual((prototype.protected, prototype.can_report, prototype.security),
+                                 (protected, reports, security))
+
+    def test_retaliation_against_orc_alarms_visible_witnesses_once(self) -> None:
+        orc = entity_factories.orc.spawn(self.floor, 3, 3)
+        witness = self.resident((4, 4))
+        hidden = self.resident((10, 3))
+        self.assertTrue(orc.hostile_toward(self.player))
+        MeleeAction(orc, -1, 0).execute()
+        self.assertIsNone(witness.alarm)
+        self.assertFalse(witness.hostile_toward(orc))
+        self.assertFalse(self.floor.alarm_effects)
+        with patch("game_map.time.monotonic", return_value=10.) as clock:
+            BumpAction(self.player, 1, 0).execute()
+            self.assertTrue(witness.hostile_toward(self.player))
+            self.assertIsNotNone(witness.alarm)
+            self.assertIsNotNone(orc.alarm)
+            self.assertIsNone(hidden.alarm)
+            self.assertEqual(self.floor.alarm_effects, {(witness, AlarmEffect.REACTION): 10.})
+            self.engine.time = 100
+            clock.return_value = 10.2
+            BumpAction(self.player, 1, 0).execute()
+            self.assertEqual(witness.alarm, Alarm(self.player, (2, 3), 100, 100 + ALARM_TICKS))
+            self.assertEqual(self.floor.alarm_effects[witness, AlarmEffect.REACTION], 10.)
+            self.assertNotIn((orc, AlarmEffect.REACTION), self.floor.alarm_effects)
+
+    def test_lethal_orc_attack_and_wizard_warning(self) -> None:
+        victim = entity_factories.orc.spawn(self.floor, 3, 3)
+        wizard = entity_factories.wizard.spawn(self.floor, 6, 3)
+        witness = self.resident((4, 4))
+        listener = self.resident((9, 8))
+        self.player.fighter.base_power = 20
+        MeleeAction(self.player, 1, 0).execute()
+        self.assertFalse(victim.is_alive)
+        self.assertIsNone(victim.alarm)
+        self.assertIsNotNone(witness.alarm)
+        self.assertIs(wizard.alarm, witness.alarm)
+        self.assertIsNone(listener.alarm)
+        self.assertIn((witness, AlarmEffect.REACTION), self.floor.alarm_effects)
+        self.assertNotIn((victim, AlarmEffect.REACTION), self.floor.alarm_effects)
+        action = warning_action(wizard)
+        assert action is not None
+        action.execute()
+        self.assertIs(listener.alarm, wizard.alarm)
+        self.assertIn((wizard, AlarmEffect.WARNING), self.floor.alarm_effects)
+
+    def test_protected_troll_cannot_report_its_own_attack(self) -> None:
+        troll = entity_factories.troll.spawn(self.floor, 3, 3)
+        witness = self.resident((4, 4))
+        MeleeAction(self.player, 1, 0).execute()
+        self.assertIsNone(troll.alarm)
+        self.assertIsNotNone(witness.alarm)
+        self.assertTrue(witness.hostile_toward(self.player))
+        self.assertNotIn((troll, AlarmEffect.REACTION), self.floor.alarm_effects)
+
     def test_lethal_attack_witnessed_without_player_visibility(self) -> None:
         victim = self.resident((3, 3))
         witness = self.resident((4, 4))
@@ -103,7 +172,9 @@ class WitnessTests(TestCase):
             self.assertFalse(self.floor.alarm_effects)
             self.engine.time = newer.expires_at
             clock.return_value = 20.
-            MeleeAction(self.player, 1, 0).execute()
+            victim = entity_factories.orc.spawn(self.floor, 2, 4)
+            MeleeAction(self.player, 0, 1).execute()
+            self.assertIsNotNone(victim.alarm)
             self.assertEqual(self.floor.alarm_effects, {key: 20.})
             self.assertTrue(self.floor.combat_effects)
 
@@ -172,12 +243,15 @@ class WitnessTests(TestCase):
 
     def test_vermin_unprotected_and_self_accusation_rejected(self) -> None:
         witness = self.resident((4, 4))
-        rat = entity_factories.rat.spawn(self.floor, 3, 3)
         self.player.fighter.base_power = 20
-        MeleeAction(self.player, 1, 0).execute()
-        self.assertFalse(rat.is_alive)
-        self.assertIsNone(witness.alarm)
-        self.assertFalse(witness.hostile_toward(self.player))
+        for prototype in (entity_factories.rat, entity_factories.armored_rat):
+            with self.subTest(creature=prototype.name):
+                rat = prototype.spawn(self.floor, 3, 3)
+                MeleeAction(self.player, 1, 0).execute()
+                self.assertFalse(rat.is_alive)
+                self.assertIsNone(witness.alarm)
+                self.assertFalse(witness.hostile_toward(self.player))
+                self.assertFalse(self.floor.alarm_effects)
         learn(witness, Alarm(witness, (4, 4), 0, ALARM_TICKS))
         self.assertIsNone(witness.alarm)
 
@@ -373,6 +447,35 @@ class WitnessTests(TestCase):
 
 
 class WitnessDemoTests(TestCase):
+    def test_ordinary_orc_encounter_in_seed_14_dining_room(self) -> None:
+        engine = new_game(seed=14)
+        player, floor = engine.player, engine.game_map
+        handler = MainGameEventHandler(engine)
+
+        def press(key: KeySym) -> None:
+            handler.handle_events(KeyDown(sym=key, scancode=Scancode.UNKNOWN, mod=Modifier.NONE))
+
+        with patch("game_map.time.monotonic", return_value=100.) as clock:
+            for key in (KeySym.DOWN, KeySym.END, KeySym.DOWN, *([KeySym.END] * 6), KeySym.LEFT):
+                press(key)
+            self.assertEqual((player.x, player.y, player.fighter.hp), (27, 10, 28))
+            self.assertFalse(floor.alarm_effects)
+            press(KeySym.UP)
+            self.assertEqual(engine.time, 1100)
+            self.assertEqual(sum(a.alarm is not None and a.household_controller is not None
+                                 for a in floor.actors), 3)
+            self.assertEqual({(a.x, a.y) for a, kind in floor.alarm_effects if kind is AlarmEffect.REACTION},
+                             {(21, 13), (25, 5)})
+            orc = floor.get_actor_at_location(27, 9)
+            assert orc is not None
+            self.assertIsNotNone(orc.alarm)
+            clock.return_value = 101.
+            floor.prune_alarm_effects(101.)
+            press(KeySym.UP)
+            self.assertEqual({(a.x, a.y) for a, kind in floor.alarm_effects if kind is AlarmEffect.WARNING},
+                             {(21, 13), (25, 5)})
+            self.assertFalse(any(kind is AlarmEffect.REACTION for _, kind in floor.alarm_effects))
+
     def test_generated_demo_warns_guard_and_acquires_player(self) -> None:
         engine = new_game(seed=42, witness_demo=8)
         floor = engine.game_map
@@ -389,7 +492,10 @@ class WitnessDemoTests(TestCase):
         self.assertIsNotNone(witness.alarm)
         self.assertIn((witness, AlarmEffect.REACTION), floor.alarm_effects)
         self.assertIn((27, 8), {key[:2] for key in floor.combat_effects})
-        self.assertEqual(len(floor.alarm_effects), 2)
+        self.assertEqual(len(floor.alarm_effects), 1)
+        victim = floor.get_actor_at_location(27, 8)
+        assert victim is not None
+        self.assertIsNotNone(victim.alarm)
         self.assertIsNone(guard.alarm)
         self.assertFalse(guard.hostile_toward(player))
         assert guard.combat is not None

@@ -279,7 +279,10 @@ turn processing is consistent with the extra combat target checks.
 
 Hostility is an explicit disposition. [The Witness](witness.md)
 uses the same actor methods for witnessing aggression, relaying warnings and
-investigating reported locations. Deliberate attacks and injury establish
+investigating reported locations. A hostile orc can be a protected victim
+and a reporter. Retaliation against it can alarm witnesses even if it
+attacked first. Ordinary and armored rats remain outside household protection.
+Deliberate attacks and injury establish
 hostility directly. Recognition outside a witnessed incident, more elaborate
 responses to danger and forgiveness remain future work.
 

@@ -94,7 +94,7 @@ class SDLGame:
         self._atlases: dict[tuple[Sheet, bool], Texture] = {}
         self._markers: dict[graphics.CombatMarker, Texture] = {}
         self._outlines: dict[Frame, Texture] = {}
-        self._arcs: dict[int, Texture] = {}
+        self._reaction_marker: Texture | None = None
         self._floor: GameMap | None = None
         self._terrain: Terrain = {}
         self._furniture: dict[tuple[int, int], Frame] = {}
@@ -112,7 +112,7 @@ class SDLGame:
         self._atlases.clear()
         self._markers.clear()
         self._outlines.clear()
-        self._arcs.clear()
+        self._reaction_marker = None
         self.ui = None
 
     def _atlas(self, sheet: Sheet, warm: bool) -> Texture:
@@ -207,7 +207,7 @@ class SDLGame:
                 tint = _LIT if game_map.visible[x, y] else _REMEMBERED
                 self._draw_source(frame, *layout.cell_rect(x, y)[:2], tint)
 
-    def _draw_reaction(
+    def _draw_warning_outline(
         self, source: Frame, dest: tuple[int, int, int, int], angle: float, age: float,
     ) -> None:
         # A mirrored sprite shares the same mask. Apply the body's exact pose
@@ -219,8 +219,8 @@ class SDLGame:
             texture.blend_mode = BlendMode.BLEND
             texture.scale_mode = ScaleMode.NEAREST
             self._outlines[key] = texture
-        duration = graphics.AlarmEffect.REACTION.value
-        texture.alpha_mod = round(255 * min(1., (duration - age) / (duration - graphics.REACTION_HOLD)))
+        duration = graphics.AlarmEffect.WARNING.value
+        texture.alpha_mod = round(255 * min(1., (duration - age) / graphics.WARNING_FADE))
         x, y, width, height = dest
         pad = max(1, round(self._cell_px / source.sheet.cell_px))
         self.renderer.copy(
@@ -228,26 +228,17 @@ class SDLGame:
             angle=angle, flip=RendererFlip.HORIZONTAL if source.flip_x else RendererFlip.NONE,
         )
 
-    def _draw_warnings(self, game_map: GameMap, layout: MapPresentation, now: float) -> None:
+    def _draw_reactions(self, game_map: GameMap, layout: MapPresentation, now: float) -> None:
         for (actor, effect), start in game_map.alarm_effects.items():
-            if effect is not graphics.AlarmEffect.WARNING or not layout.view.contains(actor.x, actor.y):
+            if effect is not graphics.AlarmEffect.REACTION or not layout.view.contains(actor.x, actor.y):
                 continue
-            x, y, size, _ = layout.cell_rect(actor.x, actor.y)
-            for delay in (0., graphics.WAVE_DELAY):
-                progress = (now - start - delay) / (effect.value - graphics.WAVE_DELAY)
-                if not 0 <= progress < 1:
-                    continue
-                inner, outer = graphics.WAVE_RADIUS
-                radius = max(1, round(size * (inner + (outer - inner) * progress)))
-                texture = self._arcs.get(radius)
-                if texture is None:
-                    pixels = graphics.warning_arcs(radius, max(1, round(size / 16)))
-                    texture = self.renderer.upload_texture(pixels)
-                    texture.blend_mode = BlendMode.BLEND
-                    self._arcs[radius] = texture
-                texture.alpha_mod = round(255 * (1 - progress))
-                offset = (size - texture.width) // 2
-                self.renderer.copy(texture, dest=(x + offset, y + offset, texture.width, texture.height))
+            if self._reaction_marker is None:
+                self._reaction_marker = self.renderer.upload_texture(graphics.reaction_marker())
+                self._reaction_marker.blend_mode = BlendMode.BLEND
+                self._reaction_marker.scale_mode = ScaleMode.NEAREST
+            remaining = effect.value - (now - start)
+            self._reaction_marker.alpha_mod = round(255 * min(1., remaining / (effect.value - graphics.REACTION_HOLD)))
+            self.renderer.copy(self._reaction_marker, dest=layout.cell_rect(actor.x, actor.y))
 
     def _draw_entities(
         self, game_map: GameMap, layout: MapPresentation, now: float, *, resting: bool = False,
@@ -283,9 +274,9 @@ class SDLGame:
                 dest = (x + size // 2 - anchor_x * size // source_px, y + size - anchor_y * size // source_px,
                         size, size)
             if game_map.alarm_effects and isinstance(entity, Actor):
-                start = game_map.alarm_effects.get((entity, graphics.AlarmEffect.REACTION))
+                start = game_map.alarm_effects.get((entity, graphics.AlarmEffect.WARNING))
                 if start is not None:
-                    self._draw_reaction(source, dest, angle, now - start)
+                    self._draw_warning_outline(source, dest, angle, now - start)
             self._draw_source(source, x, y, tint, dest=dest, angle=angle)
 
     def _draw_effects(self, game_map: GameMap, layout: MapPresentation, now: float) -> None:
@@ -335,11 +326,11 @@ class SDLGame:
         try:
             self._draw_terrain(game_map, layout)
             self._draw_furniture(game_map, layout)
-            if game_map.alarm_effects:
-                self._draw_warnings(game_map, layout, now)
             self._draw_entities(game_map, layout, now, resting=isinstance(handler, RestingEventHandler))
             renderer.draw_blend_mode = BlendMode.BLEND
             self._draw_effects(game_map, layout, now)
+            if game_map.alarm_effects:
+                self._draw_reactions(game_map, layout, now)
             if isinstance(handler, SelectIndexHandler):
                 self._draw_cursor(handler, layout)
         finally:
@@ -399,7 +390,6 @@ class SDLGame:
             self._cell_px = size
             self._atlases.clear()
             self._markers.clear()
-            self._arcs.clear()
         target = handler.engine.mouse_location if isinstance(handler, SelectIndexHandler) else None
         view = game_map.get_viewport(width // size, map_height // size, target=target)
         layout = MapPresentation(view, (width - view.width * size) // 2, (map_height - view.height * size) // 2, size)

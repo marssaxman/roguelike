@@ -24,14 +24,31 @@ their own symmetric-shadowcast sight field. A surviving victim may become
 personally hostile through damage even when the spell caster is unseen.
 Confusion without damage retains its existing provocation rules.
 
-The actor's protected and reporting capabilities are declarative. Ordinary
-household residents and security personnel are protected, including initially
-hostile soldiers and archers. Domestic cats are protected without the ability
-to report. Ordinary rats, armored rats and other monsters are outside the
-protected household. Currently only player aggression is reported, so an
-attack by a guard on the player or a cat on a rat initiates no security incident.
-This is a deliberately small rule pending more detailed recognition and
-culpability systems.
+New inhabitants are protected by default. The creature declarations specify
+who can report an incident and who has security duties. Each actor's
+disposition toward the player remains independent of these capabilities.
+
+| Creature | Protected | Can report | Security |
+| --- | --- | --- | --- |
+| Household humanoid | Yes | Yes | No |
+| Orc or wizard | Yes | Yes | No |
+| Troll or giant | Yes | No | No |
+| Soldier or archer, including the neutral guard | Yes | Yes | Yes |
+| Domestic cat | Yes | No | No |
+| Rat or armored rat | No | No | No |
+| Player or Helper | No | No | No |
+
+The Helper follows the burglar and is outside Bob's household. The wizard
+factory has the same reporting capability as the orc. The current tower
+population tables still omit wizards and give the Helper zero weight.
+
+Only the player's aggression against a protected creature initiates a report.
+An orc striking the burglar draws no accusation. If the burglar retaliates,
+anyone who sees both participants can object, even if the orc struck first.
+An eligible survivor can also learn the report itself. A lethal first blow
+still leaves an incident for witnesses. Killing either kind of rat produces
+no alarm. A cat, troll or giant can be the victim of a witnessed attack
+without being able to report it personally.
 
 Learning a report always establishes persistent hostility toward its culprit
 when eligible. An actor holds one alarm. The latest observation wins, with
@@ -65,12 +82,13 @@ behind a wall only if the player is in the hearing flood.
 
 ## Visual feedback
 
-An inhabitant flashes gold on acquiring an active alarm through direct
-witnessing, surviving an attack or receiving a warning. A newer report
-during an existing alarm updates the information without restarting the
-flash. Once the alarm expires, a new incident can start another reaction.
-A successful warning that reaches an eligible listener produces two pairs
-of expanding gold arcs around the speaker. The victim's combat strike,
+A gold exclamation mark appears over an observer when they first witness
+an attack or receive a warning. A struck inhabitant can learn the same
+alarm, with the combat strike providing the visual feedback. A newer report
+during an existing alarm updates the information without repeating the
+reaction. Once the alarm expires, a new incident can start another reaction.
+A successful warning that reaches an eligible listener outlines the
+speaker's silhouette in gold. The victim's combat strike,
 multiple witnesses' reactions and a speaker's warning can appear together.
 
 The player must see the actor both when the event occurs and while it is
@@ -147,6 +165,33 @@ New attacks can create new reports.
 
 ## Playtest
 
+### Ordinary ground-floor combat
+
+Run `./run.sh --seed 14` and press N then Enter. Use 1× zoom if needed to
+see the entire dining room. The following sequence uses ordinary movement
+and bump attacks with the starting equipment.
+
+1. Press Down, End, Down, then End six times. End moves southwest.
+2. Press Left. At (27, 10) the player has 28 HP and the orc is just above
+   at (27, 9). The orc has already struck once, with no alarm.
+3. Press Up. The orc shows the combat strike. The Dwarven cellarer and
+   Gardener each show a gold exclamation mark. The Goblin cook also
+   witnesses the attack and moves out of sight during
+   the same turn. The two visible witnesses are at (21, 13) and (25, 5).
+4. Press Up twice more. The cellarer and Gardener both warn others on
+   the second strike. On the third strike the orc dies.
+   Each speaker gets a gold outline. The active alarm prevents repeated
+   exclamation marks on the same witnesses.
+
+The [animated encounter](screenshots/orc-witness.gif) and
+[four-frame comparison](screenshots/orc-witness.png) use the actual SDL
+renderer at 32 pixels per cell. Reproduce them with
+`venv/bin/python tools/preview_alarms.py --orc`. Only the animation clock
+is controlled. All actors and furnishings are in their generated positions
+and the actions come from the ordinary input handler.
+
+### Isolated Witness demonstration
+
 From the project root, run:
 
 ```sh
@@ -164,9 +209,9 @@ every subsequent action.
 1. Wait twice with the period key. The Valet is eating at (27, 8), the House
    guest is eating at (26, 8), and the unseen Archer is standing watch at
    (17, 26). You stand at (27, 9).
-2. Ctrl + Up punches the Valet. Both diners flash gold as they become
-   alarmed. The Valet also shows the combat strike. After another wait the
-   House guest begins running toward the station.
+2. Ctrl + Up punches the Valet. Both diners become alarmed. The House guest
+   shows a gold exclamation mark and the Valet shows the combat strike.
+   After another wait the House guest begins running toward the station.
 3. Stay in the room and wait to see the Archer arrive and attack. F9 prints
    the alarm's culprit, location, age, intensity, expiration, duty, activity
    target and scores, and combat investigation. The guard begins outside sight
@@ -196,20 +241,21 @@ venv/bin/python tools/preview_alarms.py
 
 The capture starts with the seed-42 Witness demonstration after two waits.
 It adds a Cook at (24, 10), a Housekeeper at (25, 11) and a Footman at
-(28, 14). The Footman can see the player but lacks sight of the Valet.
+(28, 14). The Footman starts out of sight around the corner.
 The two extra witnesses are ready at tick 300 and the Footman at tick 400.
-Ctrl + Up produces four simultaneous reactions at tick 200. The next wait
-lets the Cook shout at tick 300, informing the Footman. The ordinary
+Ctrl + Up produces three simultaneous witness reactions at tick 200. Press
+End to step southwest and see the Footman through the open door. The Cook
+shouts at tick 300, informing the Footman. The ordinary
 scheduler and warning rules determine the outcome.
 
 The script uses fixed wall-clock timestamps at 40 ms intervals and crops
 the actual rendered map at 32 pixels per tile. The stills show the quiet
-room, the strike and peak reactions, then the warning at 40 and 240 ms.
+room, the strike and peak reactions, then the warning at 40 and 440 ms.
 The preview holds the initial and final frames for readability.
 
 [Animated preview](screenshots/alarm-effects.gif) · [Four-frame comparison](screenshots/alarm-effects.png)
 
-In the standard demo, the SDL launcher showed both reactions and the
+In the standard demo, the House guest reacts and the Valet shows the
 combat strike at tick 300. Two idle redraws left the clock at 300. The
 next wait took the game to tick 400 with the House guest running. Saving
 and reloading retained the alarms and cleared the transient effects.
@@ -219,7 +265,52 @@ messages and simulation RNG on every turn. The original SDL reference
 frames still match. Two runs of the preview command produced identical
 PNG and GIF files.
 
-## Reproducing the measurements
+## Expanded protection comparison
+
+Run `venv/bin/python tools/compare_protection.py` to compare the previous
+and expanded creature declarations on floors 1, 4 and 7 of seeds 14, 42,
+78 and 7. Each pair starts from the same generated world and landing.
+The diagnostic follows the shortest available ordinary route toward an
+initially hostile opponent and uses bump actions for up to 60 turns or
+until defeat. The player has normal starting equipment and health. All
+actors take their ordinary turns. The comparison changes only the original
+monsters' protection and reporting flags in the previous-rule copy.
+
+A witnessed strike means that at least one other actor learned the incident
+directly at the time of the attack. A witnessed opponent counts once even
+if struck repeatedly. Newly hostile inhabitants were peaceful toward the
+player at the start and subsequently learned a report. Guard responses
+count distinct security actors who pursued the player or investigated
+while holding a report. The totals count actors separately on each floor.
+
+| Measure across 12 floors | Previous | Expanded |
+| --- | ---: | ---: |
+| Witnessed strikes | 25 of 113 (22%) | 48 of 109 (44%) |
+| Opponents with a witnessed fight | 12 of 61 (20%) | 21 of 58 (36%) |
+| Floors with a firsthand witness | 7 | 10 |
+| Inhabitants informed | 46 | 90 |
+| Newly hostile inhabitants | 25 | 46 |
+| Successful warnings | 39 | 70 |
+| Floors with a guard response | 8 | 10 |
+| Responding guards | 22 | 27 |
+| Guards investigating | 13 | 18 |
+| Initially neutral guards informed | 2 | 3 |
+| Player defeats | 8 | 8 |
+
+The largest change was on seed 14's ground floor. The previous rules
+produced no reports there. With expanded protection, 19 warnings informed
+18 inhabitants, 11 became newly hostile and four guards investigated.
+Player health at 60 turns fell from 16 to 10. Repeated attacks refresh
+reports, so a busy encounter can sustain a chain of warnings even when
+each recipient learns a particular report only once.
+
+All eight upper-floor runs ended in defeat under both rules. All four
+ground-floor runs survived the observation interval. The short, aggressive
+routes demonstrate broader alarm propagation and a risk of attracting
+several guards at once. The sample is too small to estimate ordinary player
+survival. Population, stats, hearing, expiry and guard behavior are unchanged.
+
+## Reproducing the original Witness measurements
 
 The development-only diagnostic records actual incident/warning deliveries and
 security actions while the production scheduler runs. It compares quiet and

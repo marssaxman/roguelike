@@ -101,7 +101,7 @@ class Actor(Entity):
     rest_ticks: int = 0
     household_identity: ResidentIdentity | None = None
     alarm: Alarm | None = None
-    protected: bool = False
+    protected: bool = True
     can_report: bool = False
     security: bool = False
 
@@ -121,7 +121,7 @@ class Actor(Entity):
         hostile_to_player: bool = False,
         creature_kind: CreatureKind | None = None,
         hostile_kind: CreatureKind | None = None,
-        protected: bool = False,
+        protected: bool = True,
         can_report: bool = False,
         security: bool = False,
         can_operate_doors: bool = True,

@@ -329,20 +329,25 @@ class SDLGameTests(TestCase):
                     game._draw_map(handler, layout)
                     before = self.renderer.read_pixels(format="RGB")
                     floor.show_alarm(actor, graphics.AlarmEffect.REACTION)
-                    floor.show_alarm(actor, graphics.AlarmEffect.WARNING)
                     clock.return_value = 100.04
                     game._draw_map(handler, layout)
-                    pixels = self.renderer.read_pixels(format="RGB")
+                    reaction = self.renderer.read_pixels(format="RGB")
                     x, y, width, height = layout.rect
-                    self.assertTrue(np.any(pixels[y:y+size, x:x+size] != before[y:y+size, x:x+size]))
-                    self.assertTrue(np.any(pixels[y:y+size, x+size:x+2*size] != before[y:y+size, x+size:x+2*size]))
+                    changed = np.any(reaction != before, axis=2)
+                    self.assertTrue(changed[y:y+size, x+size//2:x+size].any())
+                    changed[y:y+size, x+size//2:x+size] = False
+                    self.assertFalse(changed.any())
+                    floor.show_alarm(actor, graphics.AlarmEffect.WARNING)
+                    game._draw_map(handler, layout)
+                    pixels = self.renderer.read_pixels(format="RGB")
+                    self.assertTrue(np.any(pixels[y:y+size, x:x+size] != reaction[y:y+size, x:x+size]))
                     self.assertFalse(pixels[:y].any())
                     self.assertFalse(pixels[:, :x].any())
                     self.assertFalse(pixels[y+height:].any())
                     self.assertFalse(pixels[:, x+width:].any())
-                    cached = dict(game._outlines), dict(game._arcs)
+                    cached = dict(game._outlines), game._reaction_marker
                     game._draw_map(handler, layout)
-                    self.assertEqual((game._outlines, game._arcs), cached)
+                    self.assertEqual((game._outlines, game._reaction_marker), cached)
                     # A camera shift moves the effects with the actor.
                     moved = replace(layout, view=MapViewport(25, 7, 29, 11))
                     game._draw_map(handler, moved)
@@ -368,7 +373,8 @@ class SDLGameTests(TestCase):
             state = pickle.dumps(engine)
             self.game.draw(handler, self.console)
             self.assertTrue(self.game._markers)
-            self.assertEqual(len(self.game._outlines), 2)
+            self.assertIsNotNone(self.game._reaction_marker)
+            self.assertFalse(self.game._outlines)
             clock.return_value = 100.28
             self.game.draw(handler, self.console)
             self.assertFalse(floor.combat_effects)
@@ -386,7 +392,7 @@ class SDLGameTests(TestCase):
             for facing in (Facing.LEFT, Facing.RIGHT):
                 self.renderer.clear()
                 source = sprite.frame(frame, facing)
-                self.game._draw_reaction(source, (20, 20, 16, 16), 0, 0.)
+                self.game._draw_warning_outline(source, (20, 20, 16, 16), 0, 0.)
                 pixels = self.renderer.read_pixels(rect=(19, 19, 18, 18), format="RGB")
                 self.assertTrue(np.any(np.all(pixels == graphics.ALARM_GOLD, axis=2)))
                 views.append(pixels)

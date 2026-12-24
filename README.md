@@ -59,19 +59,6 @@ routes, see [Furniture movement and recovery](docs/furniture-movement.md).
 Find the tower seed in the message history. Start a new game with that seed to
 revisit the same starting layout. For example, run `./run.sh --seed 42`.
 
-## Watch the household
-
-Residents eat, read, rest, sleep and walk around furnished floors. Point at a
-resident with the mouse or use look mode to see their identity and activity.
-To start directly on the demonstration floor with a full cast and a cat, run
-`./run.sh --seed 42 --household-demo 8`, then N and Enter. F9 prints their
-decisions to the terminal. The demo uses its own `household-demo.sav` slot.
-
-To try a witnessed attack, launch `./run.sh --seed 42 --witness-demo 8`.
-Start a new game, wait twice and press Ctrl + Up. See [The Witness](docs/witness.md) for
-reproduction instructions and alarm behavior.
-For tuning and more details see [Living household](docs/living-household.md).
-
 Malcolm and Mars started this game with the
 [Python roguelike tutorial](http://rogueliketutorials.com/tutorials/tcod/v2/).
 The DawnLike tiles are by DragonDePlatino, using DawnBringer's palette, and are
