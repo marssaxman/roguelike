@@ -1,5 +1,6 @@
 """Physical door transactions, local knowledge and lifecycle."""
 from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -18,7 +19,7 @@ from game_map import GameMap
 from household.alarm import Alarm, ALARM_TICKS, hearing_cells, learn, warning_action
 from household.ai import HouseholdAI
 from household.environment import Environment, Opportunity, Routes
-from household.motivation import Activity, Capability, Need
+from household.motivation import Activity, Capability, HUMANOID, Need
 from maze.basemap import BaseMap, Tile
 from perception import can_see
 from savegame import SaveError, load_game
@@ -188,8 +189,8 @@ class DoorTests(TestCase):
         self.engine.update_fov()
         actor = entity_factories.silly.spawn(self.floor, 4, 3)
         actor.ai = ai = HouseholdAI(actor)
-        from household.motivation import HUMANOID, PROFILES
-        ai.configure(HUMANOID, PROFILES[0], np.random.default_rng(12))
+        personality = replace(HUMANOID.sample(np.random.default_rng(11)), closes_doors=True)
+        ai.configure(HUMANOID, personality, np.random.default_rng(12))
         goal = Opportunity(Activity.WALK, Capability.WALK, (7, 3))
         self.floor.household_environment = Environment((goal,), {}, {})
         ai.goal = goal
@@ -329,8 +330,10 @@ class DoorTests(TestCase):
         door = floor.door_at[46, 4]
         self.assertEqual((player.x, player.y), (45, 5))
         self.assertFalse(door.is_open)
-        for _ in range(11):
+        for _ in range(20):
             self.assertTrue(engine.perform_player_action(WaitAction(player)))
+            if door.is_open:
+                break
         self.assertTrue(door.is_open)
         self.assertEqual(player.fighter.hp, 30)
         self.assertTrue(any(actor.household_controller is not None and actor.distance(*door.position) <= 2
@@ -341,8 +344,7 @@ class DoorTests(TestCase):
         self.engine.update_fov()
         actor = entity_factories.silly.spawn(self.floor, 4, 3)
         actor.ai = ai = HouseholdAI(actor)
-        from household.motivation import HUMANOID, PROFILES
-        ai.configure(HUMANOID, PROFILES[0], np.random.default_rng(12))
+        ai.configure(HUMANOID, HUMANOID.sample(np.random.default_rng(11)), np.random.default_rng(12))
         ai.goal = Opportunity(Activity.WALK, Capability.WALK, (7, 3))
         ai.path = [(5, 3), (6, 3), (7, 3)]
         ai.travel_deadline = 2000

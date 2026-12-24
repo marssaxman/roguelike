@@ -12,8 +12,8 @@ from furnishing import Kind
 import furniture_movement as physical
 from household.environment import Opportunity, Routes, environment
 from household.motivation import (
-    Activity, Appetite, Capability, Characteristics, ESSENTIAL, EXERCISE_RATE, HUMANOID,
-    IDLE_UTILITY, NEED_SCALE, Need, Personality, PROFILES, RULES, TRAVEL_COST, benefit, novelty,
+    Activity, Capability, Characteristics, ESSENTIAL, EXERCISE_RATE, HUMANOID,
+    IDLE_UTILITY, NEED_SCALE, Need, Personality, RULES, TRAVEL_COST, benefit, novelty,
 )
 from maze.basemap import Position
 
@@ -47,8 +47,7 @@ class HouseholdAI(BaseAI):
     def __init__(self, entity: Actor) -> None:
         super().__init__(entity)
         self.characteristics = HUMANOID
-        self.personality = PROFILES[0]
-        self.appetites: dict[Need, Appetite] = {}
+        self.personality = Personality({}, 0.)
         self.levels: dict[Need, int] = {}
         self.age = 0
         self.last_visits: dict[int, int] = {}
@@ -67,17 +66,12 @@ class HouseholdAI(BaseAI):
 
     def configure(self, characteristics: Characteristics, personality: Personality, rng: Generator) -> None:
         self.characteristics, self.personality = characteristics, personality
-        self.appetites = {}
         self.levels = {}
-        for need in Need:
-            if need not in characteristics.appetites:
-                continue
-            appetite = characteristics.appetites[need] if need in (*ESSENTIAL, Need.DUTY) else personality.appetites.get(need)
-            if appetite is None:
-                continue
-            self.appetites[need] = Appetite(round(appetite.growth * rng.uniform(.8, 1.2)),
-                                            round(appetite.weight * rng.uniform(.8, 1.2), 3))
-            self.levels[need] = int(rng.integers(120_000, 780_001))
+        # An optional appetite must not shift the starting levels of other needs.
+        for need in characteristics.appetites:
+            level = int(rng.integers(120_000, 780_001))
+            if need in personality.appetites:
+                self.levels[need] = level
         self.observe_room()
 
     @property
@@ -125,7 +119,7 @@ class HouseholdAI(BaseAI):
     def schedule(self, duration: int, mode: str, *, moving: bool = False, activity: Opportunity | None = None) -> int:
         self.mode = mode
         self.pending_ticks = duration
-        self.pending_rates = {need: appetite.growth for need, appetite in self.appetites.items()}
+        self.pending_rates = {need: appetite.growth for need, appetite in self.personality.appetites.items()}
         if moving and Need.EXERCISE in self.pending_rates:
             self.pending_rates[Need.EXERCISE] = -EXERCISE_RATE
         if activity is not None:
@@ -146,18 +140,18 @@ class HouseholdAI(BaseAI):
         """End activity relief and release its reservation at the current tick."""
         self.sync()
         self.abandon(mode)
-        self.pending_rates = {need: appetite.growth for need, appetite in self.appetites.items()}
+        self.pending_rates = {need: appetite.growth for need, appetite in self.personality.appetites.items()}
         self.mode = mode
 
     def displaced(self) -> None:
         """An exchange has interrupted the current activity or journey."""
         self.sync()
         self.abandon("made room for the player")
-        self.pending_rates = {need: appetite.growth for need, appetite in self.appetites.items()}
+        self.pending_rates = {need: appetite.growth for need, appetite in self.personality.appetites.items()}
         self.observe_room()
 
     def _benefit(self, need: Need, relief: float) -> float:
-        appetite = self.appetites.get(need)
+        appetite = self.personality.appetites.get(need)
         return benefit(need, self.levels[need] / NEED_SCALE, appetite.weight, relief) if appetite is not None else 0.
 
     def choose(self) -> None:
@@ -266,8 +260,8 @@ class HouseholdAI(BaseAI):
             elif self.position == self.goal.position and self.goal.activity in (Activity.READ, Activity.WALK, Activity.WATCH) and self.age >= self.reconsider_at:
                 # A neglected essential need can interrupt a discretionary activity.
                 if any(self.levels.get(need, 0) >= 850_000 and
-                       self.pending_rates.get(need, self.appetites[need].growth) > 0
-                       for need in ESSENTIAL if need in self.appetites):
+                       self.pending_rates.get(need, self.personality.appetites[need].growth) > 0
+                       for need in ESSENTIAL if need in self.personality.appetites):
                     previous, remaining = self.goal, self.activity_remaining
                     self.choose()
                     if self.goal == previous:
@@ -302,4 +296,7 @@ class HouseholdAI(BaseAI):
         scores = "; ".join(f"{d.opportunity.activity.value} {d.opportunity.position}: {d.score:.3f} "
                            f"(relief {d.relief:.3f}, exercise {d.exercise:.3f}, curiosity {d.curiosity:.3f}, travel {d.travel_ticks})"
                            for d in self.decisions)
-        return f"{self.entity.name} — {self.mode}; {levels}; target {target}; {self.reason}; {scores}"
+        traits = ", ".join(f"{need.value}={a.growth}×{a.weight:g}" for need, a in self.personality.appetites.items())
+        return (f"{self.entity.name} — {self.mode}; {levels}; target {target}; {self.reason}; {scores}\n"
+                f"  appetites {traits}; curiosity {self.personality.curiosity:.3f}; "
+                f"closes doors {self.personality.closes_doors}")

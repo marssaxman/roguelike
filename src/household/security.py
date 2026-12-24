@@ -12,7 +12,7 @@ from furnishing.geometry import RoomAccess
 from generation_seeds import GenerationSeeds, Stream
 from household.ai import HouseholdAI
 from household.environment import adjacent, environment
-from household.motivation import Activity, GUARD, PROFILES
+from household.motivation import Activity, GUARD
 from household.population import reachable_count, residential_space
 
 if TYPE_CHECKING:
@@ -72,11 +72,11 @@ def add_station(floor: GameMap, furnished: FurnishedFloor, rng: Generator) -> Pl
     return None
 
 
-def configure_guard(actor: Actor, rng: Generator) -> None:
+def configure_guard(actor: Actor, personality_rng: Generator, levels_rng: Generator) -> None:
     actor.security = actor.protected = actor.can_report = True
     actor.hostile_to_player = False
     actor.ai = HouseholdAI(actor)
-    actor.ai.configure(GUARD, PROFILES[int(rng.integers(len(PROFILES)))], rng)
+    actor.ai.configure(GUARD, GUARD.sample(personality_rng), levels_rng)
 
 
 def populate_security(floor: GameMap, number: int, seeds: GenerationSeeds) -> None:
@@ -110,4 +110,5 @@ def populate_security(floor: GameMap, number: int, seeds: GenerationSeeds) -> No
             return
         prototype = entity_factories.soldier if rng.integers(2) else entity_factories.archer
         guard = prototype.spawn(floor, *position)
-    configure_guard(guard, rng)
+    configure_guard(guard, seeds.rng(Stream.SECURITY, floor=number, key=(2,)),
+                    seeds.rng(Stream.SECURITY, floor=number, key=(3,)))

@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from enum import Enum
 from math import expm1
 
+from numpy.random import Generator
+
 
 class Need(str, Enum):
     HUNGER = "hunger"
@@ -43,43 +45,66 @@ class Appetite:
 
 
 @dataclass(frozen=True)
-class Characteristics:
-    appetites: dict[Need, Appetite]
-    capabilities: frozenset[Capability]
-
-
-@dataclass(frozen=True)
 class Personality:
     appetites: dict[Need, Appetite]
     curiosity: float
     closes_doors: bool = False
 
 
+def _draw(rng: Generator, bounds: tuple[float, float] | tuple[float, float, float]) -> float:
+    """Uniform between two bounds, or triangular with an intermediate mode."""
+    if len(bounds) == 2:
+        return float(rng.uniform(*bounds))
+    return float(rng.triangular(*bounds))
+
+
+@dataclass(frozen=True)
+class AppetiteDistribution:
+    growth: tuple[int, int] | tuple[int, int, int]
+    weight: tuple[float, float] | tuple[float, float, float]
+    probability: float = 1.
+
+
+@dataclass(frozen=True)
+class Characteristics:
+    appetites: dict[Need, AppetiteDistribution]
+    capabilities: frozenset[Capability]
+    curiosity: tuple[float, float]
+    closing_probability: float
+
+    def sample(self, rng: Generator) -> Personality:
+        appetites = {}
+        for need, distribution in self.appetites.items():
+            if distribution.probability < 1 and rng.random() >= distribution.probability:
+                continue
+            growth = round(_draw(rng, distribution.growth))
+            weight = round(_draw(rng, distribution.weight), 3)
+            appetites[need] = Appetite(growth, weight)
+        return Personality(appetites, _draw(rng, self.curiosity), rng.random() < self.closing_probability)
+
+
 HUMANOID = Characteristics(
-    {Need.HUNGER: Appetite(30), Need.FATIGUE: Appetite(20),
-     Need.READING: Appetite(22), Need.COMFORT: Appetite(14), Need.EXERCISE: Appetite(30)},
+    {Need.HUNGER: AppetiteDistribution((24, 36), (.8, 1.2)),
+     Need.FATIGUE: AppetiteDistribution((16, 24), (.8, 1.2)),
+     Need.READING: AppetiteDistribution((9, 49), (.6, 1.78), 2/3),
+     Need.COMFORT: AppetiteDistribution((8, 9, 32), (.64, .82, 1.68), 2/3),
+     Need.EXERCISE: AppetiteDistribution((7, 9, 58), (.48, .63, 1.62))},
     frozenset({Capability.DINE, Capability.REST, Capability.SLEEP, Capability.READ, Capability.WALK, Capability.WARN, Capability.SEEK}),
+    curiosity=(.06, .325), closing_probability=.5,
 )
 GUARD = Characteristics(
-    {**HUMANOID.appetites, Need.DUTY: Appetite(45, 1.2)},
+    {**HUMANOID.appetites, Need.DUTY: AppetiteDistribution((36, 54), (.96, 1.44))},
     (HUMANOID.capabilities - {Capability.SEEK}) | {Capability.WATCH},
+    HUMANOID.curiosity, HUMANOID.closing_probability,
 )
 CAT = Characteristics(
-    {Need.HUNGER: Appetite(25), Need.FATIGUE: Appetite(35, 1.2),
-     Need.COMFORT: Appetite(30, 1.4), Need.EXERCISE: Appetite(32)},
+    {Need.HUNGER: AppetiteDistribution((20, 30), (.8, 1.2)),
+     Need.FATIGUE: AppetiteDistribution((28, 42), (.96, 1.44)),
+     Need.COMFORT: AppetiteDistribution((18, 42), (.95, 1.85)),
+     Need.EXERCISE: AppetiteDistribution((18, 46), (.65, 1.35))},
     frozenset({Capability.FEED, Capability.REST, Capability.SLEEP, Capability.WALK}),
+    curiosity=(.25, .59), closing_probability=0.,
 )
-# Ada, Basil, Celia, Dorian, Edith and Felix, with social motives removed.
-# Absent recreational interests are omitted. Curiosity is half the lab value.
-PROFILES = (
-    Personality({Need.READING: Appetite(33, 1.35), Need.COMFORT: Appetite(10, .8), Need.EXERCISE: Appetite(12, .65)}, .09, closes_doors=True),
-    Personality({Need.COMFORT: Appetite(14), Need.EXERCISE: Appetite(22, .85)}, .15),
-    Personality({Need.READING: Appetite(11, .75), Need.EXERCISE: Appetite(48, 1.35)}, .325),
-    Personality({Need.READING: Appetite(27, 1.15), Need.COMFORT: Appetite(14), Need.EXERCISE: Appetite(28)}, .21),
-    Personality({Need.READING: Appetite(43, 1.5), Need.EXERCISE: Appetite(28)}, .30),
-    Personality({Need.COMFORT: Appetite(27, 1.4), Need.EXERCISE: Appetite(9, .6)}, .06, closes_doors=True),
-)
-CAT_PERSONALITY = Personality({Need.COMFORT: Appetite(30, 1.4), Need.EXERCISE: Appetite(32)}, .42)
 ESSENTIAL = (Need.HUNGER, Need.FATIGUE)
 
 

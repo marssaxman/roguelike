@@ -1,7 +1,7 @@
 # Living household — C2 casting and population
 
 C2 expands the peaceful household through deterministic casting and population
-planning. The existing motivation profiles, activity selection, cached furniture
+planning. The existing activity selection, cached furniture
 approaches, movement, clocks, combat and furnishing generation are retained.
 Residents begin at their generated positions. As in C1.2, they choose their
 first activities through the ordinary scheduler.
@@ -80,15 +80,18 @@ are allocated among eligible residential floors with probability proportional
 to usable area, without exceeding four cats, max(1, floor(area / 250)),
 or the remaining free-cell count. Floors below 150 usable cells receive no
 cats. If there is insufficient legal placement space, the count may fall
-short. Cat 0, CAT characteristics and CAT_PERSONALITY are retained.
+short. Cats use Cat 0 and the restricted CAT characteristics.
 
 ### Generation and saves
 
-Generator revision 5 uses profile stream 10, cat allocation stream 11,
+The population generator uses profile stream 10, cat allocation stream 11,
 and the existing household stream 9 with floor-local density, casting,
-placement and category substreams (keys 1, 2, 3 and 6). Personality choice
-and motivation initialization have individual substreams (keys 4 and 5 with
-resident index). All pre-existing unrelated stream IDs are preserved.
+placement and category substreams (keys 1, 2, 3 and 6). Revision 8 samples
+[individual personalities](living-household.md#individual-personalities)
+and starting levels on separate substreams (keys 4 and 5 with resident
+index). A draw for each possible need keeps other levels stable when an
+optional appetite is absent. The security stream 12 keeps station and guard
+placement separate from guard traits and levels (keys 2 and 3).
 No household generation changes geometry, furniture, decorations, monsters,
 loot or gameplay randomness. Bob's summit is excluded from ordinary casting.
 The demo can replace the chosen floor's household with one humanoid of
@@ -106,13 +109,16 @@ From the project root:
 ./run.sh --seed 42 --household-demo 8
 venv/bin/python tools/inspect_household.py --seeds 32 | venv/bin/python -m json.tool
 venv/bin/python tools/inspect_household.py --sample 36 --seeds 42 78 --profiles 10000
+venv/bin/python tools/inspect_household.py --personalities 10000
 ```
 
 Press N then Enter in the launcher. Natural floor starts and the demonstration
 use the development save slot and enable the existing F9 decision inspector.
 The inspection tool emits one JSON object per tower with profile, floor counts,
 cat allocation, roles, ancestry, sprite IDs, personality distributions,
-positions, density and placement audits. The optional profile sample adds
+positions, density and placement audits. The personality sample reports
+appetite frequencies, growth, weights, curiosity and door-closing correlations
+for humanoids, guards and cats without constructing towers. The profile sample adds
 a final aggregate JSON object with inexpensive distributions and floor
 probabilities. This code does not enter ordinary gameplay.
 

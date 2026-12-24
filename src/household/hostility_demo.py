@@ -39,6 +39,7 @@ def configure_demo(engine: Engine) -> None:
     # Give this demonstration a hungry resident at the high end of the ordinary
     # need scale. All activity decisions use the ordinary chooser.
     assert isinstance(archer.ai, HouseholdAI)
+    archer.ai.levels.update({need: 0 for need in archer.ai.levels})
     archer.ai.levels[Need.HUNGER] = 980_000
     # Start beside a visible dining seat in bow range when one is available.
     # The archer still must select that seat and climb onto it normally.

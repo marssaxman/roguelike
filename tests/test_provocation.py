@@ -20,7 +20,7 @@ from game_map import GameMap
 from household.ai import HouseholdAI
 from household.casting import CAST
 from household.environment import Environment, Opportunity
-from household.motivation import Activity, Capability, HUMANOID, NEED_SCALE, Need, PROFILES
+from household.motivation import Activity, Capability, HUMANOID, NEED_SCALE, Need
 from household.population import create_resident
 from input_handlers import AttackTargetingHandler, BaseEventHandler, MainGameEventHandler, MOVE_KEYS, RestingEventHandler
 from maze.basemap import BaseMap, Tile
@@ -51,7 +51,7 @@ class ProvocationTests(TestCase):
     def resident(self, position: tuple[int, int]) -> Actor:
         appearance = CAST[0]
         return create_resident(self.floor, position, appearance.roles[0], appearance,
-                               HUMANOID, PROFILES[0], np.random.default_rng(12))
+                               HUMANOID, HUMANOID.sample(np.random.default_rng(11)), np.random.default_rng(12))
 
     def test_ctrl_attack_all_translated_direction_bindings(self) -> None:
         for key, (dx, dy) in MOVE_KEYS.items():
@@ -312,6 +312,11 @@ class DeliberateDemoTests(TestCase):
                     self.assertNotEqual(ai.mode, "fighting")
                     for key in (KeySym.PAGEDOWN, KeySym.DOWN, KeySym.HOME, KeySym.HOME):
                         handler = press(handler, key)
+                    # The archer can still be recovering from an ordinary idle wait.
+                    for _ in range(3):
+                        if archer.combat.target is engine.player:
+                            break
+                        handler = press(handler, KeySym.PERIOD)
                     self.assertIs(archer.combat.target, engine.player)
                     self.assertEqual(ai.mode, "fighting")
                 else:

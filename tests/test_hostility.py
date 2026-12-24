@@ -19,7 +19,7 @@ from household.ai import HouseholdAI
 from household.casting import CAST, HOUSE_CAT
 from household.environment import Environment, Opportunity
 from household.hostility_demo import toggle_archer
-from household.motivation import Activity, Capability, CAT, CAT_PERSONALITY, HUMANOID, NEED_SCALE, Need, PROFILES
+from household.motivation import Activity, Capability, CAT, HUMANOID, NEED_SCALE, Need
 from household.population import create_resident
 from maze.basemap import BaseMap, Tile
 from perception import can_see
@@ -45,8 +45,9 @@ class HostilityTests(TestCase):
 
     def resident(self, position: tuple[int, int], *, cat: bool = False) -> Actor:
         appearance = HOUSE_CAT if cat else CAST[0]
+        kind = CAT if cat else HUMANOID
         return create_resident(self.floor, position, appearance.roles[0], appearance,
-                               CAT if cat else HUMANOID, CAT_PERSONALITY if cat else PROFILES[0],
+                               kind, kind.sample(np.random.default_rng(11)),
                                np.random.default_rng(12))
 
     def wait(self, count: int = 1) -> None:
@@ -88,7 +89,7 @@ class HostilityTests(TestCase):
         assert ai is not None
         ai.levels.update({need: 0 for need in ai.levels})
         ai.levels[Need.HUNGER] = NEED_SCALE
-        personality, appetites = ai.personality, ai.appetites.copy()
+        personality = ai.personality
         self.wait()
         self.assertEqual(ai.mode, "eating")
         ai.sync()
@@ -106,7 +107,7 @@ class HostilityTests(TestCase):
         self.assertIsNone(ai.goal)
         self.assertFalse(ai.path)
         self.assertEqual(ai.activity_remaining, 0)
-        growth = appetites[Need.HUNGER].growth
+        growth = personality.appetites[Need.HUNGER].growth
         self.assertEqual(ai.levels[Need.HUNGER], initial_hunger + meal_rate * remaining + growth * 100)
         self.assertEqual(ai.pending_rates[Need.HUNGER], growth)
         self.assertIs(archer.combat.target, self.player)
@@ -115,7 +116,6 @@ class HostilityTests(TestCase):
         self.assertEqual(self.player.fighter.hp, before - 4)
         self.assertIs(archer.ai, ai)
         self.assertEqual(ai.personality, personality)
-        self.assertEqual(ai.appetites, appetites)
         self.assertIn(1, ai.last_visits)
         archer.clear_hostility_toward(self.player)
         self.assertIsNone(archer.combat.target)
@@ -312,6 +312,7 @@ class DemonstrationTests(TestCase):
         self.assertEqual(restored.combat.last_seen, archer.combat.last_seen)
         self.assertEqual(restored.next_ready, archer.next_ready)
         self.assertEqual(restored.ai.levels, ai.levels)
+        self.assertEqual(restored.ai.personality, ai.personality)
         # Suspending the engaged floor and returning preserves relative readiness.
         before_age = restored.ai.age
         before_delay = restored.next_ready - loaded.time

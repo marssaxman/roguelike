@@ -14,13 +14,10 @@ import tcod.path
 from generation_seeds import GenerationSeeds, nonnegative_int, parse_seed
 from household.ai import HouseholdAI
 from household.casting import DISTINCTIVE_ROLES, HUMANOID_CATEGORIES, Role
-from household.motivation import PROFILES
+from household.motivation import CAT, GUARD, HUMANOID, Characteristics, Need
 from household.environment import UNREACHABLE, adjacent
 from household.population import HouseholdProfile, residential_space
 from setup_game import new_game
-
-PROFILE_NAMES = ("Ada", "Basil", "Celia", "Dorian", "Edith", "Felix")
-
 
 def inspect(seed: int) -> dict:
     world = new_game(seed=seed).game_world
@@ -53,8 +50,7 @@ def inspect(seed: int) -> dict:
             residents.append(dict(name=actor.name, role=identity.role.value if identity else actor.name.lower(),
                                   species=identity.species.value if identity else "unspecified",
                                   category=identity.category.value if identity else "security", sprite=actor.appearance.sprite.value,
-                                  personality="cat" if identity and identity.role == Role.CAT else
-                                  PROFILE_NAMES[PROFILES.index(actor.ai.personality)],
+                                  personality=asdict(actor.ai.personality),
                                   position=[actor.x, actor.y]))
         humanoids = [r for r in residents if r["role"] != Role.CAT.value]
         sprites = Counter(r["sprite"] for r in humanoids)
@@ -71,8 +67,39 @@ def inspect(seed: int) -> dict:
     return dict(seed=seed, profile=asdict(profile), desired_cats=profile.desired_cats,
                 total=sum(f["humanoids"] + f["cats"] for f in floors),
                 cats=sum(f["cats"] for f in floors),
-                personalities=dict(Counter(r["personality"] for f in floors for r in f["residents"])),
+                appetites=dict(Counter(need for f in floors for r in f["residents"]
+                                       for need in r["personality"]["appetites"])),
                 floors=floors)
+
+
+def sample_traits(characteristics: Characteristics, count: int) -> dict:
+    """Measure individual traits independently of tower construction."""
+    rng = np.random.default_rng(42)
+    people = [characteristics.sample(rng) for _ in range(count)]
+
+    def describe(values: list[float]) -> dict:
+        return dict(minimum=min(values), mean=float(np.mean(values)), median=float(np.median(values)),
+                    maximum=max(values), deviation=float(np.std(values)))
+
+    appetites = {}
+    for need in characteristics.appetites:
+        present = [p.appetites[need] for p in people if need in p.appetites]
+        if present:
+            appetites[need.value] = dict(frequency=len(present) / count,
+                                         growth=describe([a.growth for a in present]),
+                                         weight=describe([a.weight for a in present]))
+    curiosity = [p.curiosity for p in people]
+    closes = [p.closes_doors for p in people]
+    result = dict(count=count, appetites=appetites, curiosity=describe(curiosity),
+                  closing_frequency=sum(closes) / count)
+    if any(closes) and not all(closes):
+        exercise = [p.appetites[Need.EXERCISE] for p in people]
+        result["closing_correlations"] = {
+            name: float(np.corrcoef(closes, values)[0, 1])
+            for name, values in (("curiosity", curiosity), ("exercise_growth", [a.growth for a in exercise]),
+                                 ("exercise_weight", [a.weight for a in exercise]))
+        }
+    return result
 
 
 def main() -> None:
@@ -80,9 +107,14 @@ def main() -> None:
     parser.add_argument("--seeds", type=parse_seed, nargs="+", default=None)
     parser.add_argument("--sample", type=nonnegative_int, default=0, help="generate seeds 0 through N-1 additionally")
     parser.add_argument("--profiles", type=nonnegative_int, default=0, help="sample N profiles without generating towers")
+    parser.add_argument("--personalities", type=nonnegative_int, default=0, help="sample N individuals per kind")
     args = parser.parse_args()
-    for seed in dict.fromkeys([*(args.seeds or []), *range(args.sample)] or ([] if args.profiles else [42])):
+    for seed in dict.fromkeys([*(args.seeds or []), *range(args.sample)] or
+                              ([] if args.profiles or args.personalities else [42])):
         print(json.dumps(inspect(seed)), flush=True)
+    if args.personalities:
+        for name, kind in (("humanoid", HUMANOID), ("guard", GUARD), ("cat", CAT)):
+            print(json.dumps(dict(kind=name, **sample_traits(kind, args.personalities))))
     if args.profiles:
         cat_counts: Counter[int] = Counter()
         totals = {floor: [0.] * len(HUMANOID_CATEGORIES) for floor in (1, 5, 9)}

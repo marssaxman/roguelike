@@ -18,7 +18,8 @@ from furnishing import FurnishedRoom, Kind, Placement, Site, SizedOffering
 from game_map import GameMap
 from household.ai import HouseholdAI
 from household.environment import Environment, Opportunity, Routes, environment, legal_approaches
-from household.motivation import Activity, Capability, CAT, CAT_PERSONALITY, HUMANOID, Need, PROFILES, NEED_SCALE
+from household.motivation import (Activity, Appetite, Capability, CAT, Characteristics, GUARD, HUMANOID,
+                                  Need, Personality, NEED_SCALE)
 from household.casting import CAST, HOUSE_CAT, APPEARANCES_BY_ROLE, Category, Role, cast_role
 from household.population import (HouseholdProfile, ResidentialSpace, allocate_cats, create_resident,
                                   populate_floor, residential_space, MAX_HUMANOIDS, MAX_CATS_PER_FLOOR)
@@ -39,6 +40,49 @@ def resident_state(floor: GameMap) -> list[tuple[object, ...]]:
              a.appearance.sprite, a.appearance.facing, a.appearance.tint, a.household_identity,
              deepcopy({key: value for key, value in vars(ai).items() if key != 'entity'}))
             for a in floor.actors if isinstance((ai := a.ai), HouseholdAI)]
+
+
+class PersonalityTests(TestCase):
+    def test_sampling_is_repeatable_and_bounded(self) -> None:
+        for kind in (HUMANOID, GUARD, CAT):
+            rng = np.random.default_rng(42)
+            samples = [kind.sample(rng) for _ in range(500)]
+            self.assertEqual(samples[0], kind.sample(np.random.default_rng(42)))
+            self.assertNotEqual(samples[0], kind.sample(np.random.default_rng(78)))
+            self.assertGreater(len({p.curiosity for p in samples}), 450)
+            for p in samples:
+                self.assertTrue(kind.curiosity[0] <= p.curiosity <= kind.curiosity[1])
+                self.assertTrue({Need.HUNGER, Need.FATIGUE, Need.EXERCISE} <= p.appetites.keys())
+                self.assertEqual(Need.DUTY in p.appetites, kind is GUARD)
+                for need, appetite in p.appetites.items():
+                    distribution = kind.appetites[need]
+                    self.assertTrue(distribution.growth[0] <= appetite.growth <= distribution.growth[-1])
+                    self.assertTrue(distribution.weight[0] <= appetite.weight <= distribution.weight[-1])
+                if kind is CAT:
+                    self.assertFalse(p.closes_doors)
+                    self.assertNotIn(Need.READING, p.appetites)
+                    self.assertIn(Need.COMFORT, p.appetites)
+            if kind is CAT:
+                self.assertGreater(np.std([p.curiosity for p in samples]), .06)
+                self.assertGreater(np.std([p.appetites[Need.EXERCISE].growth for p in samples]), 5)
+            if kind is GUARD:
+                self.assertGreater(np.std([p.appetites[Need.DUTY].growth for p in samples]), 4)
+
+    def test_recreational_interests_and_closing_are_independent(self) -> None:
+        rng = np.random.default_rng(78)
+        samples = [HUMANOID.sample(rng) for _ in range(4000)]
+        reading = [Need.READING in p.appetites for p in samples]
+        comfort = [Need.COMFORT in p.appetites for p in samples]
+        closing = [p.closes_doors for p in samples]
+        self.assertTrue(.62 < np.mean(reading) < .71)
+        self.assertTrue(.62 < np.mean(comfort) < .71)
+        self.assertTrue(.45 < np.mean(closing) < .55)
+        self.assertGreater(sum(not r and not c for r, c in zip(reading, comfort)), 300)
+        traits = [reading, comfort, closing, [p.curiosity for p in samples],
+                  [p.appetites[Need.EXERCISE].growth for p in samples],
+                  [p.appetites[Need.EXERCISE].weight for p in samples]]
+        correlations = np.corrcoef(np.asarray(traits, dtype=float))
+        self.assertLess(np.max(np.abs(np.triu(correlations, k=1))), .08)
 
 
 class HouseholdTests(TestCase):
@@ -66,8 +110,15 @@ class HouseholdTests(TestCase):
         return floor
 
     def resident(self, *, cat: bool = False, position: tuple[int, int] = (2, 3)) -> HouseholdAI:
-        return controller(create_resident(self.floor, position, (HOUSE_CAT if cat else CAST[0]).roles[0], HOUSE_CAT if cat else CAST[0],
-                                          CAT if cat else HUMANOID, CAT_PERSONALITY if cat else PROFILES[0], self.rng))
+        appearance = HOUSE_CAT if cat else CAST[0]
+        kind = CAT if cat else HUMANOID
+        # Keep both optional appetites available for controlled activity tests.
+        personality = CAT.sample(self.rng) if cat else Personality({
+            Need.HUNGER: Appetite(30), Need.FATIGUE: Appetite(20), Need.READING: Appetite(30, 1.3),
+            Need.COMFORT: Appetite(14), Need.EXERCISE: Appetite(24),
+        }, .09)
+        return controller(create_resident(self.floor, position, appearance.roles[0], appearance,
+                                          kind, personality, self.rng))
 
     def wait(self, count: int) -> None:
         for _ in range(count):
@@ -75,6 +126,9 @@ class HouseholdTests(TestCase):
 
     def test_absent_motivations_and_cat_capabilities(self) -> None:
         cat = self.resident(cat=True)
+        self.assertFalse(cat.entity.can_operate_doors)
+        self.assertFalse(cat.entity.can_report)
+        self.assertNotIn(Capability.WATCH, cat.characteristics.capabilities)
         self.assertNotIn(Need.READING, cat.levels)
         self.assertNotIn(Capability.READ, cat.characteristics.capabilities)
         self.assertNotIn(Capability.DINE, cat.characteristics.capabilities)
@@ -220,12 +274,27 @@ class HouseholdTests(TestCase):
         ai = self.resident()
         ai.levels.update({need: 0 for need in ai.levels})
         self.floor.household_environment = Environment((), {}, {})
-        growth = ai.appetites[Need.HUNGER].growth
+        growth = ai.personality.appetites[Need.HUNGER].growth
         with patch.object(ai.entity, 'action_duration', side_effect=lambda ticks: ticks // 2):
             self.wait(5)
         ai.sync()
         self.assertEqual(ai.age, 500)
         self.assertEqual(ai.levels[Need.HUNGER], growth * 500)
+
+    def test_missing_appetites_leave_other_starting_levels_alone(self) -> None:
+        ai = self.resident()
+        complete = ai.personality
+        ai.configure(HUMANOID, complete, np.random.default_rng(42))
+        levels = ai.levels.copy()
+        reduced = Personality({n: a for n, a in complete.appetites.items()
+                               if n not in (Need.READING, Need.COMFORT)}, complete.curiosity)
+        ai.configure(HUMANOID, reduced, np.random.default_rng(42))
+        self.assertIn(Capability.READ, ai.characteristics.capabilities)
+        self.assertEqual(ai.levels, {n: levels[n] for n in reduced.appetites})
+        self.assertEqual(ai._benefit(Need.READING, 1.), 0.)
+        self.wait(10)
+        self.assertEqual(set(ai.levels), set(reduced.appetites))
+        self.assertEqual(set(ai.pending_rates), set(reduced.appetites))
 
     def test_profile_weights_and_cat_allocation(self) -> None:
         profile = HouseholdProfile.generate(GenerationSeeds(42))
@@ -267,10 +336,38 @@ class HouseholdTests(TestCase):
                 populate_floor(self.floor, 1, ResidentialSpace(40, points.copy(), [1.] * 3),
                                [Category.DOMESTIC] * 3, 0, seeds)
             residents = [a for a in self.floor.actors if isinstance(a.ai, HouseholdAI)]
-            samples.append([(controller(a).position, controller(a).personality, controller(a).appetites,
+            samples.append([(controller(a).position, controller(a).personality,
                              controller(a).levels) for a in residents])
             self.floor.entities.difference_update(residents)
         self.assertEqual(samples[0], samples[1])
+
+    def test_one_individuals_extra_draws_do_not_shift_other_residents(self) -> None:
+        original = Characteristics.sample
+        first = True
+
+        def extra_draws(kind: Characteristics, rng: np.random.Generator) -> Personality:
+            nonlocal first
+            if first:
+                rng.random(100)
+                first = False
+            return original(kind, rng)
+
+        def population() -> list[HouseholdAI]:
+            space = ResidentialSpace(40, [(2, 3), (2, 4), (2, 5)], [1.] * 3)
+            populate_floor(self.floor, 1, space, [Category.DOMESTIC] * 3, 0, GenerationSeeds(42))
+            residents = [controller(a) for a in self.floor.actors if isinstance(a.ai, HouseholdAI)]
+            self.floor.entities.difference_update(ai.entity for ai in residents)
+            return sorted(residents, key=lambda ai: ai.entity.schedule_id)
+
+        before = population()
+        with patch.object(Characteristics, "sample", extra_draws):
+            after = population()
+        self.assertNotEqual(before[0].personality, after[0].personality)
+        for a, b in zip(before, after):
+            self.assertEqual((a.position, a.entity.household_identity), (b.position, b.entity.household_identity))
+            for need in a.levels.keys() & b.levels.keys():
+                self.assertEqual(a.levels[need], b.levels[need])
+        self.assertEqual([ai.personality for ai in before[1:]], [ai.personality for ai in after[1:]])
 
     def test_initial_placement_rejects_a_cell_that_disconnects_floor_space(self) -> None:
         tiles = np.full((7, 5), Tile.WALL, dtype=object)
@@ -284,15 +381,17 @@ class HouseholdTests(TestCase):
         populate_floor(floor, 1, space, [Category.DOMESTIC], 0, GenerationSeeds(42))
         self.assertEqual([(a.x, a.y) for a in floor.actors], [(5, 1)])
 
-    def test_extended_appearances_use_the_same_ai_with_independent_profiles(self) -> None:
+    def test_extended_appearances_use_the_same_ai_with_individual_personalities(self) -> None:
+        one, two = HUMANOID.sample(self.rng), HUMANOID.sample(self.rng)
+        self.assertNotEqual(one, two)
         for appearance in CAST:
             role = appearance.roles[0]
-            first = create_resident(self.floor, (2, 3), role, appearance, HUMANOID, PROFILES[0],
+            first = create_resident(self.floor, (2, 3), role, appearance, HUMANOID, one,
                                     np.random.default_rng(19))
-            second = create_resident(self.floor, (2, 4), role, appearance, HUMANOID, PROFILES[1],
+            second = create_resident(self.floor, (2, 4), role, appearance, HUMANOID, two,
                                      np.random.default_rng(19))
-            self.assertEqual(controller(first).personality, PROFILES[0])
-            self.assertEqual(controller(second).personality, PROFILES[1])
+            self.assertEqual(controller(first).personality, one)
+            self.assertEqual(controller(second).personality, two)
             self.wait(1)
             self.assertTrue(controller(first).decisions)
             self.assertTrue(controller(second).decisions)
@@ -380,7 +479,7 @@ class GeneratedHouseholdTests(TestCase):
                 self.assertNotIn(ai.position, (floor.entry_location, floor.exit_location))
                 self.assertEqual(ai.room, environment(floor).room_at[ai.position])
                 self.assertEqual(ai.last_visits, {ai.room: 0})
-                self.assertEqual(set(ai.levels), set(ai.appetites))
+                self.assertEqual(set(ai.levels), set(ai.personality.appetites))
                 self.assertTrue(all(120_000 <= value <= 780_000 for value in ai.levels.values()))
                 self.assertEqual((ai.age, ai.activity_remaining, ai.pending_ticks, actor.next_ready), (0, 0, 0, 0))
                 self.assertEqual(ai.mode, 'idle')

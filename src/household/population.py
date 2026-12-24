@@ -21,7 +21,7 @@ from household.casting import (
     Category, CastAppearance, HOUSE_CAT, HUMANOID_CATEGORIES, ResidentIdentity, Role, cast_role,
 )
 from household.environment import UNREACHABLE, adjacent, environment
-from household.motivation import CAT, CAT_PERSONALITY, HUMANOID, PROFILES, Capability, Characteristics, Personality
+from household.motivation import CAT, HUMANOID, Capability, Characteristics, Personality
 from maze.basemap import Position, Tile
 
 if TYPE_CHECKING:
@@ -192,12 +192,11 @@ def populate_floor(floor: GameMap, number: int, space: ResidentialSpace, categor
             break
         if category == Category.ANIMAL:
             role, appearance = Role.CAT, HOUSE_CAT
-            characteristics, personality = CAT, CAT_PERSONALITY
+            characteristics = CAT
         else:
             role, appearance = cast_role(category, casting, used, counts)
             characteristics = HUMANOID
-            personality_rng = seeds.rng(Stream.HOUSEHOLD, floor=number, key=(4, index))
-            personality = PROFILES[int(personality_rng.integers(len(PROFILES)))]
+        personality = characteristics.sample(seeds.rng(Stream.HOUSEHOLD, floor=number, key=(4, index)))
         create_resident(floor, position, role, appearance, characteristics, personality,
                         seeds.rng(Stream.HOUSEHOLD, floor=number, key=(5, index)))
 

@@ -16,7 +16,7 @@ from tcod.sdl.video import new_window
 
 import graphics
 from household.casting import CAST
-from household.motivation import HUMANOID, PROFILES
+from household.motivation import HUMANOID
 from household.population import create_resident
 from input_handlers import MainGameEventHandler
 from sdl_game import SDLGame
@@ -45,8 +45,8 @@ def capture(*, orc: bool = False) -> None:
             game.draw(handler, console)
             layout = game._map
             assert layout is not None
-            x, y, size, _ = layout.cell_rect(18, 4) if orc else layout.cell_rect(21, 5)
-            width, height = (12, 12) if orc else (10, 11)
+            x, y, size, _ = layout.cell_rect(17, 4) if orc else layout.cell_rect(21, 5)
+            width, height = (13, 12) if orc else (10, 11)
             return Image.fromarray(renderer.read_pixels(rect=(x, y, size * width, size * height), format="RGB"))
 
         clock.return_value = 100.
@@ -62,8 +62,9 @@ def capture(*, orc: bool = False) -> None:
             # the Valet. Only the setup changes. The scheduler chooses the shout.
             for position, index in (((24, 10), 1), ((25, 11), 3), ((28, 14), 5)):
                 appearance = CAST[index]
+                personality = HUMANOID.sample(np.random.default_rng(index))
                 actor = create_resident(floor, position, appearance.roles[0], appearance,
-                                        HUMANOID, PROFILES[index], np.random.default_rng(index))
+                                        HUMANOID, personality, np.random.default_rng(index + 100))
                 actor.next_ready = 400 if position == (28, 14) else 300
             listener = actor
             before = frame(100.)
@@ -73,7 +74,7 @@ def capture(*, orc: bool = False) -> None:
         clock.return_value = 101.
         press(KeySym.UP, Modifier.NONE if orc else Modifier.CTRL)
         if orc:
-            assert sum(a.alarm is not None and a.household_controller is not None for a in floor.actors) == 3
+            assert any(effect is graphics.AlarmEffect.REACTION for _, effect in floor.alarm_effects)
         else:
             assert listener.alarm is None and len(floor.alarm_effects) == 3
         for ms in range(0, 480, 40):
@@ -88,20 +89,21 @@ def capture(*, orc: bool = False) -> None:
         if not orc:
             assert listener.alarm is not None
             assert (listener, graphics.AlarmEffect.REACTION) in floor.alarm_effects
-        assert any(effect is graphics.AlarmEffect.WARNING for _, effect in floor.alarm_effects)
+            assert any(effect is graphics.AlarmEffect.WARNING for _, effect in floor.alarm_effects)
         for ms in range(0, 640, 40):
             image = frame(102. + ms / 1000)
             frames.append(image)
             if ms == 40 or (ms == 440 and not orc):
-                highlights.append((f"Warning, {ms} ms", image))
+                highlights.append((f"{'Second strike' if orc else 'Warning'}, {ms} ms", image))
         if orc:
             clock.return_value = 103.
             press(KeySym.UP)
+            assert any(effect is graphics.AlarmEffect.WARNING for _, effect in floor.alarm_effects)
             for ms in range(0, 640, 40):
                 image = frame(103. + ms / 1000)
                 frames.append(image)
-                if ms == 240:
-                    highlights.append(("After the third strike, 240 ms", image))
+                if ms == 40:
+                    highlights.append(("Third strike and warning, 40 ms", image))
         frames.extend([frames[-1]] * 8)
         game.release_textures()
 

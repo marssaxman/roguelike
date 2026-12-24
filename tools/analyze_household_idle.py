@@ -5,7 +5,7 @@ The only instrumentation wraps production action and chooser entry points.
 """
 from collections import Counter
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import argparse
 import json
 from pathlib import Path
@@ -25,7 +25,7 @@ import household.ai as household_ai
 from household.ai import HouseholdAI
 from household.environment import Routes, environment
 from household.motivation import (Activity, Capability, ESSENTIAL, IDLE_UTILITY, NEED_SCALE,
-                                   Need, PROFILES, RULES)
+                                   Need, RULES)
 from maze.basemap import Tile
 from maze.create import TOWER_SHAPE, TOWER_STORIES
 
@@ -286,8 +286,7 @@ class Observation:
                                   key=lambda s: s[1]-s[0], default=None)
             rooms = {environment(self.floor).room_at.get(s.position) for s in segments}
             residents.append(dict(id=identity, role=ai.entity.name,
-                                  profile=('Ada', 'Basil', 'Celia', 'Dorian', 'Edith', 'Felix')[PROFILES.index(ai.personality)]
-                                  if ai.personality in PROFILES else 'Cat', curiosity=ai.personality.curiosity,
+                                  personality=asdict(ai.personality),
                                   modes=dict(modes), idle_locations=dict(locations), rooms=len(rooms-{None}),
                                   remembered=len(ai.last_visits), longest_stationary=max(end-start for start, end, _ in stationary),
                                   longest_standing={'ticks': longest_stand[1]-longest_stand[0], 'position': longest_stand[2][0],

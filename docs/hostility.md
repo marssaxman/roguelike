@@ -126,7 +126,7 @@ hostile monsters on the selected demonstration floor so that the encounter
 can be observed in isolation. A generated humanoid resident becomes the
 identifiable off-duty archer with the existing archer artwork, its original
 ordinary personality and the usual archery capability. It begins hungry at
-.98 normalized hunger beside a visible dining opportunity when available.
+.98 normalized hunger and zero other needs beside a visible dining opportunity when available.
 Other inhabitants choose ordinary activities as usual.
 
 Stay on the arrival tile at (27, 5).
@@ -153,8 +153,8 @@ To provoke the archer through ordinary gameplay, start a fresh demonstration.
 4. To see hostility persist after sight is lost, following the first attack
    leave the archer alive and press Page Down seven times (southeast), then
    Shift-Right twice to enter and close the door at (28, 14) behind you. At
-   (29, 14) the archer abandons combat and begins walking. Press Page Down,
-   Down, Home twice (northwest) to return toward the doorway. The archer
+   (29, 14) the archer abandons combat and idles. Press Page Down,
+   Down, Home twice (northwest) and wait once to return toward the doorway. The archer
    reacquires the player without further provocation. See [Interior doors](doors.md).
 
 The demo chooses a dining seat with a short walking approach near the arrival
@@ -170,9 +170,7 @@ floor starts remain available.
 
 These specific arrival coordinates and timings are for seed 42 and floor 8.
 Other suitable floors can be selected, including floors whose local dining
-opportunities require the archer to travel further. In an additional 500-turn
-observation after the demo engagement, the same archer visited nine room IDs
-and was observed walking, reading, resting, eating, strolling and idling.
+opportunities require the archer to travel further.
 
 ## Adding another inhabitant
 

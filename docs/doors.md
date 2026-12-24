@@ -87,10 +87,9 @@ controllers. The player, household humanoids, orcs, soldiers, archers,
 trolls, giants, wizards and helper have it. Domestic cats, ordinary rats and
 armored rats lack it.
 
-Two of the six existing seeded humanoid personality profiles (Ada and Felix)
-prefer to close doors behind themselves during ordinary household travel.
-The preference is sampled with their existing individual profile and
-requires no new random draw. Alarmed residents, combatants, investigators
+Each household humanoid, including a guard, has an independent 50% chance
+of preferring to close doors behind themselves during ordinary travel.
+The preference is sampled once at generation. Alarmed residents, combatants, investigators
 and assistance-seekers leave doors open during urgent travel. A closing
 resident pays the extra action cost. A failed movement or an exchange cannot
 close the doorway on a resident.
@@ -188,8 +187,8 @@ For a fresh ordinary game run `./run.sh --seed 42`, press N, then Enter.
    (45, 3), next to the bedroom door at (46, 4).
 2. Press Shift-Page Down to open and enter the threshold. Press Shift-End
    to step into the bedroom at (45, 5) and close the door behind you. The
-   clock is now 600 ticks. Wait eleven times with the period key. On the
-   observed run a resident reopened the door by tick 1700, in the ordinary
+   clock is now 600 ticks. Wait thirteen times with the period key. On the
+   observed run an Orc tradesperson reopened the door at tick 1900, in the ordinary
    course of walking through the house. The player retained 30 HP.
 3. On a fresh run repeat the Page Down approach. Try ordinary Page Down
    three times (open, enter, continue) or Ctrl-Page Down twice (open, close).
@@ -230,6 +229,10 @@ The deterministic focused test
 first scenario with the production scheduler and generated actors.
 
 ## Behavioral observations
+
+See [individual variation](living-household.md#individual-variation-in-production)
+for the revision 8 comparison over 1,200 waits. The following measurements
+describe the original door implementation in revision 7.
 
 The diagnostic `venv/bin/python tools/analyze_doors.py` observes seeds 42,
 78 and 14 on floors 1 and 8 for 300 ordinary waits (30,000 ticks each).

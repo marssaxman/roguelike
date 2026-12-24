@@ -60,7 +60,10 @@ def trial(seed, number, turns):
     counts = Counter()
     seconds = Counter()
     visits = {actor: {actor.household_controller.room} for actor in residents}
+    humanoids = [actor for actor in residents if actor.can_operate_doors]
+    closers = sum(actor.household_controller.personality.closes_doors for actor in humanoids)
     closed_fraction = 0.
+    late_closed = 0.
 
     def timed(name, original):
         def measure(*args, **kwargs):
@@ -81,13 +84,17 @@ def trial(seed, number, turns):
     original_move = MovementAction.perform
     def movement(action):
         door = tracked.get(action.dest_xy)
+        origin = action.entity.x, action.entity.y
         try:
-            return original_move(action)
+            result = original_move(action)
         except Impossible:
             counts["failed_steps"] += 1
             if door is not None and not door.is_open and not action.entity.can_operate_doors:
                 counts["animal_closed_attempts"] += 1
             raise
+        if origin in tracked and origin != (action.entity.x, action.entity.y):
+            counts["humanoid_exits" if action.entity in humanoids else "animal_exits"] += 1
+        return result
 
     def change(door, is_open, **kwargs):
         if door.is_open != is_open:
@@ -106,10 +113,13 @@ def trial(seed, number, turns):
             stack.enter_context(patch.object(DoorMechanism, "set_open", change))
             stack.enter_context(patch.object(doors, "sight_field", timed("planning_fov", doors.sight_field)))
         start = perf_counter()
-        for _ in range(turns):
+        for turn in range(turns):
             assert engine.perform_player_action(WaitAction(player))
             if tracked:
-                closed_fraction += sum(not door.is_open for door in tracked.values()) / len(tracked)
+                fraction = sum(not door.is_open for door in tracked.values()) / len(tracked)
+                closed_fraction += fraction
+                if turn >= turns // 2:
+                    late_closed += fraction
             for actor in residents:
                 visits[actor].add(actor.household_controller.room)
         elapsed = perf_counter() - start
@@ -123,6 +133,8 @@ def trial(seed, number, turns):
                    for a in animals)
     return dict(seed=seed, floor=number, ticks=engine.time, fixtures=fixture_counts,
                 residents=len(residents), animals=len(animals), confined_at_end=confined,
+                humanoids=len(humanoids), habitual_closers=closers,
+                late_closed=round(late_closed / (turns - turns // 2), 3),
                 visits=sum(len(rooms - {0}) for rooms in visits.values()),
                 average_closed=round(closed_fraction / turns, 3),
                 final_closed=sum(not door.is_open for door in tracked.values()),

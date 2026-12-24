@@ -118,8 +118,8 @@ apply. A frightened inhabitant can gather near a station even with nobody on
 watch. Stations grant no information or protection by themselves.
 
 `GUARD` extends the humanoid characteristics with `Need.DUTY` and the
-watch capability. Duty grows by 45 millionths of normalized need per tick,
-with ordinary individual jitter and a base weight of 1.2. Its discomfort is
+watch capability. Duty grows by 36–54 millionths of normalized need per tick,
+with an independent utility weight of .96–1.44. Its discomfort is
 1.8 times the squared level. A 2,000-tick watch activity relieves .85 duty
 before ordinary growth. Hunger and fatigue may interrupt watch and guards
 can independently choose meals, reading, sleep, rest or exploration. No
@@ -174,14 +174,12 @@ and bump attacks with the starting equipment.
 1. Press Down, End, Down, then End six times. End moves southwest.
 2. Press Left. At (27, 10) the player has 28 HP and the orc is just above
    at (27, 9). The orc has already struck once, with no alarm.
-3. Press Up. The orc shows the combat strike. The Dwarven cellarer and
-   Gardener each show a gold exclamation mark. The Goblin cook also
-   witnesses the attack and moves out of sight during
-   the same turn. The two visible witnesses are at (21, 13) and (25, 5).
-4. Press Up twice more. The cellarer and Gardener both warn others on
-   the second strike. On the third strike the orc dies.
-   Each speaker gets a gold outline. The active alarm prevents repeated
-   exclamation marks on the same witnesses.
+3. Press Up. The orc shows the combat strike and the Dwarven cellarer
+   at (22, 10) shows a gold exclamation mark.
+4. Press Up twice more. The Gardener reacts to the second strike. On the
+   third strike the orc dies and the cellarer shouts, outlined in gold.
+   The Scullion at (17, 15) reacts to the warning. Active alarms prevent
+   repeated exclamation marks on the same witnesses.
 
 The [animated encounter](screenshots/orc-witness.gif) and
 [four-frame comparison](screenshots/orc-witness.png) use the actual SDL

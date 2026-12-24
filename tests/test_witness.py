@@ -21,7 +21,7 @@ from household.ai import HouseholdAI
 from household.alarm import ALARM_TICKS, Alarm, WarnAction, hearing_cells, learn, useful, warning_action
 from household.casting import CAST, HOUSE_CAT
 from household.environment import Environment, Opportunity, Routes, environment
-from household.motivation import Activity, Capability, CAT, CAT_PERSONALITY, GUARD, HUMANOID, NEED_SCALE, Need, PROFILES
+from household.motivation import Activity, Capability, CAT, GUARD, HUMANOID, NEED_SCALE, Need
 from household.population import create_resident, reachable_count
 from household.security import configure_guard
 from input_handlers import MainGameEventHandler
@@ -53,11 +53,11 @@ class WitnessTests(TestCase):
     def resident(self, position: tuple[int, int]) -> Actor:
         appearance = CAST[0]
         return create_resident(self.floor, position, appearance.roles[0], appearance,
-                               HUMANOID, PROFILES[0], np.random.default_rng(12))
+                               HUMANOID, HUMANOID.sample(np.random.default_rng(11)), np.random.default_rng(12))
 
     def guard(self, position: tuple[int, int]) -> Actor:
         actor = entity_factories.archer.spawn(self.floor, *position)
-        configure_guard(actor, np.random.default_rng(12))
+        configure_guard(actor, np.random.default_rng(11), np.random.default_rng(12))
         return actor
 
     def wait(self, count: int = 1) -> None:
@@ -308,7 +308,7 @@ class WitnessTests(TestCase):
 
     def test_cat_protection_and_damaging_spell_incident(self) -> None:
         cat = create_resident(self.floor, (3, 3), HOUSE_CAT.roles[0], HOUSE_CAT,
-                              CAT, CAT_PERSONALITY, np.random.default_rng(12))
+                              CAT, CAT.sample(np.random.default_rng(11)), np.random.default_rng(12))
         witness = self.resident((4, 6))
         self.assertTrue(cat.protected)
         self.assertFalse(cat.can_report)
@@ -462,19 +462,22 @@ class WitnessDemoTests(TestCase):
             self.assertFalse(floor.alarm_effects)
             press(KeySym.UP)
             self.assertEqual(engine.time, 1100)
-            self.assertEqual(sum(a.alarm is not None and a.household_controller is not None
-                                 for a in floor.actors), 3)
-            self.assertEqual({(a.x, a.y) for a, kind in floor.alarm_effects if kind is AlarmEffect.REACTION},
-                             {(21, 13), (25, 5)})
+            cellarer = next(a for a in floor.actors if a.name == "Dwarven cellarer")
+            self.assertIsNotNone(cellarer.alarm)
+            self.assertIn((cellarer, AlarmEffect.REACTION), floor.alarm_effects)
             orc = floor.get_actor_at_location(27, 9)
             assert orc is not None
             self.assertIsNotNone(orc.alarm)
             clock.return_value = 101.
             floor.prune_alarm_effects(101.)
             press(KeySym.UP)
-            self.assertEqual({(a.x, a.y) for a, kind in floor.alarm_effects if kind is AlarmEffect.WARNING},
-                             {(21, 13), (25, 5)})
-            self.assertFalse(any(kind is AlarmEffect.REACTION for _, kind in floor.alarm_effects))
+            self.assertNotIn((cellarer, AlarmEffect.REACTION), floor.alarm_effects)
+            clock.return_value = 102.
+            floor.prune_alarm_effects(102.)
+            press(KeySym.UP)
+            self.assertIn((cellarer, AlarmEffect.WARNING), floor.alarm_effects)
+            self.assertNotIn((cellarer, AlarmEffect.REACTION), floor.alarm_effects)
+            self.assertTrue(any(kind is AlarmEffect.REACTION for _, kind in floor.alarm_effects))
 
     def test_generated_demo_warns_guard_and_acquires_player(self) -> None:
         engine = new_game(seed=42, witness_demo=8)
