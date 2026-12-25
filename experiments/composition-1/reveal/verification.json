@@ -1,0 +1,657 @@
+{
+  "paired_rooms": 8392,
+  "fixed_alternatives": 6294,
+  "audited_floors": 700,
+  "hashes": {
+    "primary-6-A.json.gz": "3bcbedfb9e7ca8e1f3825e30321b20dd8a41cb97d8d47d49ba9ddfbd37c90976",
+    "primary-6-B.json.gz": "6094492db090e6c946b71252f3c91b13aa8774ce074d8ac43e12fba8932807c5",
+    "primary-6-C.json.gz": "993e27bb0f9ebd262d232fa400b608e808c64b6b6a6bb16355599b0394f1dc15",
+    "primary-6-D.json.gz": "90afe574106ed606c0cd718985a6cc606a94b84abf05649e716ebfea0fb4af86",
+    "fixed-6-B.json.gz": "d89d3fb8329695f6dd1c60060895a2bc50b5719f33ce3fa80078fbd80b066b4a",
+    "fixed-6-C.json.gz": "c27f801ff83839646ffcfcf4cc10b7de63a34aeeaa835ec29932428c80e998e3",
+    "fixed-6-D.json.gz": "5933bc2879eef3fb6b8ca0753a7b9fb691ccf85365ed527fbafca36049717a2d",
+    "primary-42-A.json.gz": "170777c763517c52286338e42d32934624628b2c16441476a1918710dc441f9a",
+    "primary-42-B.json.gz": "7f8deabb840b383287f24253c545734d32d6efde764f0cb0e81f9ca58d5c6601",
+    "primary-42-C.json.gz": "01ae6f1ee5773c4e34c07c9e0aaf8437ac3811537b0fcd5fa00c78d48fe3b694",
+    "primary-42-D.json.gz": "17789dc79ccfa102d93912ce0b8db8c2ec50eb240b3357b6cc7a1aa34cfbedb4",
+    "fixed-42-B.json.gz": "3c75c893912229e3141688a2e0103eb55100c3c405d2c2544fcb79fc8f3028e1",
+    "fixed-42-C.json.gz": "aac4e9a43edafbdf3369f077f8071a5c91da0ce2b7e1ca64e643939fdfcdb40f",
+    "fixed-42-D.json.gz": "148de8bd3bff01f1ce5a36bac8ec1e07a7253a3cf09f037dc3dca122aef207b0",
+    "primary-109-A.json.gz": "8c8cbb7766c20b5161253c4e7fedf8402c861c3cd4361fff0acd5fdc17bc36e6",
+    "primary-109-B.json.gz": "454207d407cbb8d8a6e3d42e0f3768648329e446d870dcbe505cd8fb5c97c22f",
+    "primary-109-C.json.gz": "d557c5758a7575e039bb665e8646d28c2353b7cb885b9db9e9966fa72a4b191f",
+    "primary-109-D.json.gz": "dd21d60f0b3f193a81d76081f80e38ac8f16c526e617ac5ea7d2c6e3c9800c2b",
+    "fixed-109-B.json.gz": "a023efd941f26351799ffef6ceaa184c327875148a0801b1371e452bcb3f7112",
+    "fixed-109-C.json.gz": "f2f841c7938ba1797e1b2f6f2f774b5197fce391bd90a9769379dc46f96ebf9f",
+    "fixed-109-D.json.gz": "e28971dda19515cd29f4ed29c851a17d133d4bd982ae604be907bf7082eb87bb",
+    "primary-17-A.json.gz": "1fb9d00cfbaa6ae5a8516f5d59a0bf4ebeab711841ce906b96868641bce23563",
+    "primary-17-B.json.gz": "80f80ada497f2b32f4a136fb1f38b7578ef4336fd78c608d5cc3eeadeab4b49d",
+    "primary-17-C.json.gz": "aadd3c0f67f88cf50aa4355a1d886803e9282f454f71bb92d00c86be5e8383f5",
+    "primary-17-D.json.gz": "2d92b33901e8c7a708bb3531818563640152b0ef758f6c395ccd4ded3e0bd62c",
+    "fixed-17-B.json.gz": "cddd3903f8a64ce3892ed8778d864261992b1f398d67420015d5fb1323178b5e",
+    "fixed-17-C.json.gz": "f99f9d084380dfdd235cd6d6d523ef067dfa8f6958354f617bc0a6c035f0f1ec",
+    "fixed-17-D.json.gz": "793d3b1ac3b3f25dd16e9caf07e7f75f6c1282f3eddcaf43ef8bb222a74ef41b",
+    "primary-53-A.json.gz": "2dd97db92dbe5ffa70b464df94f61ebd22ff210afa8347abcd5c7fc43eeadfd9",
+    "primary-53-B.json.gz": "1033da1dc506ca4d49325567dd757909b23b5ed8be9112d936840f1e1a6331e1",
+    "primary-53-C.json.gz": "a6fc7aaa29f26025075f870e0c6b82b64ac31b25677eb1bdb65f2f4d2356c2d9",
+    "primary-53-D.json.gz": "b2ee93dabf4e272b4183215c6371cb596be2b9ccccf191e17f4e0bddf5eb7a6a",
+    "fixed-53-B.json.gz": "7d871e4c5d1d0e6799e234b0d5331516b677c7b8d5d6cf8aab819e33cbdb9a7c",
+    "fixed-53-C.json.gz": "581fbaa58854ffa155192989b0773d8b82628708f6af6054469802315858e0c1",
+    "fixed-53-D.json.gz": "8de94c2c7b231e4a849afb021def59b4f3865801669cf155e6af3d3555b4f35b",
+    "primary-83-A.json.gz": "d23474362c29328ebcdab9e1fb91285f6ccfde1b342079df16c0f3fe7148a29f",
+    "primary-83-B.json.gz": "bcad7d90fd23a659089e25368026348252b21e72ea573baf82746d383fa9e8c5",
+    "primary-83-C.json.gz": "990115249fc7ba2830e6887bb6337291e968355ee53bcaa0e6a108f3fc478a07",
+    "primary-83-D.json.gz": "05f4f2867bf853c86f46bbcc9f6128eade77c11e75655e0eb1fd808ea3de3211",
+    "fixed-83-B.json.gz": "151bbffeab59386ba446b9e447f8feb002a9921ed8b011e0bb78f9c45f993a0e",
+    "fixed-83-C.json.gz": "2aa8a1cbede0646ca855b6dabb1d4f124525eb089eed479353e32a735e1d7b21",
+    "fixed-83-D.json.gz": "5cef7291181c25e2d101de3390dd3c698353c682e3ece183098cb2fd14963bb8",
+    "primary-131-A.json.gz": "95dc9b6e7fc6512295764bfcd75865c61024b02730b5b7b2ababcaaca2869b2c",
+    "primary-131-B.json.gz": "ac70c4fbc5e95ee40fd80421760be6bacaf0da8089163872553b2afc57c4a03a",
+    "primary-131-C.json.gz": "85ccce4a7aa9eb528271b076df31e535d4026e802f704db7e47c62804c538d08",
+    "primary-131-D.json.gz": "da3990da3d549d955f335d471c02fd7cffb31e3addb97663bb011e24ef38efdc",
+    "fixed-131-B.json.gz": "207a38b09e261092ec11ca936a6d9ad68bc5316448d23fd43d56fcc3694fcac1",
+    "fixed-131-C.json.gz": "3b98073ed2601369537727d41505843d0e6d307c53616d23210a58ce122b6457",
+    "fixed-131-D.json.gz": "e4710d30baf414e9860cf8d2a1bf889ec75830f8e54df7988faf7bf37a0d78ed",
+    "primary-257-A.json.gz": "953e9851d42a4fceeefd5071a755b4567414b86b4b7bc50d8ab609c41132448d",
+    "primary-257-B.json.gz": "128c70707824818234120b69cb5c9bb2930a121f37d299ff74a5ed21abc0f75c",
+    "primary-257-C.json.gz": "9fea09a381e194bd57582e7aab52c05622c1e550242fa72a8d61033baedffc3b",
+    "primary-257-D.json.gz": "6d91edf751a1ad4fc926d31e8bc44b064f05d010bc771985ea8f333622b7f31f",
+    "fixed-257-B.json.gz": "daab6b586bac31a9789fb20d6be60bd147bc58dfeaffef402dc0887b82c18b08",
+    "fixed-257-C.json.gz": "b39b11f94c51ad3c8a1deb2b3b2a03e09de43ccae05d054f547c8fbdc64be2c8",
+    "fixed-257-D.json.gz": "94c7c6003222b14e13a6601d78a67420c6223ab305eafcb395736e56e595d34d",
+    "primary-701-A.json.gz": "1ba237d7679fa1e1a9ffdb80258a964c4be221cbe5af547d8635e2b833b3c948",
+    "primary-701-B.json.gz": "f8701846adc3d6515f038e8f7a41d9176d18c965e036c69430cf483ea5cd0b0d",
+    "primary-701-C.json.gz": "31faa1e7de2ea75b5d9fd4ccda3e549d00485d9187c5bbb58d434aa2df5319f8",
+    "primary-701-D.json.gz": "22991fe8254948c967f26e57ca31605a4393c276d7dbb9a04ddbbc3faeb11661",
+    "fixed-701-B.json.gz": "9a12fe15fcdc6066faf5b1f71563a2476578747e5999b7d215ef6ad49af66490",
+    "fixed-701-C.json.gz": "4bf5e153b99cbedc323814d59cee5d6dc171f77616d14b942ce63c8556fa81e7",
+    "fixed-701-D.json.gz": "623e6056caabe33614617b49f920e7f5684a5daae93530e38fd3d264c10a3505",
+    "primary-20261220-A.json.gz": "57d1e2260cac5177abc6b5f211ae661ecd82585535bcf06fc4b9948fad514bd9",
+    "primary-20261220-B.json.gz": "324244c7800398f6ba244cd4dfe30bc8523ef79302278ba63f2a8e3fbe8df437",
+    "primary-20261220-C.json.gz": "72a162698d6904d645a3f51bb9e2dbcd215ba9065d3a81e5b37c53b5b66481df",
+    "primary-20261220-D.json.gz": "ae9cc7b11d452b18456390553b102d244c00893afcfa97020c1d3056ff51e544",
+    "fixed-20261220-B.json.gz": "4998803f40602e47ae6c810058e454fa694865237ce3043ecff9ea0308971a52",
+    "fixed-20261220-C.json.gz": "9baa55b10c050f7f946bd91332c3e1b98bcd5c46bc8f1d1a4e3508422939d70c",
+    "fixed-20261220-D.json.gz": "1d9be236792de609900703ceaada1e793c8e4bb0201cec827ce468d9340fffca"
+  },
+  "reverse_and_stress_replays": 672,
+  "replicated_rooms": 1776,
+  "use_samples": [
+    {
+      "mode": "A",
+      "level": 1,
+      "activity": "eating",
+      "target": [
+        20,
+        23
+      ],
+      "steps": 42,
+      "predicted_ticks": 4375
+    },
+    {
+      "mode": "A",
+      "level": 1,
+      "activity": "reading",
+      "target": [
+        38,
+        38
+      ],
+      "steps": 41,
+      "predicted_ticks": 4275
+    },
+    {
+      "mode": "A",
+      "level": 1,
+      "activity": "asleep",
+      "target": [
+        42,
+        12
+      ],
+      "steps": 13,
+      "predicted_ticks": 1400
+    },
+    {
+      "mode": "A",
+      "level": 1,
+      "activity": "resting",
+      "target": [
+        39,
+        7
+      ],
+      "steps": 8,
+      "predicted_ticks": 900
+    },
+    {
+      "mode": "B",
+      "level": 1,
+      "activity": "eating",
+      "target": [
+        20,
+        21
+      ],
+      "steps": 40,
+      "predicted_ticks": 4175
+    },
+    {
+      "mode": "B",
+      "level": 1,
+      "activity": "reading",
+      "target": [
+        31,
+        21
+      ],
+      "steps": 42,
+      "predicted_ticks": 4375
+    },
+    {
+      "mode": "B",
+      "level": 1,
+      "activity": "asleep",
+      "target": [
+        43,
+        12
+      ],
+      "steps": 13,
+      "predicted_ticks": 1400
+    },
+    {
+      "mode": "B",
+      "level": 1,
+      "activity": "resting",
+      "target": [
+        39,
+        7
+      ],
+      "steps": 8,
+      "predicted_ticks": 900
+    },
+    {
+      "mode": "C",
+      "level": 1,
+      "activity": "eating",
+      "target": [
+        20,
+        22
+      ],
+      "steps": 42,
+      "predicted_ticks": 4375
+    },
+    {
+      "mode": "C",
+      "level": 1,
+      "activity": "reading",
+      "target": [
+        31,
+        21
+      ],
+      "steps": 43,
+      "predicted_ticks": 4475
+    },
+    {
+      "mode": "C",
+      "level": 1,
+      "activity": "asleep",
+      "target": [
+        43,
+        9
+      ],
+      "steps": 10,
+      "predicted_ticks": 1100
+    },
+    {
+      "mode": "C",
+      "level": 1,
+      "activity": "resting",
+      "target": [
+        39,
+        7
+      ],
+      "steps": 8,
+      "predicted_ticks": 900
+    },
+    {
+      "mode": "D",
+      "level": 1,
+      "activity": "eating",
+      "target": [
+        17,
+        22
+      ],
+      "steps": 39,
+      "predicted_ticks": 4075
+    },
+    {
+      "mode": "D",
+      "level": 1,
+      "activity": "reading",
+      "target": [
+        31,
+        21
+      ],
+      "steps": 42,
+      "predicted_ticks": 4375
+    },
+    {
+      "mode": "D",
+      "level": 1,
+      "activity": "asleep",
+      "target": [
+        42,
+        9
+      ],
+      "steps": 10,
+      "predicted_ticks": 1100
+    },
+    {
+      "mode": "D",
+      "level": 1,
+      "activity": "resting",
+      "target": [
+        39,
+        7
+      ],
+      "steps": 8,
+      "predicted_ticks": 900
+    },
+    {
+      "mode": "A",
+      "level": 5,
+      "activity": "eating",
+      "target": [
+        25,
+        16
+      ],
+      "steps": 35,
+      "predicted_ticks": 3675
+    },
+    {
+      "mode": "A",
+      "level": 5,
+      "activity": "reading",
+      "target": [
+        34,
+        47
+      ],
+      "steps": 4,
+      "predicted_ticks": 475
+    },
+    {
+      "mode": "A",
+      "level": 5,
+      "activity": "asleep",
+      "target": [
+        29,
+        22
+      ],
+      "steps": 25,
+      "predicted_ticks": 2600
+    },
+    {
+      "mode": "A",
+      "level": 5,
+      "activity": "resting",
+      "target": [
+        34,
+        47
+      ],
+      "steps": 4,
+      "predicted_ticks": 475
+    },
+    {
+      "mode": "B",
+      "level": 5,
+      "activity": "eating",
+      "target": [
+        25,
+        17
+      ],
+      "steps": 34,
+      "predicted_ticks": 3575
+    },
+    {
+      "mode": "B",
+      "level": 5,
+      "activity": "reading",
+      "target": [
+        34,
+        47
+      ],
+      "steps": 4,
+      "predicted_ticks": 475
+    },
+    {
+      "mode": "B",
+      "level": 5,
+      "activity": "asleep",
+      "target": [
+        31,
+        17
+      ],
+      "steps": 30,
+      "predicted_ticks": 3100
+    },
+    {
+      "mode": "B",
+      "level": 5,
+      "activity": "resting",
+      "target": [
+        34,
+        47
+      ],
+      "steps": 4,
+      "predicted_ticks": 475
+    },
+    {
+      "mode": "C",
+      "level": 5,
+      "activity": "eating",
+      "target": [
+        26,
+        19
+      ],
+      "steps": 32,
+      "predicted_ticks": 3375
+    },
+    {
+      "mode": "C",
+      "level": 5,
+      "activity": "reading",
+      "target": [
+        32,
+        46
+      ],
+      "steps": 6,
+      "predicted_ticks": 675
+    },
+    {
+      "mode": "C",
+      "level": 5,
+      "activity": "asleep",
+      "target": [
+        31,
+        18
+      ],
+      "steps": 29,
+      "predicted_ticks": 3000
+    },
+    {
+      "mode": "C",
+      "level": 5,
+      "activity": "resting",
+      "target": [
+        32,
+        43
+      ],
+      "steps": 5,
+      "predicted_ticks": 575
+    },
+    {
+      "mode": "D",
+      "level": 5,
+      "activity": "eating",
+      "target": [
+        26,
+        19
+      ],
+      "steps": 32,
+      "predicted_ticks": 3375
+    },
+    {
+      "mode": "D",
+      "level": 5,
+      "activity": "reading",
+      "target": [
+        33,
+        46
+      ],
+      "steps": 5,
+      "predicted_ticks": 575
+    },
+    {
+      "mode": "D",
+      "level": 5,
+      "activity": "asleep",
+      "target": [
+        34,
+        22
+      ],
+      "steps": 27,
+      "predicted_ticks": 2800
+    },
+    {
+      "mode": "D",
+      "level": 5,
+      "activity": "resting",
+      "target": [
+        32,
+        43
+      ],
+      "steps": 5,
+      "predicted_ticks": 575
+    },
+    {
+      "mode": "A",
+      "level": 8,
+      "activity": "eating",
+      "target": [
+        22,
+        8
+      ],
+      "steps": 4,
+      "predicted_ticks": 475
+    },
+    {
+      "mode": "A",
+      "level": 8,
+      "activity": "asleep",
+      "target": [
+        32,
+        38
+      ],
+      "steps": 34,
+      "predicted_ticks": 3600
+    },
+    {
+      "mode": "A",
+      "level": 8,
+      "activity": "resting",
+      "target": [
+        22,
+        8
+      ],
+      "steps": 4,
+      "predicted_ticks": 475
+    },
+    {
+      "mode": "B",
+      "level": 8,
+      "activity": "eating",
+      "target": [
+        22,
+        6
+      ],
+      "steps": 2,
+      "predicted_ticks": 275
+    },
+    {
+      "mode": "B",
+      "level": 8,
+      "activity": "asleep",
+      "target": [
+        30,
+        36
+      ],
+      "steps": 37,
+      "predicted_ticks": 3900
+    },
+    {
+      "mode": "B",
+      "level": 8,
+      "activity": "resting",
+      "target": [
+        21,
+        6
+      ],
+      "steps": 1,
+      "predicted_ticks": 200
+    },
+    {
+      "mode": "C",
+      "level": 8,
+      "activity": "eating",
+      "target": [
+        22,
+        8
+      ],
+      "steps": 3,
+      "predicted_ticks": 375
+    },
+    {
+      "mode": "C",
+      "level": 8,
+      "activity": "asleep",
+      "target": [
+        33,
+        30
+      ],
+      "steps": 30,
+      "predicted_ticks": 3200
+    },
+    {
+      "mode": "C",
+      "level": 8,
+      "activity": "resting",
+      "target": [
+        22,
+        8
+      ],
+      "steps": 3,
+      "predicted_ticks": 375
+    },
+    {
+      "mode": "D",
+      "level": 8,
+      "activity": "eating",
+      "target": [
+        21,
+        7
+      ],
+      "steps": 2,
+      "predicted_ticks": 275
+    },
+    {
+      "mode": "D",
+      "level": 8,
+      "activity": "reading",
+      "target": [
+        34,
+        22
+      ],
+      "steps": 26,
+      "predicted_ticks": 2775
+    },
+    {
+      "mode": "D",
+      "level": 8,
+      "activity": "asleep",
+      "target": [
+        31,
+        38
+      ],
+      "steps": 38,
+      "predicted_ticks": 3900
+    },
+    {
+      "mode": "D",
+      "level": 8,
+      "activity": "resting",
+      "target": [
+        21,
+        7
+      ],
+      "steps": 2,
+      "predicted_ticks": 275
+    }
+  ],
+  "catalogue_probes": [
+    {
+      "case": "11\u00d711",
+      "mode": "A",
+      "build": 6,
+      "compile_ns": 83344278,
+      "candidates": 741,
+      "reuse": 1,
+      "extra_hits": 0,
+      "objects": 21
+    },
+    {
+      "case": "11\u00d711",
+      "mode": "B",
+      "build": 5,
+      "compile_ns": 101265713,
+      "candidates": 919,
+      "extra_hits": 0,
+      "objects": 19
+    },
+    {
+      "case": "11\u00d711",
+      "mode": "C",
+      "build": 4,
+      "compile_ns": 80997706,
+      "candidates": 696,
+      "extra_hits": 0,
+      "objects": 16
+    },
+    {
+      "case": "11\u00d711",
+      "mode": "D",
+      "build": 10,
+      "compile_ns": 204997467,
+      "candidates": 1838,
+      "extra_hits": 0,
+      "objects": 19
+    },
+    {
+      "case": "dense",
+      "mode": "A",
+      "build": 5,
+      "compile_ns": 77388013,
+      "candidates": 539,
+      "extra_hits": 0,
+      "objects": 15
+    },
+    {
+      "case": "dense",
+      "mode": "B",
+      "build": 13,
+      "compile_ns": 235374518,
+      "candidates": 1513,
+      "extra_hits": 2,
+      "objects": 32
+    },
+    {
+      "case": "dense",
+      "mode": "C",
+      "build": 16,
+      "compile_ns": 281722977,
+      "candidates": 2224,
+      "extra_hits": 1,
+      "objects": 21
+    },
+    {
+      "case": "dense",
+      "mode": "D",
+      "build": 18,
+      "compile_ns": 389676221,
+      "candidates": 2309,
+      "extra_hits": 3,
+      "objects": 32
+    }
+  ],
+  "gallery_images": {
+    "rooms": 128,
+    "floors": 32,
+    "stress": 80,
+    "inventory": 104
+  }
+}

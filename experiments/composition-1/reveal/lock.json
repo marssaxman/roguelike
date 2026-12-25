@@ -1,0 +1,667 @@
+{
+  "box": 8,
+  "calibration": [
+    73,
+    211
+  ],
+  "coefficients": {
+    "BALANCE": 1.1,
+    "MIN_GAIN": 0.25,
+    "MOVE_LIMIT": 6,
+    "PRESSURE": 2.4,
+    "SEAT_PENALTY": 2.2,
+    "SHORTLIST": 8,
+    "TERRITORY": 2.8
+  },
+  "cohort": [
+    6,
+    42,
+    109,
+    17,
+    53,
+    83,
+    131,
+    257,
+    701,
+    20261220
+  ],
+  "furnishing": 2,
+  "generator": 10,
+  "historical": [
+    [
+      6,
+      1,
+      1
+    ],
+    [
+      257,
+      1,
+      10
+    ],
+    [
+      17,
+      1,
+      4
+    ],
+    [
+      6,
+      6,
+      8
+    ],
+    [
+      42,
+      8,
+      8
+    ],
+    [
+      131,
+      1,
+      14
+    ],
+    [
+      109,
+      1,
+      24
+    ],
+    [
+      109,
+      3,
+      19
+    ]
+  ],
+  "order": [
+    "ABDC",
+    "BCAD",
+    "CDBA",
+    "DACB"
+  ],
+  "radii": [
+    1.0,
+    0.65,
+    0.4,
+    0.25
+  ],
+  "replication": [
+    42,
+    109
+  ],
+  "replication_levels": [
+    1,
+    5,
+    8
+  ],
+  "scaling": [
+    {
+      "demand": [
+        0.5,
+        1,
+        0.5,
+        0.5,
+        0.5,
+        0.3,
+        0.5,
+        0.3
+      ],
+      "doors": [],
+      "height": 3,
+      "name": "3\u00d73",
+      "seed": 128,
+      "shape": "rectangle",
+      "width": 3
+    },
+    {
+      "demand": [
+        0.5,
+        1,
+        0.5,
+        0.5,
+        0.5,
+        0.3,
+        0.5,
+        0.3
+      ],
+      "doors": [],
+      "height": 7,
+      "name": "7\u00d77",
+      "seed": 128,
+      "shape": "rectangle",
+      "width": 7
+    },
+    {
+      "demand": [
+        0.5,
+        1,
+        0.5,
+        0.5,
+        0.5,
+        0.3,
+        0.5,
+        0.3
+      ],
+      "doors": [],
+      "height": 11,
+      "name": "11\u00d711",
+      "seed": 128,
+      "shape": "rectangle",
+      "width": 11
+    },
+    {
+      "demand": [
+        0.5,
+        1,
+        0.5,
+        0.5,
+        0.5,
+        0.3,
+        0.5,
+        0.3
+      ],
+      "doors": [],
+      "height": 15,
+      "name": "15\u00d715",
+      "seed": 128,
+      "shape": "rectangle",
+      "width": 15
+    },
+    {
+      "demand": [
+        0.5,
+        1,
+        0.5,
+        0.5,
+        0.5,
+        0.3,
+        0.5,
+        0.3
+      ],
+      "doors": [],
+      "height": 21,
+      "name": "21\u00d721",
+      "seed": 128,
+      "shape": "rectangle",
+      "width": 21
+    },
+    {
+      "demand": [
+        0,
+        0.4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "doors": [],
+      "height": 11,
+      "name": "sparse",
+      "seed": 128,
+      "shape": "rectangle",
+      "width": 11
+    },
+    {
+      "demand": [
+        3,
+        6,
+        3,
+        3,
+        3,
+        2,
+        3,
+        2
+      ],
+      "doors": [],
+      "height": 11,
+      "name": "dense",
+      "seed": 128,
+      "shape": "rectangle",
+      "width": 11
+    }
+  ],
+  "sha256": {
+    "experiments/composition-1/cases.py": "a0fba96f728cacf41b6ac12d782645b146c131b6e1540c452b74bb9b932e8fe5",
+    "experiments/composition-1/layout.py": "797af6fef37dd34b42453c93bcb625860d834562314bad9d56d76ee88ec9fd2c",
+    "experiments/composition-1/measure.py": "44eedad60bb6ac5a729cb7988911e6d04e0ef1672a0f7eea734450bc33666222",
+    "experiments/composition-1/metrics.py": "c0a8d188e77cc8e17ee855cea30842426e3933ba3eba8efd327cbd82610767e5",
+    "experiments/composition-1/run.py": "632cfdf6d012b6cbc36a7c3e88ee0adf2d78b7c203e79ec2cfcc076546733314",
+    "src/floor_analysis.py": "f1f9b87b0b15fb3526d199ed66bd86103c1c5aa13a99a71cde4e623bf32088fa",
+    "src/furnishing/__init__.py": "f7b34f880f77b961e0fca52bdaf9c79ebe53a453cf17c7fb6d2b083ada90a993",
+    "src/furnishing/activities.py": "bb8ad88dabdf09e7d7177518feffa8640bab8bb2fbaaeaf7dd5e35a254880880",
+    "src/furnishing/assemblies.py": "e8edc44ecf4bf23972bc6c5c9886ea4e9d3835f5e3bac59f6629fd58400dbd56",
+    "src/furnishing/assessment.py": "eb10e0d00fb5e6cbfcfd8b0d3672b7a0c8426d5905e2314e294f32a93315455e",
+    "src/furnishing/catalogue.py": "2c5b1156ddfa4ff22d7ef609827423e4b48faf312c55a565bae848c8c3c3991a",
+    "src/furnishing/circulation.py": "73efbbda6b397566e04204fc9cef4b91cccab5efcfbfaa9d9a71c47e4caee9b0",
+    "src/furnishing/connectivity.py": "a418e4c21c545b56e17c62779611f6f928d28152d9adb7bb0e97106f054839b6",
+    "src/furnishing/floor.py": "ce05fa432a8f234b7237eeb952b05abd112447b490774ec826251e0dcef01a1e",
+    "src/furnishing/geometry.py": "f899bf9ab20caa1ae2313a80f9c1973c4fa6e75cfd7a04ff2a0bb0899b8fa531",
+    "src/furnishing/inventory.py": "83f1c837aac1fa32221a7bdc27cc1c9bfe4f506e29901863fe363a35d8b333bd",
+    "src/furnishing/model.py": "def9fd3955dfd4b9f930861069d91a7f496e74d04a0a2c72163fa1dccae3dd24",
+    "src/furnishing/placement.py": "64bcedb651b53101c8d059f3829023b60d96e79ed5934c147cc6f870ad05a3fc",
+    "src/furnishing/planning.py": "1474677baadf20035a28dc63792876d513d067a0effece2fef8a024f4a29328c",
+    "src/furnishing/use.py": "4c86144ae579fc9025c8e3de3a2c869e1892cd5e397748e2f9cb06e81b79c696",
+    "src/generation_seeds.py": "8dfcfdde3d71fb887b040cef44b257188cff3048ecba0628d8e6813a2187707e",
+    "src/maze/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/maze/audit.py": "b52e40bdda4a1efdd3631f9f4216010d890f6797bc61520c43f0c7df84779267",
+    "src/maze/basemap.py": "f3c362d983a37937457428b5e535df9be1d86d36ed79e061ec3ebd0ace26474f",
+    "src/maze/connect.py": "e69e350790c525513623283c2fb96e57727ad0088f8182ce5bdd383df89e3630",
+    "src/maze/create.py": "71ed804f38702fc31795a04ca63274b59d537283754ea67913f028c46c0ca6fd",
+    "src/maze/offgrid.py": "39acbd2a6e31de1d169799824f934930d90fb745c1e231ae61d6193a1886805c",
+    "src/maze/render.py": "e9f4a95da8f08b5bc1ebbfcab5fe7026cae118741232dc5ce5ca1d43797536ab",
+    "src/maze/towermap.py": "67a83ff7b3de4cd691915df4f95daae3e67f143b77fc7b557edec374d8541359",
+    "tools/furnishing_checks.py": "ceade1b75979748e6950b9d53d667d952be03073a1bd2a9d24f3cbc6074ad6d8"
+  },
+  "shape": [
+    49,
+    49
+  ],
+  "stories": 10,
+  "stress": [
+    {
+      "demand": [
+        0.5,
+        1,
+        0.5,
+        0.5,
+        0.5,
+        0.3,
+        0.5,
+        0.3
+      ],
+      "doors": [],
+      "height": 3,
+      "name": "Limited choices",
+      "seed": 91,
+      "shape": "rectangle",
+      "width": 3
+    },
+    {
+      "demand": [
+        1,
+        6,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0.4
+      ],
+      "doors": [],
+      "height": 7,
+      "name": "Narrow dining",
+      "seed": 29,
+      "shape": "rectangle",
+      "width": 3
+    },
+    {
+      "demand": [
+        0.5,
+        1,
+        0.5,
+        0.5,
+        0.5,
+        0.3,
+        0.5,
+        0.3
+      ],
+      "doors": [],
+      "height": 15,
+      "name": "Long gallery",
+      "seed": 336,
+      "shape": "rectangle",
+      "width": 3
+    },
+    {
+      "demand": [
+        0,
+        0,
+        0.5,
+        0,
+        4.5,
+        0.2,
+        0.8,
+        1.5
+      ],
+      "doors": [],
+      "height": 7,
+      "name": "Narrow bedroom",
+      "seed": 590,
+      "shape": "rectangle",
+      "width": 4
+    },
+    {
+      "demand": [
+        1,
+        6,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0.4
+      ],
+      "doors": [],
+      "height": 7,
+      "name": "Compact dining",
+      "seed": 605,
+      "shape": "rectangle",
+      "width": 7
+    },
+    {
+      "demand": [
+        0.15,
+        1,
+        1,
+        2,
+        1,
+        0.4,
+        1.4,
+        0.6
+      ],
+      "doors": [],
+      "height": 11,
+      "name": "Narrow workroom",
+      "seed": 433,
+      "shape": "rectangle",
+      "width": 7
+    },
+    {
+      "demand": [
+        0.5,
+        1,
+        0.5,
+        0.5,
+        0.5,
+        0.3,
+        0.5,
+        0.3
+      ],
+      "doors": [],
+      "height": 15,
+      "name": "Great hall",
+      "seed": 806,
+      "shape": "rectangle",
+      "width": 19
+    },
+    {
+      "demand": [
+        0.15,
+        1,
+        1,
+        2,
+        1,
+        0.4,
+        1.4,
+        0.6
+      ],
+      "doors": [],
+      "height": 13,
+      "name": "L-shaped parlor",
+      "seed": 603,
+      "shape": "elbow",
+      "width": 14
+    },
+    {
+      "demand": [
+        0,
+        0,
+        0.5,
+        0,
+        4.5,
+        0.2,
+        0.8,
+        1.5
+      ],
+      "doors": [],
+      "height": 10,
+      "name": "Recess",
+      "seed": 268,
+      "shape": "alcove",
+      "width": 13
+    },
+    {
+      "demand": [
+        1,
+        6,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0.4
+      ],
+      "doors": [],
+      "height": 11,
+      "name": "Pillar",
+      "seed": 217,
+      "shape": "pillar",
+      "width": 13
+    },
+    {
+      "demand": [
+        0.5,
+        1,
+        0.5,
+        0.5,
+        0.5,
+        0.3,
+        0.5,
+        0.3
+      ],
+      "doors": [],
+      "height": 9,
+      "name": "Two bays",
+      "seed": 508,
+      "shape": "neck",
+      "width": 13
+    },
+    {
+      "demand": [
+        0.5,
+        1,
+        0.5,
+        0.5,
+        0.5,
+        0.3,
+        0.5,
+        0.3
+      ],
+      "doors": [
+        [
+          "W",
+          2
+        ],
+        [
+          "W",
+          7
+        ],
+        [
+          "N",
+          5
+        ],
+        [
+          "E",
+          3
+        ],
+        [
+          "E",
+          8
+        ],
+        [
+          "S",
+          6
+        ]
+      ],
+      "height": 11,
+      "name": "Six openings",
+      "seed": 732,
+      "shape": "rectangle",
+      "width": 13
+    },
+    {
+      "demand": [
+        0.15,
+        1,
+        1,
+        2,
+        1,
+        0.4,
+        1.4,
+        0.6
+      ],
+      "doors": [
+        [
+          "W",
+          2
+        ],
+        [
+          "W",
+          5
+        ],
+        [
+          "N",
+          2
+        ],
+        [
+          "S",
+          2
+        ]
+      ],
+      "height": 9,
+      "name": "Clustered doors",
+      "seed": 771,
+      "shape": "rectangle",
+      "width": 15
+    },
+    {
+      "demand": [
+        1,
+        12,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "doors": [],
+      "height": 13,
+      "name": "Banquet",
+      "seed": 184,
+      "shape": "rectangle",
+      "width": 15
+    },
+    {
+      "demand": [
+        0,
+        0,
+        0.5,
+        0,
+        4.5,
+        0.2,
+        0.8,
+        1.5
+      ],
+      "doors": [],
+      "height": 11,
+      "name": "Dormitory",
+      "seed": 408,
+      "shape": "rectangle",
+      "width": 15
+    },
+    {
+      "demand": [
+        0.15,
+        1,
+        1,
+        2,
+        1,
+        0.4,
+        1.4,
+        0.6
+      ],
+      "doors": [],
+      "height": 11,
+      "name": "Study and lounge",
+      "seed": 198,
+      "shape": "rectangle",
+      "width": 13
+    },
+    {
+      "demand": [
+        0,
+        0,
+        5,
+        2,
+        0,
+        0,
+        1,
+        2
+      ],
+      "doors": [],
+      "height": 11,
+      "name": "Library",
+      "seed": 902,
+      "shape": "rectangle",
+      "width": 13
+    },
+    {
+      "demand": [
+        5,
+        5,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "doors": [],
+      "height": 13,
+      "name": "Kitchen and dining",
+      "seed": 305,
+      "shape": "rectangle",
+      "width": 11
+    },
+    {
+      "demand": [
+        1,
+        6,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0.4
+      ],
+      "doors": [],
+      "height": 11,
+      "name": "Room for two tables",
+      "seed": 467,
+      "shape": "rectangle",
+      "width": 15
+    },
+    {
+      "demand": [
+        0.15,
+        1,
+        1,
+        2,
+        1,
+        0.4,
+        1.4,
+        0.6
+      ],
+      "doors": [],
+      "height": 11,
+      "name": "Crowded end",
+      "seed": 248,
+      "shape": "rectangle",
+      "width": 17
+    }
+  ],
+  "variants": [
+    1,
+    2,
+    3
+  ]
+}

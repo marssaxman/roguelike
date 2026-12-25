@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>@@TITLE@@ · Tower of Bob</title>
+<style>
+:root { color-scheme:dark; --gold:#f6d38a; --line:#393f46; --panel:#20252c; --muted:#bfc6c9 }
+* { box-sizing:border-box }
+body { margin:0; background:#14171c; color:#f4f1e9; font:14px/1.4 system-ui,sans-serif;
+  height:100vh; display:flex; flex-flow:column }
+header, nav, footer { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:8px 14px }
+header { border-bottom:1px solid var(--line); background:#1c2027 }
+h1 { font:normal 21px Georgia,serif; margin:0 auto 0 0; color:var(--gold) }
+button,select,input,textarea { font:inherit; color:inherit; background:var(--panel);
+  padding:5px 10px; border:1px solid #48515a; border-radius:4px }
+button { cursor:pointer; white-space:nowrap }
+button:hover,select:hover { border-color:var(--gold) }
+button[aria-pressed=true] { background:#4a3e2b; border-color:var(--gold); color:#ffe1a4 }
+button:focus-visible,select:focus-visible,input:focus-visible { outline:2px solid var(--gold) }
+nav { padding-block:6px; border-bottom:1px solid var(--line) }
+nav span { min-width:56px; text-align:center; font-variant-numeric:tabular-nums; color:var(--muted) }
+.spacer { flex:1 }
+#boards { padding:8px; gap:8px; display:grid; flex:1; min-height:0; grid-template-columns:1fr 1fr;
+  grid-template-rows:1fr 1fr; overflow:hidden }
+#boards.one { grid-template-columns:1fr;grid-template-rows:1fr }
+figure { position:relative; border:1px solid var(--line); background:#090b0f; min-width:0; min-height:0;
+  margin:0; overflow:hidden; border-radius:3px }
+canvas { width:100%; height:100%; display:block; touch-action:none; cursor:grab; image-rendering:pixelated }
+canvas:active { cursor:grabbing }
+figcaption { position:absolute; top:8px; left:8px; pointer-events:none; background:#14171cf2;
+  color:var(--gold); font-weight:600; padding:4px 9px; border:1px solid var(--line); border-radius:4px }
+footer { background:#1c2027; border-top:1px solid var(--line) }
+#hover { flex:1 1 300px; color:var(--muted); min-height:1.4em }
+#note { flex:1 1 200px; max-width:460px }
+dialog { color:inherit; background:#1c2027; padding:20px; width:min(720px,94vw); max-height:90vh;
+  border:1px solid #59636b; border-radius:8px }
+dialog::backdrop { background:#000a }
+dialog h2 { font:22px Georgia,serif; color:var(--gold); margin:0 0 8px }
+dialog p { color:var(--muted); margin:8px 0 }
+#legend { display:grid; grid-template-columns:repeat(auto-fit,minmax(124px,1fr)); gap:8px; margin:16px 0 }
+#legend div { display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:7px;
+  padding:10px 0; background:#29323a; border-radius:4px }
+#legend img { image-rendering:pixelated; height:auto; max-width:100% }
+kbd { color:var(--gold); padding:0 3px; border:1px solid #555; border-radius:3px }
+[hidden] { display:none !important }
+@media(max-width:700px) { header,nav,footer { padding:5px; gap:4px } button,select,input { padding:4px 6px }
+  h1 { font-size:17px } body { min-height:620px } #boards { gap:4px; padding:4px } }
+</style>
+</head>
+<body>
+<header>
+<h1>@@TITLE@@</h1>
+<button id="previous" title="Previous case (Left)">← Previous</button>
+<select id="cases" aria-label="Review case"></select>
+<button id="next" title="Next case (Right)">Next →</button>
+<button id="help">Guide &amp; furniture</button>
+</header>
+<nav>
+<button id="grid" aria-pressed="true" title="Compare all (G)">Compare</button>
+<button id="single" aria-pressed="false" title="Inspect one (Space)">Inspect</button>
+<div id="choices" role="group" aria-label="Layout"></div>
+<div class="spacer"></div>
+<button id="minus" title="Zoom out (−)">−</button>
+<span id="zoom"></span>
+<button id="plus" title="Zoom in (+)">+</button>
+<button id="fit" title="Fit all (F)">Fit</button>
+<button id="reset" title="Reset to 32 px per tile (0)">Reset</button>
+<button id="tiles" aria-pressed="false" title="Tile grid (T)">Tiles</button>
+<button id="access" aria-pressed="false" title="Ordinary floor (O)">Access</button>
+</nav>
+<main id="boards"></main>
+<footer>
+<div id="hover">Point at a furnishing to inspect it. Drag to pan.</div>
+<select id="pick" aria-label="Preference"><option value="">Preference</option><option>Tie</option></select>
+<input id="note" type="text" placeholder="Review note" aria-label="Review note" maxlength="800">
+<button id="export" title="Save all notes for this gallery">Export notes</button>
+</footer>
+<dialog id="guide">
+<h2>@@TITLE@@</h2>
+<p>@@INTRO@@</p>
+<p>Use <kbd>←</kbd> <kbd>→</kbd> for cases. Press <kbd>1</kbd>–<kbd>4</kbd> for a single layout, <kbd>G</kbd> to compare, or <kbd>Space</kbd> to toggle. Layout order varies by case.</p>
+<p>Drag to pan. Scroll or use <kbd>+</kbd> <kbd>−</kbd> to zoom. <kbd>F</kbd> fits the scene. <kbd>0</kbd> centers it at 32 pixels per tile. All views share the same center and scale.</p>
+<p><kbd>T</kbd> toggles tile lines. <kbd>O</kbd> marks ordinary reachable floor in teal and protected approaches and landings in amber. Furniture, including chairs, blocks ordinary walking. Point at an item for its dimensions and group.</p>
+<p>Notes stay in this tab. Export them before closing the gallery.</p>
+<div id="legend"></div>
+<button id="close">Back to review</button>
+</dialog>
+<script type="application/json" id="assets">@@DATA@@</script>
+<script>
+"use strict";
+const data=JSON.parse(document.getElementById("assets").textContent);
+const el=id=>document.getElementById(id);
+const boards=el("boards"), selector=el("cases"), pick=el("pick"), note=el("note");
+let current=0, index=0, solo=false, cell=32, center=[0,0], fitted=true, tiles=false, access=false;
+const notes={}, panels=[], buttons=[];
+const scene=()=>data.cases[current];
+const press=(id,value)=>el(id).setAttribute("aria-pressed",String(value));
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const option=(text,value)=>new Option(text,value);
+data.cases.forEach((item,i)=>selector.add(option(item.id,i)));
+for(let i=0;i<4;i++){
+  const button=document.createElement("button");
+  button.textContent=String(i+1);button.title="Inspect layout "+(i+1);
+  button.onclick=()=>choose(i,true);el("choices").append(button);buttons.push(button);
+  pick.add(option("Layout "+(i+1),String(i+1)));
+  const fig=document.createElement("figure"),canvas=document.createElement("canvas"),label=document.createElement("figcaption");
+  label.textContent=String(i+1);fig.append(canvas,label);boards.append(fig);
+  panels.push({fig,canvas,ctx:canvas.getContext("2d",{alpha:false}),image:new Image()});
+  canvas.addEventListener("pointerdown",e=>{
+    canvas.setPointerCapture(e.pointerId);
+    canvas.drag=[e.clientX,e.clientY,center[0],center[1]];
+    index=i;
+  });
+  canvas.addEventListener("pointermove",e=>{
+    if(canvas.drag){
+      const [x,y,cx,cy]=canvas.drag;
+      center=[cx-(e.clientX-x)/cell,cy-(e.clientY-y)/cell];fitted=false;draw();
+    }
+    const [x,y]=local(canvas,e),s=scene();
+    const tx=Math.floor(x/cell+center[0]),ty=Math.floor(y/cell+center[1]);
+    const info=tx>=0&&ty>=0&&tx<s.w&&ty<s.h?s.views[i].info[ty*s.w+tx]:null;
+    el("hover").textContent=info?"Layout "+(i+1)+" · "+info:"Layout "+(i+1)+" · "+s.id;
+  });
+  canvas.addEventListener("lostpointercapture",()=>{canvas.drag=null});
+  canvas.addEventListener("dblclick",()=>choose(i,!solo));
+  canvas.addEventListener("wheel",e=>{
+    e.preventDefault();zoom(e.deltaY<0?1.25:.8,local(canvas,e));
+  },{passive:false});
+}
+function local(canvas,e){
+  const rect=canvas.getBoundingClientRect();
+  return [e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2];
+}
+function draw(){
+  const s=scene(),dpr=window.devicePixelRatio||1;
+  if(fitted){
+    const c=panels[solo?index:0].canvas;
+    cell=Math.max(1,Math.min(64,Math.floor(Math.min((c.clientWidth-18)/s.w,(c.clientHeight-18)/s.h))));
+    center=[s.w/2,s.h/2];
+  }
+  el("zoom").textContent=Math.round(100*cell/32)+"%";
+  panels.forEach(({fig,canvas,ctx,image},i)=>{
+    if(fig.hidden)return;
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+      canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    }
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;
+    ctx.fillStyle="#090b0f";ctx.fillRect(0,0,w,h);
+    const left=Math.round(w/2-center[0]*cell),top=Math.round(h/2-center[1]*cell);
+    if(image.complete&&image.naturalWidth)ctx.drawImage(image,left,top,s.w*cell,s.h*cell);
+    if(access){
+      for(const [cells,color] of [[s.views[i].clear,"#23cec059"],[s.protected,"#ffc34ac9"]]){
+        ctx.fillStyle=color;
+        for(const n of cells)ctx.fillRect(left+n%s.w*cell,top+Math.floor(n/s.w)*cell,cell,cell);
+      }
+    }
+    if(tiles){
+      ctx.strokeStyle="#eee9dc50";ctx.lineWidth=1;ctx.beginPath();
+      for(let x=0;x<=s.w;x++){const u=left+x*cell+.5;ctx.moveTo(u,top);ctx.lineTo(u,top+s.h*cell)}
+      for(let y=0;y<=s.h;y++){const v=top+y*cell+.5;ctx.moveTo(left,v);ctx.lineTo(left+s.w*cell,v)}
+      ctx.stroke();
+    }
+  });
+}
+function zoom(factor,at=[0,0]){
+  const old=cell;cell=clamp(Math.round(old*factor),2,128);
+  center=center.map((v,i)=>v+at[i]*(1/old-1/cell));fitted=false;draw();
+}
+function choose(i,one){
+  if(solo!==one)fitted=false;
+  index=i;solo=one;boards.classList.toggle("one",solo);
+  press("single",solo);press("grid",!solo);
+  panels.forEach((p,j)=>{p.fig.hidden=solo&&j!==index;buttons[j].setAttribute("aria-pressed",String(solo&&j===index))});
+  draw();
+}
+function saveNote(){
+  notes[scene().id]={preference:pick.value,note:note.value};
+}
+function show(n){
+  current=(n+data.cases.length)%data.cases.length;selector.value=String(current);
+  const s=scene(),entry=notes[s.id]||{};
+  pick.value=entry.preference||"";note.value=entry.note||"";
+  el("hover").textContent="Point at a furnishing to inspect it. Drag to pan.";
+  panels.forEach((panel,i)=>{
+    panel.image=new Image();panel.image.onload=draw;
+    panel.image.src="data:image/png;base64,"+s.views[i].png;
+  });
+  fitted=true;choose(index,solo);
+}
+selector.onchange=()=>{show(Number(selector.value));selector.blur()};
+el("previous").onclick=()=>show(current-1);el("next").onclick=()=>show(current+1);
+el("grid").onclick=()=>choose(index,false);el("single").onclick=()=>choose(index,true);
+el("minus").onclick=()=>zoom(.8);el("plus").onclick=()=>zoom(1.25);
+el("fit").onclick=()=>{fitted=true;draw()};
+el("reset").onclick=()=>{cell=32;center=[scene().w/2,scene().h/2];fitted=false;draw()};
+el("tiles").onclick=()=>{tiles=!tiles;press("tiles",tiles);draw()};
+el("access").onclick=()=>{access=!access;press("access",access);draw()};
+pick.onchange=note.oninput=saveNote;
+el("export").onclick=()=>{
+  const file=new Blob([JSON.stringify(notes,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(file);
+  a.download="review-"+data.cases[0].id+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+el("help").onclick=()=>el("guide").showModal();el("close").onclick=()=>el("guide").close();
+for(const [name,png] of data.legend){
+  const entry=document.createElement("div"),pic=new Image();
+  pic.src="data:image/png;base64,"+png;pic.alt=name;
+  entry.append(pic,document.createTextNode(name));el("legend").append(entry);
+}
+window.addEventListener("keydown",e=>{
+  if(el("guide").open||e.ctrlKey||e.metaKey||e.altKey||["INPUT","SELECT"].includes(e.target.tagName))return;
+  const commands={arrowleft:"previous",arrowright:"next",g:"grid",f:"fit",t:"tiles",o:"access",
+                  "0":"reset","+":"plus","=":"plus","-":"minus"," ":"toggle","?":"help"};
+  const command=commands[e.key.toLowerCase()];
+  if(/^[1-4]$/.test(e.key))choose(Number(e.key)-1,true);
+  else if(command==="toggle")choose(index,!solo);
+  else if(command)el(command).click();
+  else return;
+  e.preventDefault();
+});
+window.addEventListener("resize",draw);
+show(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,1622 @@
+{
+  "rooms": {
+    "R5-875290": {
+      "seed": 17,
+      "level": 3,
+      "room": 32,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "C",
+        "A",
+        "B",
+        "D"
+      ],
+      "crop": [
+        32,
+        36,
+        9,
+        13
+      ]
+    },
+    "R5-3FD87A": {
+      "seed": 83,
+      "level": 8,
+      "room": 1,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "C",
+        "B",
+        "A",
+        "D"
+      ],
+      "crop": [
+        12,
+        4,
+        13,
+        13
+      ]
+    },
+    "R5-0C7F0F": {
+      "seed": 6,
+      "level": 6,
+      "room": 8,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "D",
+        "B",
+        "C",
+        "A"
+      ],
+      "crop": [
+        36,
+        20,
+        13,
+        13
+      ]
+    },
+    "R5-2F7C8C": {
+      "seed": 42,
+      "level": 2,
+      "room": 24,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "C",
+        "B",
+        "D",
+        "A"
+      ],
+      "crop": [
+        20,
+        20,
+        13,
+        13
+      ]
+    },
+    "R5-280944": {
+      "seed": 17,
+      "level": 1,
+      "room": 6,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "C",
+        "B",
+        "D",
+        "A"
+      ],
+      "crop": [
+        4,
+        4,
+        13,
+        13
+      ]
+    },
+    "R5-D0A3F1": {
+      "seed": 131,
+      "level": 1,
+      "room": 6,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "A",
+        "D",
+        "B",
+        "C"
+      ],
+      "crop": [
+        44,
+        0,
+        5,
+        9
+      ]
+    },
+    "R5-12A862": {
+      "seed": 109,
+      "level": 6,
+      "room": 10,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "D",
+        "C",
+        "A",
+        "B"
+      ],
+      "crop": [
+        32,
+        20,
+        9,
+        13
+      ]
+    },
+    "R5-115D7B": {
+      "seed": 109,
+      "level": 1,
+      "room": 24,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "D",
+        "B",
+        "C",
+        "A"
+      ],
+      "crop": [
+        16,
+        20,
+        9,
+        13
+      ]
+    },
+    "R5-3E53C1": {
+      "seed": 109,
+      "level": 3,
+      "room": 19,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "C",
+        "A",
+        "B",
+        "D"
+      ],
+      "crop": [
+        24,
+        24,
+        9,
+        5
+      ]
+    },
+    "R5-17A58C": {
+      "seed": 20261220,
+      "level": 1,
+      "room": 17,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "A",
+        "C",
+        "D",
+        "B"
+      ],
+      "crop": [
+        12,
+        16,
+        9,
+        9
+      ]
+    },
+    "R5-0300C8": {
+      "seed": 83,
+      "level": 1,
+      "room": 22,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "B",
+        "A",
+        "D",
+        "C"
+      ],
+      "crop": [
+        12,
+        24,
+        9,
+        9
+      ]
+    },
+    "R5-285152": {
+      "seed": 257,
+      "level": 2,
+      "room": 6,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "A",
+        "C",
+        "B",
+        "D"
+      ],
+      "crop": [
+        12,
+        4,
+        13,
+        13
+      ]
+    },
+    "R5-76265E": {
+      "seed": 17,
+      "level": 1,
+      "room": 4,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "A",
+        "C",
+        "B",
+        "D"
+      ],
+      "crop": [
+        44,
+        0,
+        5,
+        9
+      ]
+    },
+    "R5-CED0BD": {
+      "seed": 6,
+      "level": 1,
+      "room": 1,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "A",
+        "D",
+        "C",
+        "B"
+      ],
+      "crop": [
+        8,
+        0,
+        5,
+        9
+      ]
+    },
+    "R5-654DD3": {
+      "seed": 20261220,
+      "level": 1,
+      "room": 19,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "C",
+        "B",
+        "D",
+        "A"
+      ],
+      "crop": [
+        28,
+        12,
+        9,
+        9
+      ]
+    },
+    "R5-9011F1": {
+      "seed": 42,
+      "level": 8,
+      "room": 8,
+      "stage": "replication",
+      "variant": 1,
+      "order": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "crop": [
+        28,
+        28,
+        9,
+        13
+      ]
+    },
+    "R5-1E4FE6": {
+      "seed": 6,
+      "level": 3,
+      "room": 6,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "D",
+        "C",
+        "A",
+        "B"
+      ],
+      "crop": [
+        36,
+        8,
+        13,
+        5
+      ]
+    },
+    "R5-DC8073": {
+      "seed": 257,
+      "level": 1,
+      "room": 10,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "C",
+        "B",
+        "A",
+        "D"
+      ],
+      "crop": [
+        0,
+        16,
+        9,
+        9
+      ]
+    },
+    "R5-42DEB8": {
+      "seed": 109,
+      "level": 2,
+      "room": 3,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "A",
+        "C",
+        "B",
+        "D"
+      ],
+      "crop": [
+        32,
+        0,
+        9,
+        9
+      ]
+    },
+    "R5-9E7490": {
+      "seed": 83,
+      "level": 7,
+      "room": 6,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "C",
+        "B",
+        "A",
+        "D"
+      ],
+      "crop": [
+        4,
+        16,
+        13,
+        9
+      ]
+    },
+    "R5-89FC7F": {
+      "seed": 42,
+      "level": 2,
+      "room": 7,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "C",
+        "B",
+        "A",
+        "D"
+      ],
+      "crop": [
+        0,
+        4,
+        5,
+        9
+      ]
+    },
+    "R5-E9A30C": {
+      "seed": 131,
+      "level": 1,
+      "room": 14,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "A",
+        "C",
+        "B",
+        "D"
+      ],
+      "crop": [
+        0,
+        12,
+        9,
+        13
+      ]
+    },
+    "R5-4BB376": {
+      "seed": 42,
+      "level": 8,
+      "room": 8,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "C",
+        "D",
+        "B",
+        "A"
+      ],
+      "crop": [
+        28,
+        28,
+        9,
+        13
+      ]
+    },
+    "R5-C876F6": {
+      "seed": 109,
+      "level": 1,
+      "room": 24,
+      "stage": "replication",
+      "variant": 1,
+      "order": [
+        "A",
+        "C",
+        "B",
+        "D"
+      ],
+      "crop": [
+        16,
+        20,
+        9,
+        13
+      ]
+    },
+    "R5-57B3DD": {
+      "seed": 109,
+      "level": 8,
+      "room": 3,
+      "stage": "replication",
+      "variant": 1,
+      "order": [
+        "A",
+        "D",
+        "C",
+        "B"
+      ],
+      "crop": [
+        28,
+        8,
+        13,
+        9
+      ]
+    },
+    "R5-ECD884": {
+      "seed": 42,
+      "level": 5,
+      "room": 25,
+      "stage": "replication",
+      "variant": 1,
+      "order": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "crop": [
+        28,
+        44,
+        9,
+        5
+      ]
+    },
+    "R5-CEF5F6": {
+      "seed": 257,
+      "level": 1,
+      "room": 4,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "A",
+        "C",
+        "D",
+        "B"
+      ],
+      "crop": [
+        0,
+        4,
+        9,
+        13
+      ]
+    },
+    "R5-E01992": {
+      "seed": 42,
+      "level": 5,
+      "room": 25,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "A",
+        "D",
+        "C",
+        "B"
+      ],
+      "crop": [
+        28,
+        44,
+        9,
+        5
+      ]
+    },
+    "R5-B44876": {
+      "seed": 131,
+      "level": 1,
+      "room": 15,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "D",
+        "B",
+        "C",
+        "A"
+      ],
+      "crop": [
+        8,
+        12,
+        9,
+        13
+      ]
+    },
+    "R5-7E6DEF": {
+      "seed": 257,
+      "level": 3,
+      "room": 23,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "D",
+        "B",
+        "A",
+        "C"
+      ],
+      "crop": [
+        4,
+        36,
+        13,
+        13
+      ]
+    },
+    "R5-40EBBF": {
+      "seed": 131,
+      "level": 8,
+      "room": 8,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "D",
+        "A",
+        "C",
+        "B"
+      ],
+      "crop": [
+        4,
+        28,
+        9,
+        9
+      ]
+    },
+    "R5-9EB7CF": {
+      "seed": 257,
+      "level": 1,
+      "room": 7,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "crop": [
+        24,
+        4,
+        5,
+        13
+      ]
+    }
+  },
+  "floors": {
+    "F5-235D1E": {
+      "seed": 109,
+      "level": 3,
+      "room": null,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "D",
+        "B",
+        "C",
+        "A"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F5-CD5C25": {
+      "seed": 17,
+      "level": 5,
+      "room": null,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "D",
+        "A",
+        "B",
+        "C"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F5-DC450D": {
+      "seed": 53,
+      "level": 1,
+      "room": null,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "C",
+        "A",
+        "B",
+        "D"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F5-4241C0": {
+      "seed": 83,
+      "level": 6,
+      "room": null,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "D",
+        "A",
+        "C",
+        "B"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F5-EAE418": {
+      "seed": 131,
+      "level": 4,
+      "room": null,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "B",
+        "C",
+        "D",
+        "A"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F5-0ECF30": {
+      "seed": 42,
+      "level": 8,
+      "room": null,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "B",
+        "A",
+        "C",
+        "D"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F5-27B4A1": {
+      "seed": 6,
+      "level": 1,
+      "room": null,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "C",
+        "B",
+        "D",
+        "A"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F5-3D5677": {
+      "seed": 257,
+      "level": 9,
+      "room": null,
+      "stage": "primary",
+      "variant": 0,
+      "order": [
+        "C",
+        "A",
+        "B",
+        "D"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    }
+  },
+  "stress": {
+    "S5-C68198": {
+      "stress": "Clustered doors",
+      "index": 12,
+      "seed": 771,
+      "stage": "stress",
+      "order": [
+        "A",
+        "D",
+        "B",
+        "C"
+      ],
+      "crop": [
+        2,
+        2,
+        17,
+        11
+      ]
+    },
+    "S5-5C39BE": {
+      "stress": "Six openings",
+      "index": 11,
+      "seed": 732,
+      "stage": "stress",
+      "order": [
+        "B",
+        "C",
+        "D",
+        "A"
+      ],
+      "crop": [
+        2,
+        2,
+        15,
+        13
+      ]
+    },
+    "S5-847232": {
+      "stress": "Narrow workroom",
+      "index": 5,
+      "seed": 433,
+      "stage": "stress",
+      "order": [
+        "B",
+        "D",
+        "A",
+        "C"
+      ],
+      "crop": [
+        2,
+        2,
+        9,
+        13
+      ]
+    },
+    "S5-3AFF55": {
+      "stress": "Study and lounge",
+      "index": 15,
+      "seed": 198,
+      "stage": "stress",
+      "order": [
+        "B",
+        "A",
+        "D",
+        "C"
+      ],
+      "crop": [
+        2,
+        2,
+        15,
+        13
+      ]
+    },
+    "S5-780DE9": {
+      "stress": "Library",
+      "index": 16,
+      "seed": 902,
+      "stage": "stress",
+      "order": [
+        "B",
+        "D",
+        "C",
+        "A"
+      ],
+      "crop": [
+        2,
+        2,
+        15,
+        13
+      ]
+    },
+    "S5-068DFB": {
+      "stress": "Limited choices",
+      "index": 0,
+      "seed": 91,
+      "stage": "stress",
+      "order": [
+        "D",
+        "C",
+        "A",
+        "B"
+      ],
+      "crop": [
+        2,
+        2,
+        5,
+        5
+      ]
+    },
+    "S5-F44AD4": {
+      "stress": "Compact dining",
+      "index": 4,
+      "seed": 605,
+      "stage": "stress",
+      "order": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "crop": [
+        2,
+        2,
+        9,
+        9
+      ]
+    },
+    "S5-D5E69C": {
+      "stress": "Long gallery",
+      "index": 2,
+      "seed": 336,
+      "stage": "stress",
+      "order": [
+        "A",
+        "D",
+        "B",
+        "C"
+      ],
+      "crop": [
+        2,
+        2,
+        5,
+        17
+      ]
+    },
+    "S5-10BABB": {
+      "stress": "L-shaped parlor",
+      "index": 7,
+      "seed": 603,
+      "stage": "stress",
+      "order": [
+        "A",
+        "C",
+        "B",
+        "D"
+      ],
+      "crop": [
+        2,
+        2,
+        16,
+        15
+      ]
+    },
+    "S5-586EE1": {
+      "stress": "Two bays",
+      "index": 10,
+      "seed": 508,
+      "stage": "stress",
+      "order": [
+        "A",
+        "C",
+        "D",
+        "B"
+      ],
+      "crop": [
+        2,
+        2,
+        15,
+        11
+      ]
+    },
+    "S5-716677": {
+      "stress": "Room for two tables",
+      "index": 18,
+      "seed": 467,
+      "stage": "stress",
+      "order": [
+        "C",
+        "D",
+        "A",
+        "B"
+      ],
+      "crop": [
+        2,
+        2,
+        17,
+        13
+      ]
+    },
+    "S5-F48A33": {
+      "stress": "Pillar",
+      "index": 9,
+      "seed": 217,
+      "stage": "stress",
+      "order": [
+        "A",
+        "D",
+        "C",
+        "B"
+      ],
+      "crop": [
+        2,
+        2,
+        15,
+        13
+      ]
+    },
+    "S5-409531": {
+      "stress": "Crowded end",
+      "index": 19,
+      "seed": 248,
+      "stage": "stress",
+      "order": [
+        "D",
+        "C",
+        "B",
+        "A"
+      ],
+      "crop": [
+        2,
+        2,
+        19,
+        13
+      ]
+    },
+    "S5-AD20BA": {
+      "stress": "Kitchen and dining",
+      "index": 17,
+      "seed": 305,
+      "stage": "stress",
+      "order": [
+        "A",
+        "D",
+        "C",
+        "B"
+      ],
+      "crop": [
+        2,
+        2,
+        13,
+        15
+      ]
+    },
+    "S5-D7DE1D": {
+      "stress": "Banquet",
+      "index": 13,
+      "seed": 184,
+      "stage": "stress",
+      "order": [
+        "A",
+        "D",
+        "C",
+        "B"
+      ],
+      "crop": [
+        2,
+        2,
+        17,
+        15
+      ]
+    },
+    "S5-012F3B": {
+      "stress": "Great hall",
+      "index": 6,
+      "seed": 806,
+      "stage": "stress",
+      "order": [
+        "D",
+        "B",
+        "C",
+        "A"
+      ],
+      "crop": [
+        2,
+        2,
+        21,
+        17
+      ]
+    },
+    "S5-80CB0E": {
+      "stress": "Narrow bedroom",
+      "index": 3,
+      "seed": 590,
+      "stage": "stress",
+      "order": [
+        "B",
+        "D",
+        "C",
+        "A"
+      ],
+      "crop": [
+        2,
+        2,
+        6,
+        9
+      ]
+    },
+    "S5-4BFF6A": {
+      "stress": "Narrow dining",
+      "index": 1,
+      "seed": 29,
+      "stage": "stress",
+      "order": [
+        "C",
+        "A",
+        "D",
+        "B"
+      ],
+      "crop": [
+        2,
+        2,
+        5,
+        9
+      ]
+    },
+    "S5-1044AA": {
+      "stress": "Dormitory",
+      "index": 14,
+      "seed": 408,
+      "stage": "stress",
+      "order": [
+        "A",
+        "D",
+        "B",
+        "C"
+      ],
+      "crop": [
+        2,
+        2,
+        17,
+        13
+      ]
+    },
+    "S5-3F7B89": {
+      "stress": "Recess",
+      "index": 8,
+      "seed": 268,
+      "stage": "stress",
+      "order": [
+        "B",
+        "A",
+        "C",
+        "D"
+      ],
+      "crop": [
+        2,
+        2,
+        15,
+        12
+      ]
+    }
+  },
+  "inventory": {
+    "I5-1E50E0": {
+      "stress": "Crowded end",
+      "index": 19,
+      "seed": 248,
+      "stage": "stress",
+      "order": [
+        "D",
+        "B",
+        "A",
+        "C"
+      ],
+      "crop": [
+        2,
+        2,
+        19,
+        13
+      ]
+    },
+    "I5-4144FE": {
+      "seed": 17,
+      "level": 1,
+      "room": 4,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "B",
+        "D",
+        "A",
+        "C"
+      ],
+      "crop": [
+        44,
+        0,
+        5,
+        9
+      ]
+    },
+    "I5-CBAB08": {
+      "seed": 109,
+      "level": 3,
+      "room": 19,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "B",
+        "A",
+        "D",
+        "C"
+      ],
+      "crop": [
+        24,
+        24,
+        9,
+        5
+      ]
+    },
+    "I5-D91C51": {
+      "seed": 42,
+      "level": 5,
+      "room": 25,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "D",
+        "B",
+        "C",
+        "A"
+      ],
+      "crop": [
+        28,
+        44,
+        9,
+        5
+      ]
+    },
+    "I5-AB9DB3": {
+      "seed": 257,
+      "level": 1,
+      "room": 7,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "A",
+        "D",
+        "B",
+        "C"
+      ],
+      "crop": [
+        24,
+        4,
+        5,
+        13
+      ]
+    },
+    "I5-203E4B": {
+      "seed": 83,
+      "level": 8,
+      "room": 1,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "B",
+        "D",
+        "A",
+        "C"
+      ],
+      "crop": [
+        12,
+        4,
+        13,
+        13
+      ]
+    },
+    "I5-13C889": {
+      "seed": 17,
+      "level": 3,
+      "room": 32,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "D",
+        "A",
+        "C",
+        "B"
+      ],
+      "crop": [
+        32,
+        36,
+        9,
+        13
+      ]
+    },
+    "I5-3C4231": {
+      "seed": 257,
+      "level": 3,
+      "room": 23,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "B",
+        "C",
+        "D",
+        "A"
+      ],
+      "crop": [
+        4,
+        36,
+        13,
+        13
+      ]
+    },
+    "I5-33C6EA": {
+      "seed": 6,
+      "level": 1,
+      "room": 1,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "C",
+        "D",
+        "B",
+        "A"
+      ],
+      "crop": [
+        8,
+        0,
+        5,
+        9
+      ]
+    },
+    "I5-38D5D9": {
+      "seed": 257,
+      "level": 2,
+      "room": 6,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "C",
+        "D",
+        "B",
+        "A"
+      ],
+      "crop": [
+        12,
+        4,
+        13,
+        13
+      ]
+    },
+    "I5-0C197A": {
+      "seed": 131,
+      "level": 8,
+      "room": 8,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "D",
+        "B",
+        "A",
+        "C"
+      ],
+      "crop": [
+        4,
+        28,
+        9,
+        9
+      ]
+    },
+    "I5-9E2C9C": {
+      "seed": 131,
+      "level": 1,
+      "room": 14,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "C",
+        "A",
+        "D",
+        "B"
+      ],
+      "crop": [
+        0,
+        12,
+        9,
+        13
+      ]
+    },
+    "I5-5EBA83": {
+      "seed": 109,
+      "level": 2,
+      "room": 3,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "C",
+        "B",
+        "A",
+        "D"
+      ],
+      "crop": [
+        32,
+        0,
+        9,
+        9
+      ]
+    },
+    "I5-3F61FA": {
+      "seed": 131,
+      "level": 1,
+      "room": 15,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "C",
+        "B",
+        "D",
+        "A"
+      ],
+      "crop": [
+        8,
+        12,
+        9,
+        13
+      ]
+    },
+    "I5-E9330A": {
+      "seed": 257,
+      "level": 1,
+      "room": 4,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "D",
+        "C",
+        "B",
+        "A"
+      ],
+      "crop": [
+        0,
+        4,
+        9,
+        13
+      ]
+    },
+    "I5-FE4D68": {
+      "seed": 83,
+      "level": 1,
+      "room": 22,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "A",
+        "C",
+        "D",
+        "B"
+      ],
+      "crop": [
+        12,
+        24,
+        9,
+        9
+      ]
+    },
+    "I5-0AB906": {
+      "seed": 109,
+      "level": 6,
+      "room": 10,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "D",
+        "C",
+        "B",
+        "A"
+      ],
+      "crop": [
+        32,
+        20,
+        9,
+        13
+      ]
+    },
+    "I5-341C68": {
+      "seed": 20261220,
+      "level": 1,
+      "room": 17,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "A",
+        "D",
+        "C",
+        "B"
+      ],
+      "crop": [
+        12,
+        16,
+        9,
+        9
+      ]
+    },
+    "I5-76823A": {
+      "stress": "Room for two tables",
+      "index": 18,
+      "seed": 467,
+      "stage": "stress",
+      "order": [
+        "C",
+        "A",
+        "D",
+        "B"
+      ],
+      "crop": [
+        2,
+        2,
+        17,
+        13
+      ]
+    },
+    "I5-64CF28": {
+      "seed": 6,
+      "level": 3,
+      "room": 6,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "A",
+        "C",
+        "B",
+        "D"
+      ],
+      "crop": [
+        36,
+        8,
+        13,
+        5
+      ]
+    },
+    "I5-4FE929": {
+      "seed": 42,
+      "level": 8,
+      "room": 8,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "A",
+        "D",
+        "B",
+        "C"
+      ],
+      "crop": [
+        28,
+        28,
+        9,
+        13
+      ]
+    },
+    "I5-445068": {
+      "seed": 109,
+      "level": 1,
+      "room": 24,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "D",
+        "B",
+        "A",
+        "C"
+      ],
+      "crop": [
+        16,
+        20,
+        9,
+        13
+      ]
+    },
+    "I5-E0AD8B": {
+      "seed": 6,
+      "level": 6,
+      "room": 8,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "D",
+        "A",
+        "C",
+        "B"
+      ],
+      "crop": [
+        36,
+        20,
+        13,
+        13
+      ]
+    },
+    "I5-3C5E5D": {
+      "seed": 17,
+      "level": 1,
+      "room": 6,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "C",
+        "D",
+        "A",
+        "B"
+      ],
+      "crop": [
+        4,
+        4,
+        13,
+        13
+      ]
+    },
+    "I5-388581": {
+      "seed": 42,
+      "level": 2,
+      "room": 24,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "B",
+        "C",
+        "D",
+        "A"
+      ],
+      "crop": [
+        20,
+        20,
+        13,
+        13
+      ]
+    },
+    "I5-656AD0": {
+      "seed": 83,
+      "level": 7,
+      "room": 6,
+      "stage": "fixed",
+      "variant": 0,
+      "order": [
+        "A",
+        "B",
+        "D",
+        "C"
+      ],
+      "crop": [
+        4,
+        16,
+        13,
+        9
+      ]
+    }
+  }
+}
