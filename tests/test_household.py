@@ -13,6 +13,7 @@ from art_pack import BUNDLED, load_atlas
 from components.ai import Passive
 from components.combat import MeleeCombat
 from engine import Engine
+from entity import Actor
 import entity_factories
 from furnishing import FurnishedRoom, Kind, Placement, Site, SizedOffering
 from game_map import GameMap
@@ -438,10 +439,12 @@ class GeneratedHouseholdTests(TestCase):
                         self.assertTrue(all(a.next_ready == engine.time and controller(a).age == 0
                                             for a in residents))
                         # Each resident is ready for exactly one action on the next ordinary turn.
-                        original = HouseholdAI.perform
-                        with patch.object(HouseholdAI, 'perform', autospec=True, side_effect=original) as perform:
+                        # Security may take a combat turn before choosing an ordinary activity.
+                        original = Actor.take_turn
+                        with patch.object(Actor, 'take_turn', autospec=True, side_effect=original) as take_turn:
                             self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
-                        self.assertCountEqual([call.args[0].entity for call in perform.call_args_list], residents)
+                        self.assertCountEqual([call.args[0] for call in take_turn.call_args_list
+                                               if call.args[0] in residents], residents)
                     elif index == 1:
                         self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
                     visited.add(destination)
@@ -526,7 +529,7 @@ class GeneratedHouseholdTests(TestCase):
             self.assertTrue(any(controller(a).decisions for a in actors))
 
     def test_cast_sprites_have_two_visible_frames_and_mirroring(self) -> None:
-        hostile_sprites = (SpriteId.PLAYER, SpriteId.ORC, SpriteId.TROLL, SpriteId.RAT, SpriteId.ARCHER,
+        hostile_sprites = (SpriteId.PLAYER, SpriteId.ORC, SpriteId.TROLL, SpriteId.RAT, SpriteId.GUARD, SpriteId.ARCHER,
                            SpriteId.WIZARD, SpriteId.HELPER, SpriteId.ARMORED_RAT, SpriteId.SOLDIER, SpriteId.GIANT)
         hostile_frames = {frame for key in hostile_sprites for frame in BUNDLED.sprite(key).frames}
         for role in (*CAST, HOUSE_CAT):

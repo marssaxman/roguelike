@@ -90,10 +90,10 @@ placement and category substreams (keys 1, 2, 3 and 6). Revision 8 samples
 [individual personalities](living-household.md#individual-personalities)
 and starting levels on separate substreams (keys 4 and 5 with resident
 index). A draw for each possible need keeps other levels stable when an
-optional appetite is absent. The security stream 12 keeps station and guard
-placement separate from guard traits and levels (keys 2 and 3).
-No household generation changes geometry, furniture, decorations, monsters,
-loot or gameplay randomness. Bob's summit is excluded from ordinary casting.
+optional appetite is absent. Security stream 12 uses key 4 for the guard
+and archer mix, independently of placement, personality and starting needs.
+See [guard duty](witness.md#stations-and-guard-duty) for the security pass.
+Bob's summit is excluded from civilian casting.
 The demo can replace the chosen floor's household with one humanoid of
 each category and one cat, space permitting. Other floor populations are
 unchanged.

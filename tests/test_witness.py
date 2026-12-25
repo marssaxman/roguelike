@@ -9,7 +9,8 @@ import numpy as np
 from tcod.event import KeyDown, KeySym, Modifier, Scancode
 
 from actions import BumpAction, ItemAction, MeleeAction, MovementAction, WaitAction
-from components.combat import RangedCombat
+from art_ids import SpriteId
+from components.combat import MeleeCombat, RangedCombat
 from engine import Engine
 from entity import Actor
 import entity_factories
@@ -72,6 +73,7 @@ class WitnessTests(TestCase):
             (entity_factories.wizard, True, True, False),
             (entity_factories.troll, True, False, False),
             (entity_factories.giant, True, False, False),
+            (entity_factories.guard, True, True, True),
             (entity_factories.soldier, True, True, True),
             (entity_factories.archer, True, True, True),
             (entity_factories.rat, False, False, False),
@@ -505,6 +507,7 @@ class WitnessDemoTests(TestCase):
         floor = engine.game_map
         player = engine.player
         guard = next(a for a in floor.actors if a.security)
+        self.assertIsInstance(guard.combat, MeleeCombat)
         witness = next(a for a in floor.actors if not a.security and a is not player and (a.x, a.y) == (26, 8))
         self.assertFalse(can_see(guard, player))
         self.assertNotIn((player.x, player.y), hearing_cells(floor, (guard.x, guard.y)))
@@ -551,6 +554,13 @@ class WitnessDemoTests(TestCase):
                 break
             self.assertTrue(restored.perform_player_action(WaitAction(restored.player)))
         self.assertIs(loaded_guard.combat.target, restored.player)
+        hp = restored.player.fighter.hp
+        for _ in range(6):
+            if restored.player.fighter.hp < hp:
+                break
+            self.assertTrue(restored.perform_player_action(WaitAction(restored.player)))
+        self.assertEqual(restored.player.fighter.hp, hp - 2)
+        self.assertEqual(loaded_guard.distance(restored.player.x, restored.player.y), 1)
 
     def test_actual_escape_leaves_guard_searching_the_wrong_room(self) -> None:
         engine = new_game(seed=42, witness_demo=8)
@@ -604,8 +614,21 @@ class WitnessDemoTests(TestCase):
         self.assertNotIn(guard.household_controller.mode, ("investigating", "fighting"))
 
     def test_guard_station_generation_and_accessibility(self) -> None:
-        for seed in (42, 78):
+        for seed, security_count in ((42, 167), (78, 98)):
             engine = new_game(seed=seed)
+            security = [a for floor in engine.game_world.tower for a in floor.actors if a.security]
+            self.assertEqual(len(security), security_count)
+            archers = [a for a in security if a.appearance.sprite is SpriteId.ARCHER]
+            self.assertAlmostEqual(len(archers) / len(security), .20, delta=.05)
+            for actor in security:
+                assert actor.household_controller is not None
+                self.assertEqual(actor.household_controller.characteristics, GUARD)
+                self.assertTrue(actor.can_report and actor.protected)
+                if actor.appearance.sprite is SpriteId.ARCHER:
+                    self.assertIsInstance(actor.combat, RangedCombat)
+                else:
+                    self.assertIs(actor.appearance.sprite, SpriteId.GUARD)
+                    self.assertIsInstance(actor.combat, MeleeCombat)
             for floor in engine.game_world.tower[:-1]:
                 stations = [p for p in floor.furniture_by_id.values() if p.offering.kind is Kind.GUARD_STATION]
                 self.assertEqual(len(stations), 1)
@@ -620,8 +643,5 @@ class WitnessDemoTests(TestCase):
                 cost = np.array(floor.walkable, dtype=np.int8)
                 reached = reachable_count(cost, floor.entry_location)
                 self.assertEqual(reached, int(np.count_nonzero(cost)))
-                guards = [a for a in floor.actors if a.security and a.household_controller is not None]
-                self.assertEqual(len(guards), 1)
-                self.assertFalse(guards[0].hostile_toward(engine.player))
-                assert guards[0].household_controller is not None
-                self.assertEqual(guards[0].household_controller.characteristics, GUARD)
+                neutral = [a for a in floor.actors if a.security and not a.hostile_toward(engine.player)]
+                self.assertEqual(len(neutral), 1)

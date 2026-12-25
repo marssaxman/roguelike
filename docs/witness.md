@@ -33,7 +33,7 @@ disposition toward the player remains independent of these capabilities.
 | Household humanoid | Yes | Yes | No |
 | Orc or wizard | Yes | Yes | No |
 | Troll or giant | Yes | No | No |
-| Soldier or archer, including the neutral guard | Yes | Yes | Yes |
+| Guard or archer, including the neutral watchkeeper | Yes | Yes | Yes |
 | Domestic cat | Yes | No | No |
 | Rat or armored rat | No | No | No |
 | Player or Helper | No | No | No |
@@ -125,15 +125,16 @@ before ordinary growth. Hunger and fatigue may interrupt watch and guards
 can independently choose meals, reading, sleep, rest or exploration. No
 guard is assigned a permanent station or a fixed attendance schedule.
 
-After civilian population, the security pass repurposes one existing soldier
-or archer closest to the station into a neutral `HouseholdAI` inhabitant.
-Stats, art and original movement/combat capabilities remain in place. When
-no such actor exists, one is spawned in available residential space using a
-connectivity check. Other generated monsters remain initially hostile. The
-ordinary cast and cats retain their existing generation model; station geometry
-can change which initial civilian cells are available. The original household
-and off-duty archer demo floors retain their isolated setup. Generator revision
-6 records the new station and security population pass.
+Generator revision 10 uses the existing security positions for melee guards
+and archers. Each position has a 20% chance of an archer, controlled by
+`ARCHER_FRACTION` in `household/security.py`. Guards use ordinary melee
+with 12 HP, 1 defense and 4 power. Archers retain their bow and melee attacks.
+
+Both use `HouseholdAI` with the same `GUARD` motivations. They patrol, attend
+to ordinary needs and pass on warnings when combat takes no priority. The
+security inhabitant nearest each station starts neutral. If the floor has
+a station and no security, the existing connectivity check places one
+watchkeeper. Other security actors start hostile.
 
 ## Flight and immediate danger
 
@@ -240,18 +241,16 @@ open to keep the warning and investigation observable. The guard starts
 every subsequent action.
 
 1. Wait twice with the period key. The Valet is eating at (27, 8), the House
-   guest is eating at (26, 8), and the unseen Archer is standing watch at
+   guest is eating at (26, 8), and the unseen Guard is standing watch at
    (17, 26). You stand at (27, 9).
 2. Ctrl + Up punches the Valet. Both diners become alarmed. The House guest
    shows a gold exclamation mark and the Valet shows the combat strike.
    Wait once. At tick 300 the House guest leaves the chair and flees. The
    Valet is trapped against the wall with the burglar blocking the exit.
 3. Stay in the room and wait. The guest breaks sight, runs toward the station
-   and warns the Archer at tick 2800. The Archer acquires the burglar by
-   tick 5100. F9 prints the alarm's culprit, location, age, intensity, expiration, duty, activity
-   target and scores, and combat investigation. The guard begins outside sight
-   and hearing range. The warning takes time and the guard investigates the
-   attack's location.
+   and warns the Guard. The Guard investigates the reported location, spots
+   the burglar and closes to melee range. F9 shows the report, activity scores
+   and investigation target.
 4. Alternatively, after the first punch and one wait hide in the side room at (24, 17).
    Starting at (27, 9), use End, Page Down, End, Down, Page Down, Right,
    Page Down twice, End, Page Down, End, Down three times, End, Home twice.

@@ -83,7 +83,7 @@ destination, moves the actor, then closes the vacated source.
 ## Inhabitants and navigation
 
 `Actor.can_operate_doors` applies to opening and closing across all
-controllers. The player, household humanoids, orcs, soldiers, archers,
+controllers. The player, household humanoids, orcs, guards, archers,
 trolls, giants, wizards and helper have it. Domestic cats, ordinary rats and
 armored rats lack it.
 
@@ -188,9 +188,8 @@ For a fresh ordinary game run `./run.sh --seed 42`, press N, then Enter.
    (45, 3), next to the bedroom door at (46, 4).
 2. Press Shift-Page Down to open and enter the threshold. Press Shift-End
    to step into the bedroom at (45, 5) and close the door behind you. The
-   clock is now 600 ticks. Wait thirteen times with the period key. On the
-   observed run an Orc tradesperson reopened the door at tick 1900, in the ordinary
-   course of walking through the house. The player retained 30 HP.
+   clock is now 600 ticks. Wait fifteen times with the period key. A Guard
+   opens the door at tick 2100 on the way to rest. The player still has 30 HP.
 3. On a fresh run repeat the Page Down approach. Try ordinary Page Down
    three times (open, enter, continue) or Ctrl-Page Down twice (open, close).
    Use A and move the cursor to the door to preview its operation.

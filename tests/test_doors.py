@@ -336,8 +336,12 @@ class DoorTests(TestCase):
                 break
         self.assertTrue(door.is_open)
         self.assertEqual(player.fighter.hp, 30)
-        self.assertTrue(any(actor.household_controller is not None and actor.distance(*door.position) <= 2
-                            and not actor.hostile_toward(player) for actor in floor.actors))
+        # The guard opens the door on the way to rest, before seeing the burglar.
+        guard = floor.get_actor_at_location(45, 3)
+        assert guard is not None and guard.household_controller is not None and guard.combat is not None
+        self.assertEqual(guard.name, "Guard")
+        self.assertEqual(guard.household_controller.mode, "walking")
+        self.assertIsNone(guard.combat.target)
 
     def test_save_during_household_opening_retains_pending_waypoint(self) -> None:
         self.player.place(1, 1)

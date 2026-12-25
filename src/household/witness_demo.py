@@ -17,7 +17,8 @@ def configure_demo(engine: Engine) -> None:
     floor = engine.game_map
     player = engine.player
     residents = [a for a in floor.actors if a.household_controller is not None and a.can_report and not a.security]
-    guards = [a for a in floor.actors if a.security and a.household_controller is not None]
+    guards = [a for a in floor.actors if a.security and a.household_controller is not None
+              and not a.hostile_toward(player)]
     env = environment(floor)
     posts = [op.position for op in env.opportunities if op.activity is Activity.WATCH]
     if len(residents) < 2 or not guards or not posts:

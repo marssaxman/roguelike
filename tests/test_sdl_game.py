@@ -88,14 +88,14 @@ class SDLGameTests(TestCase):
         self.assertEqual(sha256(pixels.tobytes()).hexdigest(), digest)
 
     def test_reference_views(self) -> None:
-        # Generator revision 9 uses 49×49 maps with a coarse-grid-aligned inset.
+        # Generator revision 10 assigns melee guards and archers to security positions.
         digests = {
             "42 floor 1": "edb70d5ce4519d0cd6362edfdd4761a252968782f1a6637a51891068e6eb7443",
             "42 inventory 1": "2f5f086c3fc8a544c0ad01473ed8517270aec41d65d9074200973f58890b918b",
-            "42 floor 8": "69cdb8cab586ab31a0992ebcb3843cff8c7bf8576076cc14906a93dcdbf450fd",
-            "42 inventory 8": "eca184763cad47a8bab40bb2a855c2e06dcf7899a26bd311f433894774042698",
-            "42 floor 9": "9edba0c098464a1f2bbd102d8812fd2a6bfb81c6b6c38b3c388760bf819f79c2",
-            "42 floor 10": "d8e687ad4e6317bfe810a638177e016fe917c1d3ffd5370e09f41dabe777a01b",
+            "42 floor 8": "7bbee941dea31853a28b2d1b5c60d03b9e2d945d2a2fe2024c6c3a20427551a5",
+            "42 inventory 8": "39b9bb7b2b82bc1c24a54ec42d876dff4cbd85e689394349617c1bc6c272bb20",
+            "42 floor 9": "a3c5d91eb1f70c803f7cee0b67481f291f0b5f6132a8dc8d014086f793f822de",
+            "42 floor 10": "74c9721c862e19cf4c4d884ac13021bb7df9ad452b8f23d5d208a8012c76b7ef",
             "78 entrance": "64e4c4899687de48375f48648a03002fcf37f168d7822c1c4e1e2cb35a7fa48b",
             "78 furnished room": "b965eb4e9826c7c9b3ecaec28cd712cbcc068e6e048632594fae1654290da775",
         }

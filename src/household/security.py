@@ -22,6 +22,14 @@ if TYPE_CHECKING:
     from numpy.random import Generator
 
 
+ARCHER_FRACTION = 0.20
+
+
+def security_prototype(rng: Generator) -> Actor:
+    """Choose the combatant for one security position."""
+    return entity_factories.archer if rng.random() < ARCHER_FRACTION else entity_factories.guard
+
+
 def add_station(floor: GameMap, furnished: FurnishedFloor, rng: Generator) -> Placement | None:
     """Add a single solid, accessible station after ordinary furniture and loot placement."""
     architecture = furnished.architecture
@@ -72,43 +80,47 @@ def add_station(floor: GameMap, furnished: FurnishedFloor, rng: Generator) -> Pl
     return None
 
 
-def configure_guard(actor: Actor, personality_rng: Generator, levels_rng: Generator) -> None:
+def configure_guard(actor: Actor, personality_rng: Generator, levels_rng: Generator, *, neutral: bool = True) -> None:
     actor.security = actor.protected = actor.can_report = True
-    actor.hostile_to_player = False
+    actor.hostile_to_player = not neutral
     actor.ai = HouseholdAI(actor)
     actor.ai.configure(GUARD, GUARD.sample(personality_rng), levels_rng)
 
 
+def _spawn_station_guard(floor: GameMap, posts: list[Position], rng: Generator) -> Actor | None:
+    entry = floor.entry_location
+    if entry is None:
+        return None
+    space = residential_space(floor)
+    cost = np.array(floor.walkable, dtype=np.int8)
+    for actor in floor.actors:
+        if actor.household_controller is not None and cost[actor.x, actor.y]:
+            cost[actor.x, actor.y] = 0
+    reachable = reachable_count(cost, entry)
+    for point in sorted(space.points, key=lambda p: (min(abs(p[0]-q[0])+abs(p[1]-q[1]) for q in posts), p)):
+        cost[point] = 0
+        if reachable_count(cost, entry) == reachable - 1:
+            return security_prototype(rng).spawn(floor, *point)
+        cost[point] = 1
+    return None
+
+
 def populate_security(floor: GameMap, number: int, seeds: GenerationSeeds) -> None:
     posts = [op.position for op in environment(floor).opportunities if op.activity is Activity.WATCH]
-    if not posts:
-        return
-    rng = seeds.rng(Stream.SECURITY, floor=number, key=(1,))
-    # Repurpose one existing soldier or archer where possible. The other hostile
-    # monsters retain their existing stats and positions.
-    available = [actor for actor in floor.actors if actor.security]
-    if available:
-        guard = min(available, key=lambda a: (min(a.distance(*p) for p in posts), a.schedule_id))
-    else:
-        space = residential_space(floor)
-        cost = np.array(floor.walkable, dtype=np.int8)
-        for actor in floor.actors:
-            if actor.household_controller is not None and cost[actor.x, actor.y]:
-                cost[actor.x, actor.y] = 0
-        entry = floor.entry_location
-        if entry is None:
-            return
-        reachable = reachable_count(cost, entry)
-        position = None
-        for point in sorted(space.points, key=lambda p: (min(abs(p[0]-q[0])+abs(p[1]-q[1]) for q in posts), p)):
-            cost[point] = 0
-            if reachable_count(cost, entry) == reachable - 1:
-                position = point
-                break
-            cost[point] = 1
-        if position is None:
-            return
-        prototype = entity_factories.soldier if rng.integers(2) else entity_factories.archer
-        guard = prototype.spawn(floor, *position)
-    configure_guard(guard, seeds.rng(Stream.SECURITY, floor=number, key=(2,)),
-                    seeds.rng(Stream.SECURITY, floor=number, key=(3,)))
+    security = [actor for actor in floor.actors if actor.security]
+    # Only the nearest security inhabitant starts neutral. Fill a vacant post
+    # only when the floor has no security actors at all.
+    station_guard = None
+    if posts and security:
+        station_guard = min(security, key=lambda a: (min(a.distance(*p) for p in posts), a.schedule_id))
+    elif posts:
+        station_guard = _spawn_station_guard(floor, posts, seeds.rng(Stream.SECURITY, floor=number, key=(1,)))
+        if station_guard is not None:
+            security.append(station_guard)
+
+    for actor in security:
+        # Keep the station guard's existing personality and level streams.
+        neutral = actor is station_guard
+        key = () if neutral else (actor.schedule_id,)
+        configure_guard(actor, seeds.rng(Stream.SECURITY, floor=number, key=(2, *key)),
+                        seeds.rng(Stream.SECURITY, floor=number, key=(3, *key)), neutral=neutral)

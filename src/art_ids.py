@@ -10,6 +10,7 @@ class SpriteId(str, Enum):
     ARMORED_RAT = "actor.armored-rat"
     ORC = "actor.orc"
     SOLDIER = "actor.soldier"
+    GUARD = "actor.guard"
     TROLL = "actor.troll"
     GIANT = "actor.giant"
     ARCHER = "actor.archer"

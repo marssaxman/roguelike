@@ -6,11 +6,13 @@ import numpy as np
 
 from art_ids import FloorMaterial, WallMaterial
 import entity_factories
+from entity import Actor
 from game_map import GameMap
 from generation_seeds import GenerationSeeds, Stream
 from floor_analysis import FloorAnalysis, analyze_floor
 from furnishing import furnish_floor
 from household.environment import build_environment
+from household.security import add_station, security_prototype
 from maze import basemap
 from room_plans import RoomStyle
 
@@ -40,6 +42,8 @@ item_chances: Dict[int, List[Tuple[Entity, int]]] = {
     5: [(entity_factories.fireball_scroll, 25), (entity_factories.chain_mail, 15)],
 }
 
+# Security entries determine how many positions to fill. The security stream
+# chooses the combat archetype independently for each occupied position.
 enemy_chances: Dict[int, List[Tuple[Entity, int]]] = {
     0:[
         (entity_factories.orc, 80),
@@ -111,6 +115,7 @@ def place_entities(
     floor_number: int,
     rng: np.random.Generator,
     *,
+    security_rng: np.random.Generator,
     spawn_monsters: bool = True,
 ) -> None:
     number_of_monsters = 0
@@ -138,6 +143,8 @@ def place_entities(
         if not cells:
             break
         x, y = cells.pop(int(rng.integers(len(cells))))
+        if isinstance(entity, Actor) and entity.security:
+            entity = security_prototype(security_rng)
         entity.spawn(dungeon, x, y)
 
 
@@ -152,11 +159,13 @@ def populate_rooms(
     dungeon: GameMap,
     rooms: List[basemap.Room],
     floor: int,
-    rng: np.random.Generator,
+    seeds: GenerationSeeds,
     *, exterior_door: basemap.Position | None,
     analysis: FloorAnalysis,
 ) -> None:
     """Populate all of these rooms with appropriate entities for the level."""
+    rng = seeds.rng(Stream.POPULATION, floor=floor)
+    security_rng = seeds.rng(Stream.SECURITY, floor=floor, key=(4,))
     # Place stairs first so other entities have to make way for them
     if dungeon.exit_location:
         x, y = dungeon.exit_location
@@ -179,7 +188,7 @@ def populate_rooms(
             quiet_rooms.add(other_rooms[index])
 
     for room in rooms:
-        place_entities(room, dungeon, floor, rng, spawn_monsters=room not in quiet_rooms)
+        place_entities(room, dungeon, floor, rng, security_rng=security_rng, spawn_monsters=room not in quiet_rooms)
 
 
 def populate_lair(
@@ -226,10 +235,9 @@ def generate_dungeon(
     rooms = sorted((room for room in base_map.rooms if not room.is_corridor()), key=lambda room: room.id)
     # Populate each room with appropriate entities.
     populate_rooms(
-        dungeon, rooms, floor=floor, rng=seeds.rng(Stream.POPULATION, floor=floor), exterior_door=exterior_door, analysis=analysis,
+        dungeon, rooms, floor=floor, seeds=seeds, exterior_door=exterior_door, analysis=analysis,
     )
     if base_map.exit is not None and not household_demo:
-        from household.security import add_station
         add_station(dungeon, furnished, seeds.rng(Stream.SECURITY, floor=floor))
     if base_map.exit is not None or household_demo:
         dungeon.household_environment = build_environment(dungeon, furnished)

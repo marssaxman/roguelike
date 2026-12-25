@@ -61,6 +61,19 @@ rat=Actor(
     level=Level(xp_given=10)
 )
 
+guard = Actor(
+    appearance=Appearance(SpriteId.GUARD),
+    name="Guard",
+    protected=True, can_report=True, security=True,
+    ai_cls=Passive,
+    combat=MeleeCombat(),
+    hostile_to_player=True,
+    fighter=Fighter(hp=12, base_defense=1, base_power=4),
+    equipment=Equipment(),
+    inventory=Inventory(capacity=0),
+    level=Level(xp_given=40),
+)
+
 archer=Actor(
     appearance=Appearance(SpriteId.ARCHER),
     name="Archer",

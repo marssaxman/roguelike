@@ -164,6 +164,7 @@ _SPRITES = {
     SpriteId.ARMORED_RAT: _actor(_RODENT, 11),
     SpriteId.ORC: _actor(_HUMANOID, 64),
     SpriteId.SOLDIER: _actor(_HUMANOID, 32),
+    SpriteId.GUARD: _actor(_PLAYER, 25),
     SpriteId.TROLL: _actor(_HUMANOID, 8),
     SpriteId.GIANT: _actor(_HUMANOID, 168),
     SpriteId.ARCHER: _actor(_PLAYER, 26),
