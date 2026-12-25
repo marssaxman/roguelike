@@ -16,3 +16,16 @@ Tower of Bob is unreleased and has no external users. Development saves are disp
 - Document useful new commands. Skip exhaustive lists of contextual interactions, edge cases, timings and implementation details in both references.
 - Put lasting technical explanations in `docs/`. Prefer updating an existing document.
 - Small, self-explanatory changes need no design document or implementation report. When in doubt, favor brevity.
+
+## Proportionate verification
+
+This is an actively developed, unreleased game. Fast development iterations are more valuable than exhaustive verification after every change.
+
+- Prefer targeted tests covering the changed behavior and its immediate dependencies.
+- Do not routinely run the entire test suite. Reserve full-suite runs for broad architectural changes, integration milestones, or explicit requests.
+- For procedural generation changes, test known problematic seeds and a small representative sample. Large seed sweeps, statistical audits, and stress tests are separate activities.
+- Run relevant tests once after implementation. Rerun them when subsequent changes could affect their results, not merely to reconfirm an unchanged result.
+- Do not expand a small implementation task into a comprehensive audit of adjacent systems.
+- If verification is unusually expensive, report what has been verified and what remains untested rather than pursuing exhaustive confidence.
+
+Choose verification effort in proportion to the scope, complexity, and consequences of the change. The goal is reasonable confidence, not proof of correctness.

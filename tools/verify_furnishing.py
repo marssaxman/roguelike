@@ -1,4 +1,4 @@
-"""Compare complete generated towers to fingerprints from corrected placement-lab."""
+"""Compare complete generated towers to the furnishing reference fingerprints."""
 import argparse
 import gzip
 import json
@@ -47,7 +47,7 @@ def main() -> None:
     else:
         results = run(furnish_assigned_room, args.seeds, reverse=args.reverse_order)
     towers, floors, rooms = verify(results)
-    print(f'Matched corrected reference: {towers} towers, {floors} floors, {rooms} rooms.')
+    print(f'Matched furnishing reference: {towers} towers, {floors} floors, {rooms} rooms.')
 
 if __name__ == '__main__':
     main()

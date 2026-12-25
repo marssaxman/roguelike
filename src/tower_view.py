@@ -322,7 +322,7 @@ def render_tower(
 
 if __name__ == "__main__":
     from generation_seeds import GenerationSeeds, Stream, parse_seed
-    from maze.create import tower
+    from maze.create import TOWER_SHAPE, tower
 
     parser = argparse.ArgumentParser(description="Draw a generated castle to PNG.")
     parser.add_argument("--size", type=int, default=100)
@@ -331,8 +331,8 @@ if __name__ == "__main__":
     parser.add_argument("--rotation", type=int)
     parser.add_argument("--output", default="tower.png")
     args = parser.parse_args()
-    if args.size not in (50, 100):
-        parser.error("Use 50 or 100 for this demo.")
+    if args.size not in (TOWER_SHAPE[0], 50, 100):
+        parser.error(f"Use {TOWER_SHAPE[0]}, 50 or 100 for this demo.")
     base_tower = tower((args.size, args.size), stories=10, rng=GenerationSeeds(args.seed).rng(Stream.GEOMETRY))
     pixels = render_tower(base_tower, (1200, 860), cut=args.cut, rotation=args.rotation)
     Image.fromarray(pixels).save(args.output)

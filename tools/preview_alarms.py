@@ -25,7 +25,7 @@ from setup_game import new_game
 
 
 def capture(*, orc: bool = False) -> None:
-    engine = new_game(seed=14) if orc else new_game(seed=42, witness_demo=8)
+    engine = new_game(seed=12) if orc else new_game(seed=42, witness_demo=8)
     floor = engine.game_map
     handler = MainGameEventHandler(engine)
     console = tcod.console.Console(60, 32, order="F")
@@ -36,7 +36,7 @@ def capture(*, orc: bool = False) -> None:
         handler.handle_events(KeyDown(sym=key, scancode=Scancode.UNKNOWN, mod=mod))
 
     with software_video(), patch("game_map.time.monotonic") as clock:
-        window = new_window(960, 512, flags=tcod.lib.SDL_WINDOW_HIDDEN)
+        window = new_window(960, 704 if orc else 512, flags=tcod.lib.SDL_WINDOW_HIDDEN)
         renderer = new_renderer(window, driver="software", vsync=0)
         game = SDLGame(renderer, graphics.build_ui_tileset(), 60, 32, cell_px=32)
 
@@ -45,15 +45,18 @@ def capture(*, orc: bool = False) -> None:
             game.draw(handler, console)
             layout = game._map
             assert layout is not None
-            x, y, size, _ = layout.cell_rect(17, 4) if orc else layout.cell_rect(21, 5)
-            width, height = (13, 12) if orc else (10, 11)
+            left, top = (1, 31) if orc else (21, 5)
+            width, height = (13, 14) if orc else (10, 11)
+            assert layout.view.contains(left, top)
+            assert layout.view.contains(left + width - 1, top + height - 1)
+            x, y, size, _ = layout.cell_rect(left, top)
             return Image.fromarray(renderer.read_pixels(rect=(x, y, size * width, size * height), format="RGB"))
 
         clock.return_value = 100.
         if orc:
-            for key in (KeySym.DOWN, KeySym.END, KeySym.DOWN, *([KeySym.END] * 6), KeySym.LEFT):
+            for key in (*([KeySym.RIGHT] * 3), *([KeySym.PAGEUP] * 3), KeySym.UP, KeySym.HOME, KeySym.HOME):
                 press(key)
-            assert (engine.player.x, engine.player.y) == (27, 10)
+            assert (engine.player.x, engine.player.y) == (9, 41)
             before = frame(100.6)
         else:
             press(KeySym.PERIOD)
@@ -68,7 +71,7 @@ def capture(*, orc: bool = False) -> None:
                 actor.next_ready = 400 if position == (28, 14) else 300
             listener = actor
             before = frame(100.)
-        highlights.append(("Before retaliation" if orc else "Before the attack", before))
+        highlights.append(("Before the attack", before))
         frames.extend([before] * 12)
 
         clock.return_value = 101.
@@ -98,16 +101,12 @@ def capture(*, orc: bool = False) -> None:
         if orc:
             clock.return_value = 103.
             press(KeySym.UP)
-            # The cellarer flees out of sight before warning the scullion.
-            for _ in range(4):
-                clock.return_value += 1.
-                press(KeySym.PERIOD)
-            assert any(effect is graphics.AlarmEffect.REACTION for _, effect in floor.alarm_effects)
+            assert any(effect is graphics.AlarmEffect.WARNING for _, effect in floor.alarm_effects)
             for ms in range(0, 640, 40):
-                image = frame(107. + ms / 1000)
+                image = frame(103. + ms / 1000)
                 frames.append(image)
                 if ms == 40:
-                    highlights.append(("Scullion hears a warning, 40 ms", image))
+                    highlights.append(("Newlywed warns the household, 40 ms", image))
         frames.extend([frames[-1]] * 8)
         game.release_textures()
 
@@ -128,5 +127,5 @@ def capture(*, orc: bool = False) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--orc", action="store_true", help="capture the ordinary seed-14 encounter")
+    parser.add_argument("--orc", action="store_true", help="capture the ordinary seed-12 encounter")
     capture(orc=parser.parse_args().orc)

@@ -12,7 +12,9 @@ from .towermap import TowerMap
 
 Rectangle = tuple[int, int, int, int]
 RoomGrid = NDArray[np.uint]
-TOWER_SHAPE = (50, 50)
+COARSE_FACTOR = 4
+# The raster inset is one cell smaller than the map in each dimension.
+TOWER_SHAPE = (49, 49)
 TOWER_STORIES = 10
 TOWER_BOX_SIZE = 8
 
@@ -36,7 +38,7 @@ def _coarse_grid(
     now we use factor 4 so the minimum room dimension is 3 (+1 wall row).
     """
     width, height = shape
-    factor = 4
+    factor = COARSE_FACTOR
     scaled_box_size = np.uint(box_size + factor - 1)
     for left, top, right, bottom in offgrid.generate(
         width=np.floor_divide(np.uint(width), factor, dtype=np.uint),
@@ -172,12 +174,21 @@ def tower(
     # using each floor's footprint as a mask for the next, to ensure that the
     # tower only grows and never leaves an upper floor unsupported.
     grid = np.zeros((np.uint(width+1), np.uint(height+1)), dtype=np.uint)
-    inset = grid[1:width, 1:height]
+    # Keep the inset aligned to the coarse grid so clipping cannot create
+    # a one-cell strip which _filter_rects would discard.
+    inset_width = (width - 1) // COARSE_FACTOR * COARSE_FACTOR
+    inset_height = (height - 1) // COARSE_FACTOR * COARSE_FACTOR
+    inset = grid[1:1+inset_width, 1:1+inset_height]
     inset_shape = (inset.shape[0], inset.shape[1])
     mask = np.zeros_like(inset)
 
     # The initial mask is a centered area large enough for Lair of Bob
-    _make_lair_mask(mask, size=4)
+    # A centered four-cell mask can lie entirely within one coarse cell
+    # on an odd-sized coarse grid, making a three-room summit impossible.
+    lair_size = COARSE_FACTOR
+    if any((dimension // COARSE_FACTOR) % 2 for dimension in inset_shape):
+        lair_size += 2
+    _make_lair_mask(mask, size=lair_size)
     # Lair of Bob is special: we want exactly three rooms of reasonably
     # proportional size - the antechamber, Bob's room, and the amulet room.
     # There should be exactly two doors and no corridors on this map.

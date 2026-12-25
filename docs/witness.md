@@ -204,19 +204,16 @@ New attacks can create new reports.
 
 ### Ordinary ground-floor combat
 
-Run `./run.sh --seed 14` and press N then Enter. Use 1× zoom if needed to
-see the entire dining room. The following sequence uses ordinary movement
-and bump attacks with the starting equipment.
+Run `./run.sh --seed 12` and press N then Enter. Use 1× zoom to see the
+witnesses north of the player. This route uses the starting equipment.
 
-1. Press Down, End, Down, then End six times. End moves southwest.
-2. Press Left. At (27, 10) the player has 28 HP and the orc is just above
-   at (27, 9). The orc has already struck once, with no alarm.
-3. Press Up. The Dwarven cellarer at (22, 10) reacts and flees southwest.
-   Press Up twice more. The Gardener reacts to the second strike and
-   ducks behind the eastern wall. The orc dies on the third strike.
-4. Wait four times with the period key. The cellarer warns the Scullion
-   from out of sight. The Scullion at (17, 15) shows a gold exclamation
-   mark. The nearby rat continues to attack during the waits.
+1. Press Right three times, PageUp three times, Up once and Home twice.
+   The player stands at (9, 41) with 30 HP. The orc is just above at (9, 40).
+2. Press Up to attack. The Chamberlain, Newlywed and Dwarven tradesperson
+   react with gold exclamation marks. The orc strikes back.
+3. Press Up twice more. The orc dies on the third strike and the player
+   has 28 HP. The Chamberlain flees west and the Newlywed warns the
+   household, alerting the Valet out of sight.
 
 The [animated encounter](screenshots/orc-witness.gif) and
 [four-frame comparison](screenshots/orc-witness.png) use the actual SDL

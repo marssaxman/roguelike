@@ -19,7 +19,7 @@ Before replacing the old engine, the migration adapter ran the corrected referen
 | Fresh process replay | Four complete production cohort executions matched the original reference fingerprints |
 | Final maintained verification, same-process and reversed floor/room order | Three complete final-representation repetitions (6,345 rooms), plus reversed complete cohort |
 
-The comparison serializes ordered physical room records and independent realized activity records using canonical JSON (sorted mapping keys and sets, ordered lists preserved). SHA-256 room fingerprints include the actual semantic outputs and use the original exact floating-point values. Floor fingerprints separately cover prepared architecture, graph analysis and H2 draws with intentions. There is no numerical tolerance. Timing, incidental implementation representations and diagnostic histories of rejected candidates are excluded. The archived null size-quantile and empty candidate-availability fields were removed from the physical types, so the manifest normalizes those two fields away using the original captured reference records. The complete raw records were captured outside the repository. The compact per-floor/per-room fingerprint manifest in tests/fixtures/furnishing-reference.json was derived only from the corrected reference, before consolidation.
+The comparison serializes ordered physical room records and independent realized activity records using canonical JSON (sorted mapping keys and sets, ordered lists preserved). SHA-256 room fingerprints include the actual semantic outputs and use the original exact floating-point values. Floor fingerprints separately cover prepared architecture, graph analysis and H2 draws with intentions. There is no numerical tolerance. Timing, incidental implementation representations and diagnostic histories of rejected candidates are excluded. The archived null size-quantile and empty candidate-availability fields were removed from the physical types, so the manifest normalizes those two fields away using the original captured reference records. The complete raw records were captured outside the repository. The original manifest from the corrected reference is in commit `aea769f`.
 
 The catalogue and production runs independently matched these totals.
 
@@ -51,6 +51,10 @@ The four historical malformed arrangements are retained as a small geometry/plac
 Targeted tests also exercise a single-entry room, chair/solid barricades in either order, a provisional assembly that would isolate a corner, a narrow neck, legal rerouting, empty geometry, and seated interaction distinctions. Existing tests cover supported sizes and orientations, realization, stable seeds and room-order independence. Catalogue tests compare bitboard erosion with coordinate enumeration over all small masks, check reverse indices and late compilation, and exercise monotonic exact rejection. Tower Lab tests cover actual acquisition replay, fresh catalogue probes, cancellation, navigation and SDL software rendering.
 
 ## Repeat the checks
+
+The current `tests/fixtures/furnishing-reference.json` records the ten seeds
+under generator revision 9. The 49×49 towers contain 2,098 rooms across 100
+floors. The verifier checks these fingerprints in either generation order.
 
 From the repository root with the development environment installed.
 

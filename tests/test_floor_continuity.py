@@ -7,10 +7,30 @@ from floor_analysis import analyze_floor
 from furnishing import Kind, Placement, Pose, RectSite, SizedOffering, Site, BedPose, prepare_floor, furnish_room, InventorySettings
 from furnishing.circulation import endpoints, ordinary_network
 from furnishing.geometry import RoomAccess, RejectedPose, occupied_tiles
-from furnishing.model import Rejection, _walk
+from furnishing.model import FurnishingFloor, Rejection, _walk
 from maze.basemap import Builder
 from tower_lab_model import Settings, prepare_geometry
 from test_furnishing_geometry import fixture
+
+
+def archived_gallery_room() -> FurnishingFloor:
+    """R-494570 has two open passages at the southwest corner of room 14."""
+    builder = Builder((17, 22))
+    for x in range(5, 16):
+        for y in range(13, 20):
+            builder.place_floor(x, y, 14)
+        builder.place_pillar(x, 12)
+        builder.place_horz_wall(x, 20, 14, 20)
+    for y in range(13, 20):
+        builder.place_vert_wall(4, y, 13, 14)
+        builder.place_pillar(16, y)
+    builder.place_floor(3, 19, 13)
+    builder.place_floor(7, 21, 20)
+    builder.open_passage(4, 19, 13, 14)
+    builder.open_passage(7, 20, 14, 20)
+    base = builder.build()
+    base.entry, base.exit = (3, 19), (7, 21)
+    return prepare_floor(analyze_floor(base))
 
 
 class FloorContinuityTests(TestCase):
@@ -67,7 +87,10 @@ class FloorContinuityTests(TestCase):
         cases=json.loads(path.read_text())
         for case in cases:
             with self.subTest(case=case['id']):
-                floor=prepare_geometry(Settings(seed=case['tower'],floor=case['level'])).floor
+                if case['id'] == 'R-494570':
+                    floor = archived_gallery_room()
+                else:
+                    floor = prepare_geometry(Settings(seed=case['tower'], floor=case['level'])).floor
                 rid=case['room'];room=floor.analysis.rooms[rid]
                 items=[]
                 for identity,name,size,anchor,face,orientation in case['placements']:

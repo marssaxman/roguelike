@@ -459,8 +459,8 @@ class WitnessTests(TestCase):
 
 
 class WitnessDemoTests(TestCase):
-    def test_ordinary_orc_encounter_in_seed_14_dining_room(self) -> None:
-        engine = new_game(seed=14)
+    def test_ordinary_orc_encounter_on_seed_12_ground_floor(self) -> None:
+        engine = new_game(seed=12)
         player, floor = engine.player, engine.game_map
         handler = MainGameEventHandler(engine)
 
@@ -468,38 +468,37 @@ class WitnessDemoTests(TestCase):
             handler.handle_events(KeyDown(sym=key, scancode=Scancode.UNKNOWN, mod=Modifier.NONE))
 
         with patch("game_map.time.monotonic", return_value=100.) as clock:
-            for key in (KeySym.DOWN, KeySym.END, KeySym.DOWN, *([KeySym.END] * 6), KeySym.LEFT):
+            for key in (*([KeySym.RIGHT] * 3), *([KeySym.PAGEUP] * 3), KeySym.UP, KeySym.HOME, KeySym.HOME):
                 press(key)
-            self.assertEqual((player.x, player.y, player.fighter.hp), (27, 10, 28))
+            self.assertEqual((player.x, player.y, player.fighter.hp), (9, 41, 30))
             self.assertFalse(floor.alarm_effects)
-            press(KeySym.UP)
-            self.assertEqual(engine.time, 1100)
-            cellarer = next(a for a in floor.actors if a.name == "Dwarven cellarer")
-            self.assertIsNotNone(cellarer.alarm)
-            self.assertIn((cellarer, AlarmEffect.REACTION), floor.alarm_effects)
-            assert cellarer.household_controller is not None
-            self.assertEqual(cellarer.household_controller.mode, "fleeing")
-            orc = floor.get_actor_at_location(27, 9)
+            orc = floor.get_actor_at_location(9, 40)
             assert orc is not None
+            self.assertEqual(orc.name, "Orc")
+            chamberlain = next(a for a in floor.actors if a.name == "Chamberlain")
+            newlywed = next(a for a in floor.actors if a.name == "Newlywed")
+            valet = next(a for a in floor.actors if a.name == "Valet")
+            press(KeySym.UP)
+            self.assertEqual(engine.time, 1000)
+            self.assertIsNotNone(chamberlain.alarm)
+            self.assertIn((chamberlain, AlarmEffect.REACTION), floor.alarm_effects)
+            self.assertIn((newlywed, AlarmEffect.REACTION), floor.alarm_effects)
             self.assertIsNotNone(orc.alarm)
+            self.assertIsNone(valet.alarm)
             clock.return_value = 101.
             floor.prune_alarm_effects(101.)
             press(KeySym.UP)
-            self.assertNotIn((cellarer, AlarmEffect.REACTION), floor.alarm_effects)
+            self.assertNotIn((chamberlain, AlarmEffect.REACTION), floor.alarm_effects)
             clock.return_value = 102.
             floor.prune_alarm_effects(102.)
             press(KeySym.UP)
             self.assertFalse(orc.is_alive)
-            self.assertEqual(cellarer.household_controller.mode, "fleeing")
-            for _ in range(6):
-                clock.return_value += 1.
-                floor.prune_alarm_effects(clock.return_value)
-                press(KeySym.PERIOD)
-                if cellarer.household_controller.mode == "warning":
-                    break
-            self.assertEqual(cellarer.household_controller.mode, "warning")
-            self.assertNotIn((cellarer, AlarmEffect.REACTION), floor.alarm_effects)
-            self.assertTrue(any(kind is AlarmEffect.REACTION for _, kind in floor.alarm_effects))
+            self.assertEqual(player.fighter.hp, 28)
+            assert chamberlain.household_controller is not None
+            self.assertEqual(chamberlain.household_controller.mode, "fleeing")
+            self.assertIn((newlywed, AlarmEffect.WARNING), floor.alarm_effects)
+            self.assertEqual(valet.alarm, newlywed.alarm)
+            self.assertFalse(floor.player_sees(valet))
 
     def test_generated_demo_warns_guard_and_acquires_player(self) -> None:
         engine = new_game(seed=42, witness_demo=8)

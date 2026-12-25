@@ -8,7 +8,7 @@ from secrets import randbits
 from numpy.random import Generator, PCG64, SeedSequence
 
 
-GENERATOR_REVISION = 8
+GENERATOR_REVISION = 9
 SEED_BITS = 32
 MAX_SEED = (1 << SEED_BITS) - 1
 

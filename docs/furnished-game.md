@@ -14,7 +14,7 @@ The prototype room planner and its standalone preview are retained for research.
 
 ## Verification
 
-The real new-game audit used seeds 6, 42, 109, 17, 53, 83, 131, 257, 701 and 20261220. All 100 architectural floors and all 2,115 room records matched the established corrected catalogue oracle exactly, including intentions, room seeds, ordered physical placements, working faces, assembly memberships, termination reasons and independent realized affordances. The audit compares canonical fingerprints with the compact reference manifest retained during consolidation. It independently floods coordinate sets for ordinary and mechanical accessibility, compares the game movement mask with terrain minus occupied cells, and verifies physical and population legality, stair fixtures, the far summit objective, connected paths and atlas coverage for every generated object.
+The real new-game audit used seeds 6, 42, 109, 17, 53, 83, 131, 257, 701 and 20261220. All 100 architectural floors and all 2,115 room records matched the established corrected catalogue oracle exactly, including intentions, room seeds, ordered physical placements, working faces, assembly memberships, termination reasons and independent realized affordances. The audit compares canonical fingerprints with the compact reference manifest. It independently floods coordinate sets for ordinary and mechanical accessibility, compares the game movement mask with terrain minus occupied cells, and verifies physical and population legality, stair fixtures, the far summit objective, connected paths and atlas coverage for every generated object.
 
 | Measure | Verified |
 | --- | ---: |

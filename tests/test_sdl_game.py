@@ -88,16 +88,16 @@ class SDLGameTests(TestCase):
         self.assertEqual(sha256(pixels.tobytes()).hexdigest(), digest)
 
     def test_reference_views(self) -> None:
-        # Generator revision 6 adds guard stations and changes a floor-8 resident position.
+        # Generator revision 9 uses 49×49 maps with a coarse-grid-aligned inset.
         digests = {
-            "42 floor 1": "c9b2ddb83c7a49c229ddaafd7f190b0799d711d8a61efe5848f63d7aa72276c8",
-            "42 inventory 1": "dc7562d189c33498adf9eb1059f1aa8daa78bcc3fc63f78e84731b6c3cc4dea7",
-            "42 floor 8": "f84131be261867fb2e03f74be22aa34289361c86d6c146331377b37050e85650",
-            "42 inventory 8": "b9c5248e48da00fec72f39c7ab7a436fb2c9fa3a52d755aa167bdd7ff0095762",
-            "42 floor 9": "b6fe3c518865266cc26a71af59c077dd07a765c3758217a8a6a49f5693cb7629",
-            "42 floor 10": "9b877bdc5524d02783af91c256afd1333678eecf1d5240d4b5169435196c599a",
-            "78 entrance": "beaaa16333ab2cf3c1714e761f400ac36add88f80a9757de991437903eb92850",
-            "78 furnished room": "36a6545198d71ab8dea4db55e6e555d1d9d904b71079d97d5ea2c2cb32dde45f",
+            "42 floor 1": "edb70d5ce4519d0cd6362edfdd4761a252968782f1a6637a51891068e6eb7443",
+            "42 inventory 1": "2f5f086c3fc8a544c0ad01473ed8517270aec41d65d9074200973f58890b918b",
+            "42 floor 8": "69cdb8cab586ab31a0992ebcb3843cff8c7bf8576076cc14906a93dcdbf450fd",
+            "42 inventory 8": "eca184763cad47a8bab40bb2a855c2e06dcf7899a26bd311f433894774042698",
+            "42 floor 9": "9edba0c098464a1f2bbd102d8812fd2a6bfb81c6b6c38b3c388760bf819f79c2",
+            "42 floor 10": "d8e687ad4e6317bfe810a638177e016fe917c1d3ffd5370e09f41dabe777a01b",
+            "78 entrance": "64e4c4899687de48375f48648a03002fcf37f168d7822c1c4e1e2cb35a7fa48b",
+            "78 furnished room": "b965eb4e9826c7c9b3ecaec28cd712cbcc068e6e048632594fae1654290da775",
         }
         for label, handler in reference_views():
             with self.subTest(scene=label):
@@ -106,10 +106,10 @@ class SDLGameTests(TestCase):
     def test_modal_panels_composite_over_the_map(self) -> None:
         engine = new_game(seed=42)
         for handler_type, digest in (
-            (CharacterScreenEventHandler, "e05d3bfdad9babf418cded0bbacaa7f836564182fba56ce0f1e560e439971f79"),
-            (LevelUpEventHandler, "bb9eb38deb4ee9ba7ffca7c5ad05a26e7d35241195cb59e861d635cb1e509e90"),
-            (HistoryViewer, "d35d778d48844fd267fe5ff9eff04e2773c582a096fb4c479332dff4a0687c6d"),
-            (GameOverEventHandler, "3c99ef33b99a7d1f28498ef795dbeb734c5588d4ac5816cd7eababceb7b51b22"),
+            (CharacterScreenEventHandler, "d6117ef0748d78c9ad369bfe8d4f6ac668459dcd724d3a5a3b9590be9778d041"),
+            (LevelUpEventHandler, "64c8ee3c7d99613f33e3c63baa88099a01f3079f0c51e33a0e20f4d61efb7ff8"),
+            (HistoryViewer, "ecd70b3b79aa137ceaf1551dda40d063d97671419212249bfc76c98fed6ed66d"),
+            (GameOverEventHandler, "9516bfff5fd0d611039263b57a04caac35dc1994bc64915ada4b582ae6359a74"),
         ):
             with self.subTest(handler=handler_type.__name__):
                 self.assert_reference_frame(handler_type(engine), digest)
@@ -125,7 +125,7 @@ class SDLGameTests(TestCase):
             for position, cell in terrain.items()
         ))
         handler = MainGameEventHandler(engine)
-        self.assert_reference_frame(handler, "e344a5e103de93b779cc3f0a63748294fb53ad91121d4c9696efd35bc0b69a64")
+        self.assert_reference_frame(handler, "71de9db8892120fb20446d5325c66b129cd30b418278f31978476a2808978543")
         layout = self.layout(self.game)
         rect = layout.cell_rect(*player_cell)
         without_items = self.renderer.read_pixels(rect=rect, format="RGB")

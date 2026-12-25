@@ -13,6 +13,7 @@ from art_ids import SpriteId
 from engine import Engine
 from generation_seeds import GENERATOR_REVISION, GenerationSeeds, parse_seed
 from maze.basemap import BaseMap, Tile
+from maze.create import TOWER_BOX_SIZE, TOWER_SHAPE, TOWER_STORIES
 from maze.offgrid import hash64, hash_to_double
 from procgen import style_rooms
 from room_plans import RoomStyle
@@ -130,11 +131,15 @@ print_tower(world.base_tower)
                 self.assertEqual(first, second)
                 self.assertTrue(first.startswith(f"{seed} {GENERATOR_REVISION} "))
 
-                preview = self._run_python("maze_demo.py", "-s", seed, "-x", "50", "-y", "50",
-                                           "--box_size", "8", "--stories", "10")
+                width, height = TOWER_SHAPE
+                preview = self._run_python(
+                    "maze_demo.py", "-s", seed, "-x", str(width), "-y", str(height),
+                    "--box_size", str(TOWER_BOX_SIZE), "--stories", str(TOWER_STORIES),
+                )
                 header, settings, map_text = preview.split("\n", 2)
                 self.assertEqual(header, f"Tower seed {seed}")
-                self.assertEqual(settings, "x,y=(50,50) box_size=8 stories=10")
+                self.assertEqual(settings, f"x,y=({width},{height}) "
+                                  f"box_size={TOWER_BOX_SIZE} stories={TOWER_STORIES}")
                 self.assertEqual(map_text, self._run_python("-c", map_script, seed))
 
     def test_decoration_variant_changes_only_materials(self) -> None:

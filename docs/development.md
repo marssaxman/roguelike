@@ -77,10 +77,12 @@ variants, launch twice with the same seed and start a new game each time.
 ./run.sh --seed 42 --decoration-variant 1
 ```
 
-The maze demo shows the same geometry with matching tower parameters.
+Generator revision 9 uses 49×49 maps. The 48×48 raster inset fits a 12×12
+grid of four-cell blocks, keeping upper floors supported by the floors below.
+Use the same parameters in the maze demo to reproduce the game's geometry.
 
 ```sh
-venv/bin/python maze_demo.py -s 42 -x 50 -y 50 --box_size 8 --stories 10
+venv/bin/python maze_demo.py -s 42 -x 49 -y 49 --box_size 8 --stories 10
 ```
 
 Use `plan_demo.py` to inspect the historical prototype plan, including room IDs, connections, landmarks, assigned uses and reserved routes. The playable game uses H2 activity distribution, which Tower Lab can inspect with --planned. Omit `--room` for a summary of every

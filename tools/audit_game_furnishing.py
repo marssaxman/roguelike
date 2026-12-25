@@ -1,6 +1,7 @@
 """Audit and measure real, eager new-game generation without a renderer."""
 import argparse
 from collections import Counter
+from dataclasses import replace
 import json
 from pathlib import Path
 import resource
@@ -16,7 +17,8 @@ from art_ids import SpriteId
 from entity import Actor, Item
 from floor_analysis import analyze_floor
 from furnishing.assessment import assess_room
-from furnishing import FurnishedFloor, prepare_floor, occupied_tiles
+from furnishing import FurnishedFloor, Kind, prepare_floor, occupied_tiles
+from furniture_movement import occupiable
 from furniture_art import furniture_frames
 from art_pack import BUNDLED
 from engine import Engine
@@ -36,6 +38,13 @@ def audit_world(engine: Engine, reference: dict[str, Any]) -> list[dict[str, Any
         analysis = analyze_floor(game_map.base_map, exterior_door=exterior)
         floor = FurnishedFloor(prepare_floor(analysis), game_map.furnished_rooms)
         _, ordinary = audit(floor)
+        # Security adds stations after the catalogue has furnished the rooms.
+        catalogue = FurnishedFloor(floor.architecture, {
+            rid: replace(room, placements=tuple(
+                item for item in room.placements if item.offering.kind is not Kind.GUARD_STATION
+            ))
+            for rid, room in floor.rooms.items()
+        })
         expected = reference[str(level)]
         assert digest(floor.architecture) == expected["architecture_hash"]
         assert set(map(str, floor.rooms)) == set(expected["rooms"])
@@ -53,7 +62,7 @@ def audit_world(engine: Engine, reference: dict[str, Any]) -> list[dict[str, Any
         for rid, room in floor.rooms.items():
             local = analysis.rooms[rid].tiles - occupied
             assert reach(min(local),local) == local
-            assert digest({"room":room,"realized":assess_room(floor, rid)}) == expected["rooms"][str(rid)]
+            assert digest({"room":catalogue.rooms[rid],"realized":assess_room(catalogue, rid)}) == expected["rooms"][str(rid)]
             bare += len(local)
         frames = furniture_frames(BUNDLED,floor.rooms,{rid:r.tiles for rid,r in analysis.rooms.items()})
         assert set(frames) == occupied
@@ -74,7 +83,9 @@ def audit_world(engine: Engine, reference: dict[str, Any]) -> list[dict[str, Any
                 assert level > 1 and point == game_map.entry_location and point in actual
             else:
                 assert point in connected and point not in (game_map.entry_location,game_map.exit_location)
-                if isinstance(entity,Actor) and level == 1:
+                if isinstance(entity, Actor) and entity.household_controller is not None:
+                    assert occupiable(game_map, point)
+                elif isinstance(entity,Actor) and level == 1:
                     assert point not in analysis.rooms[analysis.arrival_room].tiles
                 if sprite is SpriteId.AMULET:
                     assert level == len(world.tower) and point in analysis.rooms[analysis.destination_room].tiles
