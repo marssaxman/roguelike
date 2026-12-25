@@ -358,6 +358,12 @@ class WitnessTests(TestCase):
         ai.levels.update({need: 0 for need in ai.levels})
         learn(witness, Alarm(self.player, (2, 3), 0, ALARM_TICKS))
         self.wait()
+        self.assertEqual(ai.mode, "fleeing")
+        self.assertFalse(ai.entity.security)
+        for _ in range(12):
+            if ai.mode == "running":
+                break
+            self.wait()
         self.assertEqual(ai.mode, "running")
         assert ai.goal is not None
         self.assertIs(ai.goal.activity, Activity.SEEK)
@@ -380,7 +386,13 @@ class WitnessTests(TestCase):
         b = self.resident((4, 3))
         self.floor.walkable[8, :] = False  # Station unreachable by ordinary routes.
         learn(a, Alarm(self.player, (2, 3), 0, ALARM_TICKS))
-        self.wait(3)
+        self.wait()
+        self.assertEqual(a.household_controller.mode if a.household_controller else None, "fleeing")
+        self.assertIsNone(b.alarm)
+        for _ in range(12):
+            if b.alarm is not None:
+                break
+            self.wait()
         self.assertIsNotNone(b.alarm)
         ai = a.household_controller
         assert ai is not None
@@ -465,6 +477,8 @@ class WitnessDemoTests(TestCase):
             cellarer = next(a for a in floor.actors if a.name == "Dwarven cellarer")
             self.assertIsNotNone(cellarer.alarm)
             self.assertIn((cellarer, AlarmEffect.REACTION), floor.alarm_effects)
+            assert cellarer.household_controller is not None
+            self.assertEqual(cellarer.household_controller.mode, "fleeing")
             orc = floor.get_actor_at_location(27, 9)
             assert orc is not None
             self.assertIsNotNone(orc.alarm)
@@ -475,7 +489,15 @@ class WitnessDemoTests(TestCase):
             clock.return_value = 102.
             floor.prune_alarm_effects(102.)
             press(KeySym.UP)
-            self.assertIn((cellarer, AlarmEffect.WARNING), floor.alarm_effects)
+            self.assertFalse(orc.is_alive)
+            self.assertEqual(cellarer.household_controller.mode, "fleeing")
+            for _ in range(6):
+                clock.return_value += 1.
+                floor.prune_alarm_effects(clock.return_value)
+                press(KeySym.PERIOD)
+                if cellarer.household_controller.mode == "warning":
+                    break
+            self.assertEqual(cellarer.household_controller.mode, "warning")
             self.assertNotIn((cellarer, AlarmEffect.REACTION), floor.alarm_effects)
             self.assertTrue(any(kind is AlarmEffect.REACTION for _, kind in floor.alarm_effects))
 
@@ -502,6 +524,13 @@ class WitnessDemoTests(TestCase):
         self.assertIsNone(guard.alarm)
         self.assertFalse(guard.hostile_toward(player))
         assert guard.combat is not None
+        self.assertTrue(engine.perform_player_action(WaitAction(player)))
+        assert witness.household_controller is not None
+        self.assertEqual(witness.household_controller.mode, "fleeing")
+        self.assertIs(witness.household_controller.goal.activity if witness.household_controller.goal else None,
+                      Activity.FLEE)
+        self.assertEqual(witness.next_ready, 450)
+        self.assertNotEqual((witness.x, witness.y), (26, 8))
         for _ in range(35):
             if guard.combat.investigation is not None:
                 break
@@ -531,6 +560,8 @@ class WitnessDemoTests(TestCase):
         for _ in range(2):
             self.assertTrue(engine.perform_player_action(WaitAction(player)))
         self.assertTrue(engine.perform_player_action(MeleeAction(player, 0, -1)))
+        # Let the guest leave the chair before taking the escape route.
+        self.assertTrue(engine.perform_player_action(WaitAction(player)))
         assert guard.combat is not None
         investigated = False
         saved_warning = False

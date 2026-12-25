@@ -66,7 +66,8 @@ behavioral comparisons.
 
 Security personnel use the same household AI with an ordinary duty motivation.
 Witnessed player aggression creates local expiring information, and alarmed
-residents may warn nearby inhabitants or seek a guard station. Household
+residents may [flee immediate danger](witness.md#flight-and-immediate-danger),
+warn nearby inhabitants or seek a guard station. Household
 protection includes hostile orcs, trolls, giants, wizards and security
 personnel. Orcs and wizards can also pass on accusations. See
 [The Witness](witness.md) for the new generation pass, demonstration, alarm
@@ -144,11 +145,10 @@ relief use elapsed action time, including partial elapsed intervals, and stop
 while a floor is suspended. No habituation, social calculation, experiment
 scheduler, metrics, traces or gallery code was imported.
 
-The cat declares hunger (25 millionths per tick), fatigue (35, weight 1.2),
-comfort (30, weight 1.4) and exercise (32) with novelty strength .42. The same
-jitter applies. It can feed at clear floor positions beside dining tables,
+The cat can feed at clear floor positions beside dining tables,
 rest on ordinary chairs and couches, sleep on beds, and explore. It lacks the
 reading motive and capability and cannot use humanoid table-seat dining.
+It can flee a personal aggressor without a transferable alarm.
 The lab's assumed meals at tables remain abstract opportunities. Bed and couch
 opportunities use actual accessible footprint cells in production. All residents
 use real entity positions and the same careful movement and seating poses as the

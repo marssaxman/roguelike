@@ -29,6 +29,9 @@ def configure_demo(engine: Engine) -> None:
         if actor not in (player, victim, witness, guard):
             floor.entities.remove(actor)
     guard.place(*post)
+    # Stagger the watchman's recovery so the messenger can clear the narrow
+    # approach before the guard sets out to investigate.
+    guard.next_ready += 50
     guard_view = sight_field(guard)
     heard = hearing_cells(floor, post)
     reserved = {floor.entry_location, floor.exit_location}

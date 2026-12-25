@@ -210,14 +210,14 @@ class Observation:
             self.snapshot(identity, ai, now)
             return duration
 
-        def choose(ai):
+        def choose(ai, threat=None):
             identity = ai.entity.schedule_id
             reserved = frozenset(other.goal.position for other in self.actors.values()
                                  if other is not ai and other.goal is not None)
             previous_reason = ai.reason
             self.routes = None
             start = perf_counter()
-            original_choose(ai)
+            original_choose(ai, threat)
             seconds = perf_counter() - start
             assert self.routes is not None
             idle = ai.goal is None

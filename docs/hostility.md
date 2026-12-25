@@ -68,6 +68,9 @@ interrupts household activity and advances needs during the override.
 The previous ordinary controller and the combat component remain attached
 and confusion restores that controller when the effect expires.
 
+Noncombatants can [flee a visible personal enemy](witness.md#flight-and-immediate-danger)
+at the same readiness boundary. This also applies to a surviving cat.
+
 ## Deliberate attacks and provocation
 
 Ordinary directional movement still exchanges positions with neutral residents

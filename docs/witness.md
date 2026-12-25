@@ -135,6 +135,43 @@ can change which initial civilian cells are available. The original household
 and off-duty archer demo floors retain their isolated setup. Generator revision
 6 records the new station and security population pass.
 
+## Flight and immediate danger
+
+Unarmed household humanoids and cats can flee. Guards retain their combat
+and investigation priorities. A cat can flee its attacker without reporting
+anything. Its general disposition toward rats does not trigger flight.
+The chooser uses the nearest visible personal enemy, including a hostile
+player. A new sighting can interrupt a meal or a journey even after the
+alarm has expired. It neither creates a report nor extends one.
+
+For Chebyshev distance *d*, immediate danger is `max(0, (8 − d) / 7)` in
+sight and zero out of sight. A single sight field estimates cover from the
+visible enemy's position. A resident considers reachable, unreserved floor
+within ten ordinary steps using the same route field as other activities.
+Doorways are passage points. Flight scores
+`10 × danger reduction − 3 × closest approach in tiles − adjacent steps − travel cost`.
+Closest approach counts only tiles closer than the starting distance.
+Travel costs .012 per 100 ticks. A short route behind a wall can beat a
+longer run across open ground. A station offering the same safety can win
+with its additional assistance value, discounted over the ten-step horizon.
+Ordinary activities lose utility in proportion to present danger.
+
+The resident commits to a refuge while the threat stays put, including
+finishing the short journey after losing sight. A changed visible position
+can trigger a new choice. Blocked routes release their reservation and
+retry after an ordinary idle interval. A nearby last sighting discourages
+routes back past the aggressor for 600 ticks or while the alarm is active.
+An unseen enemy's movements never update that position.
+
+At readiness, the resident integrates the completed part of the previous
+activity. A meal wait can delay departure by up to 300 ticks. Leaving a
+chair costs 150 ticks. Opening a door still takes its own action and leaves
+the waypoint pending. Fleeing residents leave doors open. A useful escape
+takes priority over warning while danger is immediate. A trapped resident
+can warn or wait and reconsider. The inspection label is `fleeing`. F9
+shows the visible threat, danger, destination, safety contribution and
+competing activity scores.
+
 ## Seeking help and investigating
 
 Humanoids capable of seeking protection can select it through the existing
@@ -174,12 +211,12 @@ and bump attacks with the starting equipment.
 1. Press Down, End, Down, then End six times. End moves southwest.
 2. Press Left. At (27, 10) the player has 28 HP and the orc is just above
    at (27, 9). The orc has already struck once, with no alarm.
-3. Press Up. The orc shows the combat strike and the Dwarven cellarer
-   at (22, 10) shows a gold exclamation mark.
-4. Press Up twice more. The Gardener reacts to the second strike. On the
-   third strike the orc dies and the cellarer shouts, outlined in gold.
-   The Scullion at (17, 15) reacts to the warning. Active alarms prevent
-   repeated exclamation marks on the same witnesses.
+3. Press Up. The Dwarven cellarer at (22, 10) reacts and flees southwest.
+   Press Up twice more. The Gardener reacts to the second strike and
+   ducks behind the eastern wall. The orc dies on the third strike.
+4. Wait four times with the period key. The cellarer warns the Scullion
+   from out of sight. The Scullion at (17, 15) shows a gold exclamation
+   mark. The nearby rat continues to attack during the waits.
 
 The [animated encounter](screenshots/orc-witness.gif) and
 [four-frame comparison](screenshots/orc-witness.png) use the actual SDL
@@ -201,7 +238,8 @@ eighth-floor terrain, station and furnishings. The demo isolates two ordinary
 humanoids and the neutral armed guard, placing the diners near an accessible
 meal and the guard at the actual post. Hunger and duty start high to make the
 initial choices easy to observe. The dining-side door at (28, 14) begins
-open to keep the warning and investigation observable. The ordinary chooser and scheduler determine
+open to keep the warning and investigation observable. The guard starts
+50 ticks later so the messenger can clear the narrow approach. The ordinary chooser and scheduler determine
 every subsequent action.
 
 1. Wait twice with the period key. The Valet is eating at (27, 8), the House
@@ -209,17 +247,19 @@ every subsequent action.
    (17, 26). You stand at (27, 9).
 2. Ctrl + Up punches the Valet. Both diners become alarmed. The House guest
    shows a gold exclamation mark and the Valet shows the combat strike.
-   After another wait the House guest begins running toward the station.
-3. Stay in the room and wait to see the Archer arrive and attack. F9 prints
-   the alarm's culprit, location, age, intensity, expiration, duty, activity
+   Wait once. At tick 300 the House guest leaves the chair and flees. The
+   Valet is trapped against the wall with the burglar blocking the exit.
+3. Stay in the room and wait. The guest breaks sight, runs toward the station
+   and warns the Archer at tick 2800. The Archer acquires the burglar by
+   tick 5100. F9 prints the alarm's culprit, location, age, intensity, expiration, duty, activity
    target and scores, and combat investigation. The guard begins outside sight
    and hearing range. The warning takes time and the guard investigates the
    attack's location.
-4. Alternatively, after the first punch hide in the side room at (24, 17).
+4. Alternatively, after the first punch and one wait hide in the side room at (24, 17).
    Starting at (27, 9), use End, Page Down, End, Down, Page Down, Right,
    Page Down twice, End, Page Down, End, Down three times, End, Home twice.
-   At (26, 21), use Shift-Up twice to open and enter the door at (26, 20),
-   then move off and close it behind you at (26, 19). Continue Page Up,
+   At (26, 21), use Shift-Up twice to enter the open door at (26, 20)
+   and close it behind you at (26, 19). Continue Shift-Page Up,
    Home, Left twice to (24, 17). Wait there. The guard investigates the
    original report and the closed side-room door conceals the burglar
    during that investigation. Hostility persists after expiry.
@@ -243,7 +283,8 @@ It adds a Cook at (24, 10), a Housekeeper at (25, 11) and a Footman at
 The two extra witnesses are ready at tick 300 and the Footman at tick 400.
 Ctrl + Up produces three simultaneous witness reactions at tick 200. Press
 End to step southwest and see the Footman through the open door. The Cook
-shouts at tick 300, informing the Footman. The ordinary
+and Housekeeper flee. The House guest has no clear exit and shouts at
+tick 300, informing the Footman. The ordinary
 scheduler and warning rules determine the outcome.
 
 The script uses fixed wall-clock timestamps at 40 ms intervals and crops
@@ -253,15 +294,29 @@ The preview holds the initial and final frames for readability.
 
 [Animated preview](screenshots/alarm-effects.gif) · [Four-frame comparison](screenshots/alarm-effects.png)
 
-In the standard demo, the House guest reacts and the Valet shows the
-combat strike at tick 300. Two idle redraws left the clock at 300. The
-next wait took the game to tick 400 with the House guest running. Saving
-and reloading retained the alarms and cleared the transient effects.
-A 67-action comparison with main matched actor positions, health,
-readiness, hostility, alarm priorities, household modes, combat paths,
-messages and simulation RNG on every turn. The original SDL reference
-frames still match. Two runs of the preview command produced identical
-PNG and GIF files.
+## Flight observations
+
+Paired runs on 42/1, 78/1, 14/1 and 42/8 used the natural populations and
+one legal attack per floor. The player stayed at the incident for 60 turns.
+Unrelated hostile monsters stayed stationary. Eight noncombatants learned
+the incidents directly, including the targets. The first evasive move
+increased distance or broke sight. All eight made one at their first
+ready action, compared with five previously. The previous delays were
+300, 400 and 400 ticks.
+
+Four chose flight, gaining 1, 6, 7 and 5 tiles during those journeys.
+The other four had useful station routes. Seven broke sight and sought
+assistance. The seed-78 Butler gained one tile and remained in sight,
+with no better local escape. Across the four floors, ready actions ending
+within two visible tiles fell from 15 to nine. Neither run included an
+ordinary meal, reading or rest there. The controlled dinner and confinement
+tests in `tests/test_flight.py` cover those cases directly.
+
+Warnings fell from 32 to 30 and responding security actors from 16 to 14.
+Three neutral guards responded in both runs. The four flight choices
+completed without blocked escape steps. The instrumented runs averaged
+4.1 to 4.2 ms per quiet turn and 6.9 to 7.4 ms per alarmed turn. These
+are single paired runs under shared machine load.
 
 ## Expanded protection comparison
 
@@ -308,7 +363,7 @@ routes demonstrate broader alarm propagation and a risk of attracting
 several guards at once. The sample is too small to estimate ordinary player
 survival. Population, stats, hearing, expiry and guard behavior are unchanged.
 
-## Reproducing the original Witness measurements
+## Running the Witness diagnostic
 
 The development-only diagnostic records actual incident/warning deliveries and
 security actions while the production scheduler runs. It compares quiet and
@@ -327,7 +382,7 @@ venv/bin/python tools/analyze_witness.py --seed 78 --floor 1 --ordinary
 venv/bin/python tools/benchmark_household.py --seeds 42 78 14 --trials 3 --active-turns 50
 ```
 
-## Validation and results
+## Original Witness validation and results
 
 The new focused tests cover actual lethal and zero-damage incidents, victim
 alarm, cat protection, spell collateral, obstructed visibility, local sound
@@ -428,7 +483,7 @@ busy floors. The ordinary motivation values were left intact.
 ## Limitations
 
 Recognition of burglars outside a witnessed attack, non-player culpability,
-hearing beyond local warnings, fear responses beyond seeking assistance,
+hearing beyond local warnings, deliberate defensive door closing,
 additional duties and search patterns are future work. Inhabitants do not know
 individual guard locations. A blocked investigation may end before reaching its
 reported neighborhood; a new incident is required to warrant another attempt.

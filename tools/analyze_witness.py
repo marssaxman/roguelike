@@ -115,7 +115,9 @@ def trial(seed: int, floor_number: int, *, demonstration: bool, provoke: bool, t
             # Follow ordinary physical routes to the side room in the floor-8
             # demo. No subsequent attack can occur, even if an actor obstructs us.
             action = WaitAction(player)
-            if demonstration and seed == 42 and floor_number == 8 and (player.x, player.y) != (24, 17):
+            # Give the guest one turn to leave the dining chair before retreating.
+            if (demonstration and seed == 42 and floor_number == 8
+                    and floor.local_time - started > 100 and (player.x, player.y) != (24, 17)):
                 routes = Routes(player)
                 route = routes.approach((24, 17))
                 path = routes.path((24, 17), route[1]) if route is not None else []

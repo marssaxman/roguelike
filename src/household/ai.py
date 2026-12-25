@@ -10,7 +10,11 @@ from doors import DOOR_OPERATION_TICKS
 import exceptions
 from furnishing import Kind
 import furniture_movement as physical
+from household.alarm import warning_action
 from household.environment import Opportunity, Routes, environment
+from household.flight import (
+    ESCAPE_STEPS, FEAR_WEIGHT, MEMORY_TICKS, RETURN_RADIUS, Threat, distance, perceive, refuges, return_risk,
+)
 from household.motivation import (
     Activity, Capability, Characteristics, ESSENTIAL, EXERCISE_RATE, HUMANOID,
     IDLE_UTILITY, NEED_SCALE, Need, Personality, RULES, TRAVEL_COST, benefit, novelty,
@@ -31,10 +35,12 @@ class Decision:
     relief: float
     exercise: float
     curiosity: float
+    safety: float = 0.
 
     @property
     def score(self) -> float:
-        return self.relief + self.exercise + self.curiosity - TRAVEL_COST * self.travel_ticks / ORDINARY_ACTION_TICKS
+        return (self.relief + self.exercise + self.curiosity + self.safety
+                - TRAVEL_COST * self.travel_ticks / ORDINARY_ACTION_TICKS)
 
 
 class HouseholdWait(WaitAction):
@@ -63,6 +69,8 @@ class HouseholdAI(BaseAI):
         self.decisions: tuple[Decision, ...] = ()
         self.reason = "initializing"
         self.considered_alarm: Alarm | None = None
+        self.escape_from: Position | None = None
+        self.last_sighting: tuple[Position, int] | None = None
 
     def configure(self, characteristics: Characteristics, personality: Personality, rng: Generator) -> None:
         self.characteristics, self.personality = characteristics, personality
@@ -132,6 +140,7 @@ class HouseholdAI(BaseAI):
     def abandon(self, reason: str) -> None:
         self.goal = None
         self.path = []
+        self.escape_from = None
         self.activity_remaining = 0
         self.reason = reason
         self.mode = "idle"
@@ -154,8 +163,15 @@ class HouseholdAI(BaseAI):
         appetite = self.personality.appetites.get(need)
         return benefit(need, self.levels[need] / NEED_SCALE, appetite.weight, relief) if appetite is not None else 0.
 
-    def choose(self) -> None:
+    def threat(self) -> Threat | None:
+        if Capability.FLEE not in self.characteristics.capabilities or self.entity.combat is not None:
+            return None
+        return perceive(self.entity)
+
+    def choose(self, threat: Threat | None = None) -> None:
         floor = self.entity.gamemap
+        if threat is None:
+            threat = self.threat()
         env = environment(floor)
         routes = Routes(self.entity)
         reserved = {actor.ai.goal.position for actor in floor.actors
@@ -172,6 +188,23 @@ class HouseholdAI(BaseAI):
                         candidates.append(Opportunity(Activity.WALK, Capability.WALK, point))
                         break
         best: dict[Activity, Decision] = {}
+        if threat is not None:
+            self.last_sighting = threat.position, self.age
+            danger = threat.danger(self.position)
+            for point, ticks in refuges(routes, reserved):
+                gain = danger - threat.danger(point)
+                if gain <= 0:
+                    continue
+                # Only inspect paths that could beat the current best refuge.
+                upper = FEAR_WEIGHT * gain - TRAVEL_COST * ticks / ORDINARY_ACTION_TICKS
+                if Activity.FLEE in best and upper <= best[Activity.FLEE].score:
+                    continue
+                safety = threat.safety(self.position, routes.path(point, point))
+                if safety > 0:
+                    escape = Opportunity(Activity.FLEE, Capability.FLEE, point)
+                    decision = Decision(escape, point, ticks, 0., 0., 0., safety)
+                    if Activity.FLEE not in best or decision.score > best[Activity.FLEE].score:
+                        best[Activity.FLEE] = decision
         relief_by_activity: dict[tuple[Activity, float], float] = {}
         exercise_by_time: dict[int, float] = {}
         curiosity_by_room: dict[int, float] = {}
@@ -199,15 +232,30 @@ class HouseholdAI(BaseAI):
             if goal.activity is Activity.SEEK and report is not None:
                 if max(abs(goal.position[0] - report.position[0]), abs(goal.position[1] - report.position[1])) <= 2:
                     relief -= 1.5 * intensity
-            decision = Decision(goal, approach, ticks, relief, exercise_by_time[ticks], curiosity_by_room[room])
+            safety = 0.
+            if goal.activity is Activity.SEEK:
+                if threat is not None:
+                    safety = threat.safety(self.position, routes.path(goal.position, approach))
+                    # A distant station offers little immediate help.
+                    relief *= max(0., 1 - ticks / (ESCAPE_STEPS * ORDINARY_ACTION_TICKS))
+                    if safety <= 0:
+                        continue
+            elif threat is not None:
+                safety = -FEAR_WEIGHT * threat.danger(self.position)
+            if threat is None and self.last_sighting is not None:
+                position, seen_at = self.last_sighting
+                if distance(position, self.position) <= RETURN_RADIUS and (self.age - seen_at < MEMORY_TICKS or intensity):
+                    safety = -return_risk(position, routes.path(goal.position, approach))
+            decision = Decision(goal, approach, ticks, relief, exercise_by_time[ticks], curiosity_by_room[room], safety)
             if goal.activity not in best or decision.score > best[goal.activity].score:
                 best[goal.activity] = decision
         self.decisions = tuple(sorted(best.values(), key=lambda candidate: -candidate.score))
         if not self.decisions or self.decisions[0].score <= IDLE_UTILITY:
-            self.abandon("no reachable activity worth the journey")
+            self.abandon("no useful escape" if threat is not None else "no reachable activity worth the journey")
             return
         selected = self.decisions[0]
         self.goal = selected.opportunity
+        self.escape_from = threat.position if threat is not None else None
         self.path = routes.path(self.goal.position, selected.approach)
         self.activity_remaining = RULES[self.goal.activity].duration
         # Allow time for actual openings and household closing preferences,
@@ -216,7 +264,9 @@ class HouseholdAI(BaseAI):
         self.travel_deadline = self.age + 2 * selected.travel_ticks + door_ticks + 1000
         self.reconsider_at = self.age + 500
         self.reason = f"utility {selected.score:.3f}"
-        if self.goal.activity is Activity.SEEK:
+        if threat is not None:
+            self.reason = f"danger from {threat.position}; {self.reason}"
+        elif self.goal.activity is Activity.SEEK:
             self.reason = f"alarm; {self.reason}"
 
     def perform(self) -> int:
@@ -231,8 +281,25 @@ class HouseholdAI(BaseAI):
         if (active and Capability.SEEK in self.characteristics.capabilities
                 and report != self.considered_alarm):
             self.considered_alarm = report
-            if not seeking:
+            if not seeking and self.escape_from is None:
                 self.abandon("alarmed; seeking assistance")
+        threat = self.threat()
+        escaped = self.goal is not None and self.goal.activity is Activity.FLEE and self.position == self.goal.position
+        if escaped:
+            self.abandon("escape complete")
+        if threat is not None:
+            self.last_sighting = threat.position, self.age
+            # Commit to the refuge while the same threat stays put. A new
+            # sighting can invalidate even a journey to a guard station.
+            if self.escape_from != threat.position or not self.path:
+                self.choose(threat)
+        elif self.last_sighting is not None and not active and self.age - self.last_sighting[1] >= MEMORY_TICKS:
+            self.last_sighting = None
+        if threat is None or self.goal is None:
+            warning = warning_action(self.entity)
+            if warning is not None:
+                self.reason = "warning nearby uninformed inhabitants"
+                return self.schedule(warning.execute(), "warning")
         if self.position in (floor.entry_location, floor.exit_location):
             # A player may exchange places on the ground-floor entrance.
             # Clear the arrival cell as soon as an ordinary step is possible.
@@ -253,7 +320,7 @@ class HouseholdAI(BaseAI):
             if not self.goal.valid(floor) or (occupant is not None and occupant is not self.entity
                                              and (door is None or occupant is not door.parent)):
                 self.abandon("destination unavailable")
-            elif self.activity_remaining <= 0:
+            elif self.activity_remaining <= 0 and self.goal.activity is not Activity.FLEE:
                 self.abandon("activity complete")
             elif self.position != self.goal.position and self.age >= self.travel_deadline:
                 self.abandon("journey expired")
@@ -267,20 +334,23 @@ class HouseholdAI(BaseAI):
                     if self.goal == previous:
                         self.activity_remaining = remaining
                         self.reconsider_at = self.age + 500
-        if self.goal is None:
+        if self.goal is None and threat is None:
             self.choose()
+        if escaped:
+            self.reason = f"escape complete; {self.reason}"
         if self.goal is None:
             return self.schedule(HouseholdWait(self.entity).execute(), "idle")
         if self.position != self.goal.position:
             if (step := pending_step(self.entity, self.path)) is not None:
                 origin = self.position
                 try:
-                    duration = self.follow_step(step, path=self.path, close_behind=self.personality.closes_doors and not active)
+                    close = self.personality.closes_doors and not active and self.goal.activity is not Activity.FLEE
+                    duration = self.follow_step(step, path=self.path, close_behind=close)
                 except exceptions.Impossible:
                     self.abandon("route blocked; reconsidering")
                 else:
                     self.observe_room()
-                    mode = "running" if self.goal.activity is Activity.SEEK else "walking"
+                    mode = {Activity.FLEE: "fleeing", Activity.SEEK: "running"}.get(self.goal.activity, "walking")
                     moving = self.position != origin
                     return self.schedule(duration, mode, moving=moving)
             else:
@@ -294,9 +364,12 @@ class HouseholdAI(BaseAI):
         levels = ", ".join(f"{need.value}={value / NEED_SCALE:.2f}" for need, value in self.levels.items())
         target = f"{self.goal.activity.value} at {self.goal.position}" if self.goal is not None else "none"
         scores = "; ".join(f"{d.opportunity.activity.value} {d.opportunity.position}: {d.score:.3f} "
-                           f"(relief {d.relief:.3f}, exercise {d.exercise:.3f}, curiosity {d.curiosity:.3f}, travel {d.travel_ticks})"
+                           f"(relief {d.relief:.3f}, exercise {d.exercise:.3f}, curiosity {d.curiosity:.3f}, "
+                           f"safety {d.safety:.3f}, travel {d.travel_ticks})"
                            for d in self.decisions)
         traits = ", ".join(f"{need.value}={a.growth}×{a.weight:g}" for need, a in self.personality.appetites.items())
+        threat = self.threat()
+        danger = f"{threat.name} at {threat.position} ({threat.danger(self.position):.2f})" if threat else "none"
         return (f"{self.entity.name} — {self.mode}; {levels}; target {target}; {self.reason}; {scores}\n"
                 f"  appetites {traits}; curiosity {self.personality.curiosity:.3f}; "
-                f"closes doors {self.personality.closes_doors}")
+                f"closes doors {self.personality.closes_doors}; danger {danger}")

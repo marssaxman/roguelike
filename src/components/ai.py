@@ -245,7 +245,8 @@ def take_actor_turn(actor: Actor) -> int:
         action = actor.combat.choose_action(ai)
         if actor.combat.investigation is not None:
             mode = "investigating"
-    if action is None:
+    # HouseholdAI compares flight with communication at the same readiness boundary.
+    if action is None and actor.household_controller is None:
         action = warning_action(actor)
         mode = "warning"
     if action is None:
@@ -253,12 +254,7 @@ def take_actor_turn(actor: Actor) -> int:
 
     household = actor.household_controller
     if household is not None:
-        if mode == "warning":
-            # A warning pauses travel or activity, with no activity relief.
-            household.sync()
-            household.reason = "warning nearby uninformed inhabitants"
-        else:
-            household.interrupt(mode)
+        household.interrupt(mode)
     origin = actor.x, actor.y
     try:
         duration = action.execute()

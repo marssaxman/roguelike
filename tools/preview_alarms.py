@@ -98,12 +98,16 @@ def capture(*, orc: bool = False) -> None:
         if orc:
             clock.return_value = 103.
             press(KeySym.UP)
-            assert any(effect is graphics.AlarmEffect.WARNING for _, effect in floor.alarm_effects)
+            # The cellarer flees out of sight before warning the scullion.
+            for _ in range(4):
+                clock.return_value += 1.
+                press(KeySym.PERIOD)
+            assert any(effect is graphics.AlarmEffect.REACTION for _, effect in floor.alarm_effects)
             for ms in range(0, 640, 40):
-                image = frame(103. + ms / 1000)
+                image = frame(107. + ms / 1000)
                 frames.append(image)
                 if ms == 40:
-                    highlights.append(("Third strike and warning, 40 ms", image))
+                    highlights.append(("Scullion hears a warning, 40 ms", image))
         frames.extend([frames[-1]] * 8)
         game.release_textures()
 

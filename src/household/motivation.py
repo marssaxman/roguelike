@@ -23,6 +23,7 @@ class Activity(str, Enum):
     WALK = "strolling"
     WATCH = "standing watch"
     SEEK = "seeking protection"
+    FLEE = "fleeing"
 
 
 class Capability(str, Enum):
@@ -34,6 +35,7 @@ class Capability(str, Enum):
     WALK = "walk"
     WATCH = "stand watch"
     SEEK = "seek protection"
+    FLEE = "flee"
     WARN = "warn"
 
 
@@ -89,12 +91,13 @@ HUMANOID = Characteristics(
      Need.READING: AppetiteDistribution((9, 49), (.6, 1.78), 2/3),
      Need.COMFORT: AppetiteDistribution((8, 9, 32), (.64, .82, 1.68), 2/3),
      Need.EXERCISE: AppetiteDistribution((7, 9, 58), (.48, .63, 1.62))},
-    frozenset({Capability.DINE, Capability.REST, Capability.SLEEP, Capability.READ, Capability.WALK, Capability.WARN, Capability.SEEK}),
+    frozenset({Capability.DINE, Capability.REST, Capability.SLEEP, Capability.READ, Capability.WALK,
+               Capability.WARN, Capability.SEEK, Capability.FLEE}),
     curiosity=(.06, .325), closing_probability=.5,
 )
 GUARD = Characteristics(
     {**HUMANOID.appetites, Need.DUTY: AppetiteDistribution((36, 54), (.96, 1.44))},
-    (HUMANOID.capabilities - {Capability.SEEK}) | {Capability.WATCH},
+    (HUMANOID.capabilities - {Capability.SEEK, Capability.FLEE}) | {Capability.WATCH},
     HUMANOID.curiosity, HUMANOID.closing_probability,
 )
 CAT = Characteristics(
@@ -102,7 +105,7 @@ CAT = Characteristics(
      Need.FATIGUE: AppetiteDistribution((28, 42), (.96, 1.44)),
      Need.COMFORT: AppetiteDistribution((18, 42), (.95, 1.85)),
      Need.EXERCISE: AppetiteDistribution((18, 46), (.65, 1.35))},
-    frozenset({Capability.FEED, Capability.REST, Capability.SLEEP, Capability.WALK}),
+    frozenset({Capability.FEED, Capability.REST, Capability.SLEEP, Capability.WALK, Capability.FLEE}),
     curiosity=(.25, .59), closing_probability=0.,
 )
 ESSENTIAL = (Need.HUNGER, Need.FATIGUE)
@@ -122,6 +125,7 @@ RULES = {
     Activity.WALK: ActivityRule(100, {}),
     Activity.WATCH: ActivityRule(2000, {Need.DUTY: .85}),
     Activity.SEEK: ActivityRule(600, {}),
+    Activity.FLEE: ActivityRule(0, {}),  # The journey itself is the activity.
 }
 NEED_SCALE = 1_000_000
 EXERCISE_RATE = 350

@@ -90,7 +90,8 @@ armored rats lack it.
 Each household humanoid, including a guard, has an independent 50% chance
 of preferring to close doors behind themselves during ordinary travel.
 The preference is sampled once at generation. Alarmed residents, combatants, investigators
-and assistance-seekers leave doors open during urgent travel. A closing
+and assistance-seekers leave doors open during urgent travel. A fleeing
+resident also leaves doors open, even after the alarm expires. A closing
 resident pays the extra action cost. A failed movement or an exchange cannot
 close the doorway on a resident.
 
@@ -201,7 +202,7 @@ engagement while maintaining hostility and can subsequently reacquire the
 player. F9 shows the combat target, last-seen position and ordinary state.
 
 For alarms use `./run.sh --seed 42 --witness-demo 8`. Wait twice, Ctrl-Up to
-attack the Valet, and observe the House guest running to warn the guard.
+attack the Valet, then wait once to see the House guest flee before seeking help.
 The dining-side door starts open. Following the retreat procedure in
 [The Witness](witness.md) closes the side-room door at (26, 20) and allows
 the guard to investigate the original incident without seeing the burglar
