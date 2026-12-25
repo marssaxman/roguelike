@@ -25,8 +25,7 @@ from maze.basemap import BaseMap, Position, Tile
 from maze.towermap import TowerMap
 
 # Dimensions in drawing units, before fitting the whole tower to the screen.
-# A tile's diamond is 2 units wide and 2 * SLOPE high. A larger slope lets
-# us see more of the roofs. A taller story makes the same footprint look steeper.
+# A tile's diamond is 2 units wide and 2 * SLOPE high.
 SLOPE = 0.49
 HEIGHT = 5
 CUT_WALL = 2
@@ -65,47 +64,24 @@ def _prepare_floor(
     return np.pad(np.rot90(cells, rotation), 1), np.pad(np.rot90(marks, rotation), 1)
 
 
-def _entrance_view(levels: Sequence[BaseMap], exterior_door: Position) -> tuple[int, float]:
-    """Choose an entrance-facing view with a clear sightline into the doorway."""
-    ground = levels[0]
+def _entrance_rotation(ground: BaseMap, exterior_door: Position) -> int:
+    """Turn a north-facing entrance toward the viewer. South already faces us."""
     x, y = exterior_door
-    width, height = ground.shape
-    # The outside door is in a north or south wall. Both rotations in each
-    # pair expose that wall, from opposite sides of the approach.
-    north = y == 0 or ground.tiles[x, y - 1] == Tile.VOID
-    outward = -1 if north else 1
-    rotations = (2, 1) if north else (0, 3)
-    steps = np.arange(1, 2 * max(width, height))
-    ys = y + outward * (1 + steps // 2)
-    pitches = []
-    for sideways in (outward, -outward):
-        # A ray from the middle of the door crosses alternating x and y
-        # boundaries every half tile. Find the roofline it has to clear.
-        xs = x + sideways * ((steps + 1) // 2)
-        inside = (xs >= 0) & (xs < width) & (ys >= 0) & (ys < height)
-        roof = HEIGHT * np.count_nonzero(
-            [level.tiles[xs[inside], ys[inside]] != Tile.VOID for level in levels], axis=0
-        )
-        # Aim the sightline through the middle of the opening above its sill.
-        pitch = np.max((roof - 1.8) / steps[inside], initial=SLOPE)
-        pitches.append(float(pitch))
-
-    best = int(np.argmin(pitches))
-    return rotations[best], min(pitches[best], 1.5)
+    return 2 if y == 0 or ground.tiles[x, y - 1] == Tile.VOID else 0
 
 
 @overload
-def _project(x: int, y: int, z: float, slope: float) -> tuple[int, float]: ...
+def _project(x: int, y: int, z: float) -> tuple[int, float]: ...
 
 
 @overload
 def _project(
-    x: NDArray[np.intp], y: NDArray[np.intp], z: float, slope: float,
+    x: NDArray[np.intp], y: NDArray[np.intp], z: float,
 ) -> tuple[NDArray[np.intp], NDArray[np.float64]]: ...
 
 
 def _project(
-    x: int | NDArray[np.intp], y: int | NDArray[np.intp], z: float, slope: float,
+    x: int | NDArray[np.intp], y: int | NDArray[np.intp], z: float,
 ) -> tuple[int | NDArray[np.intp], float | NDArray[np.float64]]:
     """Project a corner. Works on whole arrays for framing and scalars for drawing.
 
@@ -113,12 +89,12 @@ def _project(
     down. Take both steps and the horizontal motion cancels, landing at
     the near tip of the diamond. Height lifts all four corners equally.
     """
-    return x - y, (x + y) * slope - z
+    return x - y, (x + y) * SLOPE - z
 
 
 def _frame(
     floors: Sequence[tuple[NDArray[np.uint8], NDArray[np.uint8]]],
-    cut: int | None, slope: float, width: int, height: int,
+    cut: int | None, width: int, height: int,
 ) -> tuple[float, float, float]:
     """Find one scale and origin for the entire visible stack."""
     bounds = []
@@ -126,12 +102,12 @@ def _frame(
         x, y = np.nonzero(grid)
         if not len(x):
             continue
-        u, base = _project(x, y, story * HEIGHT, slope)
+        u, base = _project(x, y, story * HEIGHT)
         rise = np.where(grid[x, y] == WALL, CUT_WALL, CUT_FLOOR) if story + 1 == cut else HEIGHT
 
         # The back corner is highest. Allow one unit on either side and
         # space below the base for the front corner.
-        bounds.append((u.min() - 1, u.max() + 1, (base - rise).min(), base.max() + 2 * slope))
+        bounds.append((u.min() - 1, u.max() + 1, (base - rise).min(), base.max() + 2 * SLOPE))
 
     if not bounds:
         raise ValueError("Empty tower")
@@ -150,7 +126,7 @@ def _frame(
 
 def _draw_face(
     draw: ImageDraw.ImageDraw, point: Callable[[float, float], tuple[int, int]],
-    u: float, v: float, slope: float, side: int, rise: float,
+    u: float, v: float, side: int, rise: float,
     along_wall: int, entrance: bool, opened: bool,
 ) -> None:
     """Paint one tile-wide facade from the roofline down.
@@ -160,8 +136,8 @@ def _draw_face(
     run uphill toward their respective side corners. A strip of wall is
     just that sloping edge copied twice at different vertical offsets.
     """
-    front_y = v + 2 * slope
-    side_y = v + slope
+    front_y = v + 2 * SLOPE
+    side_y = v + SLOPE
 
     def band(start: float, stop: float, color: str) -> None:
         # Offsets are measured DOWN from the roof, in the same units as HEIGHT.
@@ -197,7 +173,7 @@ def _draw_face(
                 (1 - inset, rise),
             )
             draw.polygon([
-                point(u + side * along, front_y - along * slope + down)
+                point(u + side * along, front_y - along * SLOPE + down)
                 for along, down in outline
             ], color)
     elif along_wall % WINDOW_SPACING == WINDOW_OFFSET:
@@ -231,9 +207,8 @@ def render_tower(
     if any(level.tiles.shape != shape for level in maps):
         raise ValueError("Floors must share one coordinate system")
 
-    slope = SLOPE
     if rotation is None:
-        rotation, slope = _entrance_view(maps, tower.exterior_door)
+        rotation = _entrance_rotation(ground, tower.exterior_door)
 
     # A one-based cut doubles as the number of floors to keep.
     floors = [
@@ -241,7 +216,7 @@ def render_tower(
         for story, level in enumerate(maps[:cut])
     ]
     canvas = (width * samples, height * samples)
-    scale, origin_x, origin_y = _frame(floors, cut, slope, *canvas)
+    scale, origin_x, origin_y = _frame(floors, cut, *canvas)
     if background is None:
         image = Image.new("RGBA", canvas)
     else:
@@ -266,7 +241,7 @@ def render_tower(
             rise: float = HEIGHT
             if opened:
                 rise = CUT_WALL if tile == WALL else CUT_FLOOR
-            u, base = _project(x, y, story * HEIGHT, slope)
+            u, base = _project(x, y, story * HEIGHT)
             v = base - rise
 
             # On the left face y is constant, so count windows along x.
@@ -288,12 +263,12 @@ def render_tower(
                 if neighbor and not exposed_wall:
                     continue
                 entrance = mark == EXTERIOR_DOOR
-                _draw_face(draw, point, u, v, slope, side, rise, along_wall, entrance, opened)
+                _draw_face(draw, point, u, v, side, rise, along_wall, entrance, opened)
 
             if opened:
                 color = CUT_COLORS[tile]
                 if mark in (ENTRY, EXIT):
-                    markers.append((*point(u, v + slope), mark))
+                    markers.append((*point(u, v + SLOPE), mark))
             elif above is not None and (above[x, y + 1] or above[x - 1, y]):
                 # A narrow patch of darker roof where the next story rises
                 # helps separate terraces. Two neighbor tests fake the shade.
@@ -303,9 +278,9 @@ def render_tower(
 
             draw.polygon([
                 point(u, v),
-                point(u + 1, v + slope),
-                point(u, v + 2 * slope),
-                point(u - 1, v + slope),
+                point(u + 1, v + SLOPE),
+                point(u, v + 2 * SLOPE),
+                point(u - 1, v + SLOPE),
             ], color)
 
     # Draw these last so that a nearby wall can't hide a stair marker.

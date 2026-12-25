@@ -100,3 +100,20 @@ class OpeningScreenTests(TestCase):
         self.assertEqual(overlay.shape, (144, 192, 4))
         self.assertEqual(overlay[0, 0, 3], 0)
         self.assertTrue((overlay[..., 3] == 255).any())
+
+    def test_recessed_entrance_keeps_fixed_projection(self) -> None:
+        # Both wings extend past the entrance, with the west wing reaching farther.
+        tiles = np.full((9, 9), Tile.VOID, dtype=object)
+        tiles[1:8, 3:8] = Tile.WALL
+        tiles[1:3, :3] = Tile.WALL
+        tiles[6:8, 1:3] = Tile.WALL
+        tiles[2:7, 4:7] = Tile.FLOOR
+        ground = BaseMap(tiles, [], [])
+        ground.entry = (4, 4)
+        tower = TowerMap([ground], (4, 3))
+
+        for size, cut in (((240, 144), None), ((144, 240), 1)):
+            with self.subTest(size=size, cut=cut):
+                portrait = render_tower(tower, size, cut=cut)
+                expected = render_tower(tower, size, cut=cut, rotation=2)
+                np.testing.assert_array_equal(portrait, expected)
