@@ -1,0 +1,40 @@
+         216723 function calls (213544 primitive calls) in 0.217 seconds
+
+   Ordered by: cumulative time
+   List reduced from 204 to 32 due to restriction <32>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      149    0.004    0.000    0.222    0.001 selective.py:296(reflow)
+       49    0.020    0.000    0.112    0.002 selective.py:212(rank)
+     1558    0.028    0.000    0.058    0.000 layout.py:120(value)
+15130/12754    0.012    0.000    0.043    0.000 {built-in method builtins.sum}
+       55    0.003    0.000    0.037    0.001 assessment.py:97(assess_activities)
+       55    0.001    0.000    0.032    0.001 assessment.py:47(assess_room_affordances)
+    26860    0.015    0.000    0.018    0.000 layout.py:135(<genexpr>)
+       85    0.002    0.000    0.015    0.000 selective.py:183(trial)
+       55    0.000    0.000    0.015    0.000 assessment.py:37(room_uses)
+       55    0.000    0.000    0.015    0.000 assessment.py:42(<dictcomp>)
+      328    0.002    0.000    0.015    0.000 assessment.py:23(ordinary_use)
+      355    0.001    0.000    0.014    0.000 layout.py:163(item)
+       49    0.002    0.000    0.013    0.000 geometry.py:169(__init__)
+      125    0.005    0.000    0.013    0.000 selective.py:112(diagnose)
+     3932    0.004    0.000    0.011    0.000 {built-in method builtins.any}
+     1846    0.006    0.000    0.009    0.000 layout.py:79(edge_masks)
+      181    0.007    0.000    0.009    0.000 catalogue.py:144(_influence)
+       55    0.001    0.000    0.009    0.000 circulation.py:59(ordinary_network)
+      160    0.005    0.000    0.009    0.000 layout.py:92(__init__)
+       55    0.008    0.000    0.008    0.000 model.py:92(_walk)
+       83    0.001    0.000    0.008    0.000 connectivity.py:16(__init__)
+      236    0.000    0.000    0.008    0.000 selective.py:344(<genexpr>)
+      604    0.001    0.000    0.007    0.000 circulation.py:46(critical)
+      230    0.000    0.000    0.007    0.000 selective.py:333(<genexpr>)
+     1294    0.006    0.000    0.006    0.000 selective.py:170(moved_seats)
+      535    0.006    0.000    0.006    0.000 connectivity.py:33(component)
+       85    0.002    0.000    0.006    0.000 geometry.py:228(inspect)
+  471/303    0.001    0.000    0.006    0.000 functools.py:961(__get__)
+       55    0.001    0.000    0.005    0.000 activities.py:56(collect_affordances)
+      328    0.002    0.000    0.005    0.000 use.py:27(ordinary_availability)
+    36269    0.005    0.000    0.005    0.000 {method 'bit_count' of 'int' objects}
+      882    0.005    0.000    0.005    0.000 connectivity.py:23(encode)
+
+

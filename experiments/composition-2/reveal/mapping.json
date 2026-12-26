@@ -1,0 +1,1855 @@
+{
+  "rooms": {
+    "R6-9ADDC0": {
+      "seed": 257,
+      "level": 1,
+      "room": 4,
+      "stage": "primary",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        0,
+        4,
+        9,
+        13
+      ]
+    },
+    "R6-FD6066": {
+      "seed": 42,
+      "level": 1,
+      "room": 25,
+      "stage": "primary",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        44,
+        20,
+        5,
+        9
+      ]
+    },
+    "R6-7E7D79": {
+      "seed": 701,
+      "level": 1,
+      "room": 35,
+      "stage": "primary",
+      "order": [
+        "D",
+        "E",
+        "A"
+      ],
+      "crop": [
+        0,
+        36,
+        5,
+        9
+      ]
+    },
+    "R6-BC682E": {
+      "seed": 131,
+      "level": 1,
+      "room": 8,
+      "stage": "primary",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        4,
+        8,
+        13,
+        5
+      ]
+    },
+    "R6-1F5B47": {
+      "seed": 42,
+      "level": 2,
+      "room": 12,
+      "stage": "primary",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        40,
+        8,
+        5,
+        9
+      ]
+    },
+    "R6-2309D6": {
+      "seed": 83,
+      "level": 6,
+      "room": 12,
+      "stage": "primary",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        4,
+        24,
+        13,
+        9
+      ]
+    },
+    "R6-CE3178": {
+      "seed": 42,
+      "level": 5,
+      "room": 26,
+      "stage": "primary",
+      "order": [
+        "D",
+        "E",
+        "A"
+      ],
+      "crop": [
+        36,
+        44,
+        13,
+        5
+      ]
+    },
+    "R6-9AF637": {
+      "seed": 131,
+      "level": 2,
+      "room": 27,
+      "stage": "primary",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        8,
+        28,
+        9,
+        13
+      ]
+    },
+    "R6-85BD7E": {
+      "seed": 83,
+      "level": 2,
+      "room": 22,
+      "stage": "primary",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        16,
+        24,
+        5,
+        5
+      ]
+    },
+    "R6-0A138C": {
+      "seed": 42,
+      "level": 5,
+      "room": 9,
+      "stage": "primary",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        12,
+        12,
+        13,
+        13
+      ]
+    },
+    "R6-940D02": {
+      "seed": 17,
+      "level": 8,
+      "room": 6,
+      "stage": "primary",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        12,
+        28,
+        9,
+        13
+      ]
+    },
+    "R6-7A6BB8": {
+      "seed": 257,
+      "level": 6,
+      "room": 4,
+      "stage": "primary",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        32,
+        8,
+        5,
+        9
+      ]
+    },
+    "R6-D80A3A": {
+      "seed": 257,
+      "level": 4,
+      "room": 25,
+      "stage": "primary",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        32,
+        28,
+        9,
+        9
+      ]
+    },
+    "R6-871DC1": {
+      "seed": 17,
+      "level": 1,
+      "room": 6,
+      "stage": "primary",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        4,
+        4,
+        13,
+        13
+      ]
+    },
+    "R6-BABF08": {
+      "seed": 83,
+      "level": 1,
+      "room": 31,
+      "stage": "primary",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        36,
+        28,
+        13,
+        13
+      ]
+    },
+    "R6-19E27C": {
+      "seed": 6,
+      "level": 3,
+      "room": 29,
+      "stage": "primary",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        20,
+        40,
+        13,
+        9
+      ]
+    },
+    "R6-6B9971": {
+      "seed": 257,
+      "level": 4,
+      "room": 10,
+      "stage": "primary",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        4,
+        12,
+        13,
+        13
+      ]
+    },
+    "R6-37A6C3": {
+      "seed": 83,
+      "level": 2,
+      "room": 28,
+      "stage": "primary",
+      "order": [
+        "D",
+        "E",
+        "A"
+      ],
+      "crop": [
+        16,
+        28,
+        9,
+        13
+      ]
+    },
+    "R6-486751": {
+      "seed": 20261220,
+      "level": 1,
+      "room": 17,
+      "stage": "primary",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        12,
+        16,
+        9,
+        9
+      ]
+    },
+    "R6-AD08ED": {
+      "seed": 257,
+      "level": 2,
+      "room": 19,
+      "stage": "primary",
+      "order": [
+        "D",
+        "E",
+        "A"
+      ],
+      "crop": [
+        20,
+        20,
+        13,
+        13
+      ]
+    },
+    "R6-5E72DA": {
+      "seed": 53,
+      "level": 6,
+      "room": 22,
+      "stage": "primary",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        24,
+        36,
+        5,
+        13
+      ]
+    },
+    "R6-1EC041": {
+      "seed": 131,
+      "level": 1,
+      "room": 15,
+      "stage": "primary",
+      "order": [
+        "D",
+        "E",
+        "A"
+      ],
+      "crop": [
+        8,
+        12,
+        9,
+        13
+      ]
+    },
+    "R6-4DE376": {
+      "seed": 83,
+      "level": 1,
+      "room": 3,
+      "stage": "primary",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        12,
+        0,
+        13,
+        5
+      ]
+    },
+    "R6-B93849": {
+      "seed": 109,
+      "level": 1,
+      "room": 24,
+      "stage": "primary",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        16,
+        20,
+        9,
+        13
+      ]
+    },
+    "R6-5F339E": {
+      "seed": 109,
+      "level": 2,
+      "room": 3,
+      "stage": "primary",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        32,
+        0,
+        9,
+        9
+      ]
+    },
+    "R6-54EE43": {
+      "seed": 83,
+      "level": 1,
+      "room": 22,
+      "stage": "primary",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        12,
+        24,
+        9,
+        9
+      ]
+    },
+    "R6-E6A884": {
+      "seed": 42,
+      "level": 2,
+      "room": 24,
+      "stage": "primary",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        20,
+        20,
+        13,
+        13
+      ]
+    },
+    "R6-3A4F6E": {
+      "seed": 17,
+      "level": 4,
+      "room": 27,
+      "stage": "primary",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        20,
+        36,
+        13,
+        13
+      ]
+    }
+  },
+  "floors": {
+    "F6-DF9B4C": {
+      "seed": 131,
+      "level": 4,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F6-8C825D": {
+      "seed": 6,
+      "level": 1,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F6-011844": {
+      "seed": 257,
+      "level": 9,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F6-7B19C0": {
+      "seed": 42,
+      "level": 8,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "D",
+        "E",
+        "A"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F6-B7F67E": {
+      "seed": 53,
+      "level": 1,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F6-AC0E6F": {
+      "seed": 83,
+      "level": 6,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F6-FE1754": {
+      "seed": 109,
+      "level": 3,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "F6-007380": {
+      "seed": 17,
+      "level": 5,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    }
+  },
+  "stress": {
+    "S6-10488B": {
+      "stress": "Narrow bedroom",
+      "index": 3,
+      "seed": 590,
+      "stage": "stress",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        2,
+        2,
+        6,
+        9
+      ]
+    },
+    "S6-FCC7BC": {
+      "stress": "Compact dining",
+      "index": 4,
+      "seed": 605,
+      "stage": "stress",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        9,
+        9
+      ]
+    },
+    "S6-280497": {
+      "stress": "Recess",
+      "index": 8,
+      "seed": 268,
+      "stage": "stress",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        15,
+        12
+      ]
+    },
+    "S6-A26B0F": {
+      "stress": "Great hall",
+      "index": 6,
+      "seed": 806,
+      "stage": "stress",
+      "order": [
+        "D",
+        "E",
+        "A"
+      ],
+      "crop": [
+        2,
+        2,
+        21,
+        17
+      ]
+    },
+    "S6-C36850": {
+      "stress": "Competing dining sets",
+      "index": 20,
+      "seed": 351,
+      "stage": "stress",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        17,
+        13
+      ]
+    },
+    "S6-279FF5": {
+      "stress": "Narrow dining",
+      "index": 1,
+      "seed": 29,
+      "stage": "stress",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        5,
+        9
+      ]
+    },
+    "S6-57A53F": {
+      "stress": "Long gallery",
+      "index": 2,
+      "seed": 336,
+      "stage": "stress",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        5,
+        17
+      ]
+    },
+    "S6-743516": {
+      "stress": "Sparse hall",
+      "index": 22,
+      "seed": 218,
+      "stage": "stress",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        23,
+        19
+      ]
+    },
+    "S6-3E97C8": {
+      "stress": "Limited choices",
+      "index": 0,
+      "seed": 91,
+      "stage": "stress",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        2,
+        2,
+        5,
+        5
+      ]
+    },
+    "S6-87246E": {
+      "stress": "L-shaped parlor",
+      "index": 7,
+      "seed": 603,
+      "stage": "stress",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        16,
+        15
+      ]
+    },
+    "S6-A039E4": {
+      "stress": "Pillar",
+      "index": 9,
+      "seed": 217,
+      "stage": "stress",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        15,
+        13
+      ]
+    },
+    "S6-C5BBCD": {
+      "stress": "Kitchen and dining",
+      "index": 17,
+      "seed": 305,
+      "stage": "stress",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        13,
+        15
+      ]
+    },
+    "S6-750B89": {
+      "stress": "Study and lounge",
+      "index": 15,
+      "seed": 198,
+      "stage": "stress",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        15,
+        13
+      ]
+    },
+    "S6-5C36F9": {
+      "stress": "Clustered doors",
+      "index": 12,
+      "seed": 771,
+      "stage": "stress",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        2,
+        2,
+        17,
+        11
+      ]
+    },
+    "S6-038F6B": {
+      "stress": "Crowded end",
+      "index": 19,
+      "seed": 248,
+      "stage": "stress",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        2,
+        2,
+        19,
+        13
+      ]
+    },
+    "S6-5C07D3": {
+      "stress": "Room for two tables",
+      "index": 18,
+      "seed": 467,
+      "stage": "stress",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        17,
+        13
+      ]
+    },
+    "S6-3CBDAD": {
+      "stress": "Six openings",
+      "index": 11,
+      "seed": 732,
+      "stage": "stress",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        2,
+        2,
+        15,
+        13
+      ]
+    },
+    "S6-47F559": {
+      "stress": "Banquet",
+      "index": 13,
+      "seed": 184,
+      "stage": "stress",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        17,
+        15
+      ]
+    },
+    "S6-F0499F": {
+      "stress": "Two bays",
+      "index": 10,
+      "seed": 508,
+      "stage": "stress",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        2,
+        2,
+        15,
+        11
+      ]
+    },
+    "S6-9BFB8D": {
+      "stress": "Narrow workroom",
+      "index": 5,
+      "seed": 433,
+      "stage": "stress",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        2,
+        2,
+        9,
+        13
+      ]
+    },
+    "S6-18EDE0": {
+      "stress": "Dormitory",
+      "index": 14,
+      "seed": 408,
+      "stage": "stress",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        17,
+        13
+      ]
+    },
+    "S6-BA4BEA": {
+      "stress": "Library",
+      "index": 16,
+      "seed": 902,
+      "stage": "stress",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        15,
+        13
+      ]
+    },
+    "S6-1A103D": {
+      "stress": "Sleeping and writing",
+      "index": 21,
+      "seed": 421,
+      "stage": "stress",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        2,
+        2,
+        15,
+        13
+      ]
+    }
+  },
+  "inventory": {
+    "I6-345F05": {
+      "seed": 109,
+      "level": 7,
+      "room": 7,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        8,
+        20,
+        9,
+        13
+      ]
+    },
+    "I6-ACDC34": {
+      "seed": 131,
+      "level": 4,
+      "room": 18,
+      "stage": "fixed",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        0,
+        20,
+        9,
+        13
+      ]
+    },
+    "I6-B7CAF5": {
+      "seed": 83,
+      "level": 2,
+      "room": 18,
+      "stage": "fixed",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        36,
+        12,
+        9,
+        13
+      ]
+    },
+    "I6-88FB98": {
+      "seed": 109,
+      "level": 4,
+      "room": 7,
+      "stage": "fixed",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        24,
+        4,
+        9,
+        13
+      ]
+    },
+    "I6-B293A3": {
+      "seed": 42,
+      "level": 6,
+      "room": 9,
+      "stage": "fixed",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        32,
+        12,
+        9,
+        13
+      ]
+    },
+    "I6-857C63": {
+      "seed": 17,
+      "level": 3,
+      "room": 25,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        20,
+        32,
+        13,
+        5
+      ]
+    },
+    "I6-EF0663": {
+      "seed": 17,
+      "level": 2,
+      "room": 5,
+      "stage": "fixed",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        20,
+        8,
+        13,
+        9
+      ]
+    },
+    "I6-B0C6AA": {
+      "seed": 17,
+      "level": 3,
+      "room": 16,
+      "stage": "fixed",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        0,
+        24,
+        9,
+        9
+      ]
+    },
+    "I6-481DAD": {
+      "seed": 257,
+      "level": 4,
+      "room": 10,
+      "stage": "fixed",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        4,
+        12,
+        13,
+        13
+      ]
+    },
+    "I6-E81DAC": {
+      "seed": 109,
+      "level": 8,
+      "room": 7,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "E",
+        "A"
+      ],
+      "crop": [
+        12,
+        20,
+        13,
+        13
+      ]
+    },
+    "I6-4470B8": {
+      "seed": 42,
+      "level": 2,
+      "room": 14,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        0,
+        12,
+        9,
+        13
+      ]
+    },
+    "I6-E7BACF": {
+      "seed": 17,
+      "level": 1,
+      "room": 27,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        28,
+        32,
+        13,
+        9
+      ]
+    },
+    "I6-CB701D": {
+      "seed": 83,
+      "level": 3,
+      "room": 20,
+      "stage": "fixed",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        8,
+        24,
+        9,
+        9
+      ]
+    },
+    "I6-347536": {
+      "seed": 83,
+      "level": 3,
+      "room": 23,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        28,
+        20,
+        13,
+        13
+      ]
+    },
+    "I6-D5E481": {
+      "seed": 53,
+      "level": 4,
+      "room": 12,
+      "stage": "fixed",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        0,
+        12,
+        5,
+        13
+      ]
+    },
+    "I6-78502B": {
+      "seed": 42,
+      "level": 8,
+      "room": 6,
+      "stage": "fixed",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        20,
+        20,
+        9,
+        13
+      ]
+    },
+    "I6-F28D21": {
+      "seed": 131,
+      "level": 4,
+      "room": 6,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        0,
+        8,
+        9,
+        9
+      ]
+    },
+    "I6-B933FA": {
+      "seed": 257,
+      "level": 3,
+      "room": 15,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        20,
+        20,
+        9,
+        9
+      ]
+    },
+    "I6-58DE47": {
+      "seed": 6,
+      "level": 1,
+      "room": 34,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        36,
+        40,
+        9,
+        5
+      ]
+    },
+    "I6-E87F16": {
+      "seed": 131,
+      "level": 7,
+      "room": 5,
+      "stage": "fixed",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        20,
+        16,
+        13,
+        9
+      ]
+    },
+    "I6-A81E6F": {
+      "seed": 131,
+      "level": 3,
+      "room": 3,
+      "stage": "fixed",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        20,
+        0,
+        13,
+        9
+      ]
+    },
+    "I6-51BDAA": {
+      "seed": 701,
+      "level": 6,
+      "room": 12,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        20,
+        16,
+        13,
+        9
+      ]
+    },
+    "I6-C364C6": {
+      "seed": 701,
+      "level": 3,
+      "room": 26,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        24,
+        32,
+        9,
+        5
+      ]
+    },
+    "I6-7E4620": {
+      "seed": 83,
+      "level": 6,
+      "room": 15,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        28,
+        20,
+        9,
+        13
+      ]
+    }
+  },
+  "interventions": {
+    "X6-5DFC4A": {
+      "seed": 20261220,
+      "level": 5,
+      "room": 11,
+      "stage": "fixed",
+      "selection": "contact removed",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        20,
+        16,
+        9,
+        9
+      ]
+    },
+    "X6-6C97AB": {
+      "seed": 109,
+      "level": 7,
+      "room": 1,
+      "stage": "fixed",
+      "selection": "contact removed",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        12,
+        4,
+        9,
+        9
+      ]
+    },
+    "X6-A8C02D": {
+      "seed": 131,
+      "level": 6,
+      "room": 24,
+      "stage": "fixed",
+      "selection": "frontage gained",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        20,
+        36,
+        13,
+        9
+      ]
+    },
+    "X6-B34702": {
+      "seed": 131,
+      "level": 4,
+      "room": 15,
+      "stage": "fixed",
+      "selection": "frontage gained",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        20,
+        12,
+        9,
+        13
+      ]
+    },
+    "X6-76B577": {
+      "seed": 53,
+      "level": 3,
+      "room": 13,
+      "stage": "fixed",
+      "selection": "frontage gained",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        0,
+        12,
+        9,
+        9
+      ]
+    },
+    "X6-451729": {
+      "seed": 53,
+      "level": 8,
+      "room": 3,
+      "stage": "fixed",
+      "selection": "unrepaired",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        4,
+        12,
+        13,
+        9
+      ]
+    },
+    "X6-44C961": {
+      "seed": 53,
+      "level": 5,
+      "room": 10,
+      "stage": "fixed",
+      "selection": "contact removed",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        0,
+        12,
+        9,
+        13
+      ]
+    },
+    "X6-5231FB": {
+      "seed": 42,
+      "level": 2,
+      "room": 24,
+      "stage": "fixed",
+      "selection": "contact removed",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        20,
+        20,
+        13,
+        13
+      ]
+    },
+    "X6-69BC63": {
+      "seed": 257,
+      "level": 9,
+      "room": 2,
+      "stage": "fixed",
+      "selection": "frontage gained",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        24,
+        12,
+        9,
+        13
+      ]
+    },
+    "X6-8DAB3A": {
+      "seed": 20261220,
+      "level": 4,
+      "room": 13,
+      "stage": "fixed",
+      "selection": "unrepaired",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        4,
+        12,
+        13,
+        13
+      ]
+    },
+    "X6-AC9880": {
+      "seed": 20261220,
+      "level": 5,
+      "room": 18,
+      "stage": "fixed",
+      "selection": "possible regression",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        12,
+        28,
+        9,
+        13
+      ]
+    },
+    "X6-9544C3": {
+      "seed": 257,
+      "level": 9,
+      "room": 1,
+      "stage": "fixed",
+      "selection": "unrepaired",
+      "order": [
+        "A",
+        "D",
+        "E"
+      ],
+      "crop": [
+        16,
+        12,
+        9,
+        13
+      ]
+    },
+    "X6-D41DDA": {
+      "seed": 109,
+      "level": 4,
+      "room": 25,
+      "stage": "fixed",
+      "selection": "contact removed",
+      "order": [
+        "D",
+        "E",
+        "A"
+      ],
+      "crop": [
+        36,
+        28,
+        13,
+        13
+      ]
+    },
+    "X6-475A4B": {
+      "seed": 257,
+      "level": 5,
+      "room": 20,
+      "stage": "fixed",
+      "selection": "possible regression",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        20,
+        28,
+        13,
+        9
+      ]
+    },
+    "X6-4F1884": {
+      "seed": 83,
+      "level": 2,
+      "room": 15,
+      "stage": "fixed",
+      "selection": "contact removed",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        12,
+        12,
+        9,
+        13
+      ]
+    },
+    "X6-F224FD": {
+      "seed": 6,
+      "level": 5,
+      "room": 10,
+      "stage": "fixed",
+      "selection": "missed opportunity",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        36,
+        20,
+        13,
+        9
+      ]
+    },
+    "X6-E67CDF": {
+      "seed": 131,
+      "level": 1,
+      "room": 4,
+      "stage": "fixed",
+      "selection": "missed opportunity",
+      "order": [
+        "D",
+        "A",
+        "E"
+      ],
+      "crop": [
+        28,
+        0,
+        13,
+        9
+      ]
+    },
+    "X6-B55776": {
+      "seed": 42,
+      "level": 2,
+      "room": 10,
+      "stage": "fixed",
+      "selection": "missed opportunity",
+      "order": [
+        "D",
+        "E",
+        "A"
+      ],
+      "crop": [
+        20,
+        4,
+        9,
+        13
+      ]
+    },
+    "X6-56C38C": {
+      "seed": 53,
+      "level": 2,
+      "room": 10,
+      "stage": "fixed",
+      "selection": "possible regression",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        20,
+        4,
+        13,
+        9
+      ]
+    },
+    "X6-2B0947": {
+      "seed": 6,
+      "level": 6,
+      "room": 9,
+      "stage": "fixed",
+      "selection": "missed opportunity",
+      "order": [
+        "E",
+        "A",
+        "D"
+      ],
+      "crop": [
+        12,
+        28,
+        13,
+        9
+      ]
+    },
+    "X6-B4CE45": {
+      "seed": 131,
+      "level": 2,
+      "room": 14,
+      "stage": "fixed",
+      "selection": "unrepaired",
+      "order": [
+        "D",
+        "E",
+        "A"
+      ],
+      "crop": [
+        8,
+        12,
+        9,
+        13
+      ]
+    },
+    "X6-D43C30": {
+      "seed": 17,
+      "level": 3,
+      "room": 20,
+      "stage": "fixed",
+      "selection": "possible regression",
+      "order": [
+        "D",
+        "E",
+        "A"
+      ],
+      "crop": [
+        32,
+        24,
+        9,
+        9
+      ]
+    },
+    "X6-866C9E": {
+      "seed": 42,
+      "level": 2,
+      "room": 25,
+      "stage": "fixed",
+      "selection": "possible regression",
+      "order": [
+        "A",
+        "E",
+        "D"
+      ],
+      "crop": [
+        32,
+        20,
+        9,
+        9
+      ]
+    },
+    "X6-F509AD": {
+      "seed": 17,
+      "level": 1,
+      "room": 12,
+      "stage": "fixed",
+      "selection": "frontage gained",
+      "order": [
+        "E",
+        "D",
+        "A"
+      ],
+      "crop": [
+        8,
+        16,
+        9,
+        9
+      ]
+    }
+  }
+}

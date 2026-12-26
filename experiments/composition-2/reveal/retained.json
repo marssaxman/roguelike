@@ -1,0 +1,25 @@
+{
+  "source": {
+    "seed": 53,
+    "level": 8,
+    "room": 3,
+    "stage": "fixed"
+  },
+  "flags": {
+    "5": [
+      "frontage",
+      "imbalance",
+      "seat access"
+    ]
+  },
+  "visited": [
+    5
+  ],
+  "veto": {
+    "new contact": 6,
+    "seat mask": 5,
+    "seat exit": 3,
+    "BLOCKS_ACCESS": 2
+  },
+  "moves": []
+}

@@ -1,0 +1,235 @@
+{
+  "counts": {
+    "floors": 544,
+    "primary_A": 2098,
+    "archive_A": 2098,
+    "primary_D": 2098,
+    "archive_D": 2098,
+    "D_steps": 2698,
+    "primary_E": 2098,
+    "E_steps": 681,
+    "primary_fixed": 2098,
+    "archive_fixed": 2098,
+    "fixed_steps": 1991,
+    "held_A": 685,
+    "held_D": 685,
+    "held_E": 685,
+    "replication_A": 444,
+    "replication_D": 444,
+    "replication_E": 444
+  },
+  "unreachable": [
+    {
+      "activity": "eating",
+      "room": 3,
+      "target": [
+        26,
+        25
+      ],
+      "valid": true,
+      "exit": [
+        27,
+        25
+      ],
+      "approaches": [
+        [
+          [
+            25,
+            25
+          ],
+          false,
+          2147483647
+        ],
+        [
+          [
+            26,
+            26
+          ],
+          false,
+          2147483647
+        ],
+        [
+          [
+            27,
+            25
+          ],
+          true,
+          2147483647
+        ]
+      ],
+      "stage": "primary",
+      "seed": 109,
+      "mode": "A",
+      "level": 9,
+      "variant": 0
+    },
+    {
+      "activity": "eating",
+      "room": 3,
+      "target": [
+        26,
+        25
+      ],
+      "valid": true,
+      "exit": [
+        27,
+        25
+      ],
+      "approaches": [
+        [
+          [
+            25,
+            25
+          ],
+          false,
+          2147483647
+        ],
+        [
+          [
+            26,
+            26
+          ],
+          false,
+          2147483647
+        ],
+        [
+          [
+            27,
+            25
+          ],
+          true,
+          2147483647
+        ]
+      ],
+      "stage": "primary",
+      "seed": 109,
+      "mode": "A",
+      "level": 9,
+      "variant": 0
+    },
+    {
+      "activity": "resting",
+      "room": 3,
+      "target": [
+        26,
+        25
+      ],
+      "valid": true,
+      "exit": [
+        27,
+        25
+      ],
+      "approaches": [
+        [
+          [
+            25,
+            25
+          ],
+          false,
+          2147483647
+        ],
+        [
+          [
+            26,
+            26
+          ],
+          false,
+          2147483647
+        ],
+        [
+          [
+            27,
+            25
+          ],
+          true,
+          2147483647
+        ]
+      ],
+      "stage": "primary",
+      "seed": 109,
+      "mode": "A",
+      "level": 9,
+      "variant": 0
+    }
+  ],
+  "replays": 513,
+  "images": {
+    "rooms": 84,
+    "floors": 24,
+    "stress": 69,
+    "inventory": 72,
+    "interventions": 72
+  },
+  "hashes": {
+    "allocations.json.gz": "76a38f9f2648f22c78414dd0da5a9c400c9b979a2d5842fad1e3544229a4a0a7",
+    "fixed-109-D.json.gz": "54598469ef256b941660bbb30dbe29458b7073a1646940bfacc68d7227c04df0",
+    "fixed-131-D.json.gz": "dd902d8337ecfb6b1e511545d9ed0f6802a076f65d735e80c07a1d4612d7347b",
+    "fixed-17-D.json.gz": "5e5ed490c909f71b80670a5d90d5efa48c5bccb6cc3eb6c02957c50e7ea85c42",
+    "fixed-20261220-D.json.gz": "9c018200f9053a7d85bf4cafe10b7059ffaf317c84bc3947245ba099888b1a18",
+    "fixed-257-D.json.gz": "a74c7cc05660b2316273af6b50cd8abbf9af5c50c15c153913408b62d2c3be9f",
+    "fixed-42-D.json.gz": "2c7ea3c94f6d0d2c94a200418f099dc3d81d9d6329b4c962297570310c083adb",
+    "fixed-53-D.json.gz": "1c56ed87c5b4f16fef305b65e8260e437cc7511a89d447991f32d390ea5feb28",
+    "fixed-6-D.json.gz": "76bfff7c7fcbb9ea21ad616f720c6afe75f44325df72e060204ef80f1e55db3a",
+    "fixed-701-D.json.gz": "4ba689480b7fbdc0373fa0166f006133f75d9d693cdb2f340b2a1da7115ba33a",
+    "fixed-83-D.json.gz": "a62bd58f3493df3355738fbea85e07668fac91f1932bdcf58c79c89a38ef0d0a",
+    "held-1415-A.json.gz": "70902be75e94136b0c5d3d23ded22d9504d20c7300cc25ca0fe06dd500b90437",
+    "held-1415-D.json.gz": "4bf0a8774663d74936cfc8e530e894d4e57315e20ce22dbaf6b37a0c2452430d",
+    "held-1415-E.json.gz": "4c0bd35e84ed561a26f51c714f6bcc70f27041f3eef4bf04ad8fb53d2d66fc4d",
+    "held-314-A.json.gz": "5293959d156a291c3c4083ef0427450a7e210807fae8f3b388fd5f539dd54f86",
+    "held-314-D.json.gz": "659f9ad096433dd32304f4658a19b432bb7e72fc1a0364383e9bf47328901319",
+    "held-314-E.json.gz": "2b57fd6a2ecb2d0f607e6f01c622f84a2b8119f992b7809c17e4ba0a8a2c8549",
+    "held-918-A.json.gz": "0c4cb19834d5da66b688b8423c70e87593ce0f29f21b87a557294888383bf85b",
+    "held-918-D.json.gz": "581918e6ac94b878fe2b55eb992e6f4bbf034fc4351e15eeeef8c76be6aa8729",
+    "held-918-E.json.gz": "03015a54930daa55dcbc453959e709a967bfc254f05f05f4a28a9826d1cfa1ac",
+    "primary-109-A.json.gz": "2d09a84fa1a7caf60e3580ab45007648e7d6dde83f1f2f2d638a1aa9648ab9b0",
+    "primary-109-D.json.gz": "3f61533b8bb88df1e34db3b91a639461942c5c4912a0661d282a35c42ae556ae",
+    "primary-109-E.json.gz": "e5c05e6a4094e056cde3c0904351f56a40518cecb821539c8680b83654c39981",
+    "primary-131-A.json.gz": "8ad2468b4ff95a357449ab0714f3b32b57631715ef8172b1de9f2c9b20ea4f5c",
+    "primary-131-D.json.gz": "b9c451b03c84adabcd1b8f6ca9b96c4e6f477c315bd77bb616ec4aeeeb8a0298",
+    "primary-131-E.json.gz": "935950c5cbd44ad75258ede914ae30e0cf6639a7d914235239ef0aeaaaeb30fc",
+    "primary-17-A.json.gz": "5c260afd7d6738fd7441d2166b46464f9c6e525a1264c8981c7b00cd45a1c727",
+    "primary-17-D.json.gz": "2a73902f4fe3c5ab0bc6b11c38895311472fb38904630c3c02a95a9e7d8b80db",
+    "primary-17-E.json.gz": "b605a971c2ad2ea7bb35c2711bc487fa63a7d1de029a6f34b55c84cbc83bcc95",
+    "primary-20261220-A.json.gz": "ce796f00cd51d7dd3b444d03517b0edd4d386e60b2ed95f0d211102997410e8f",
+    "primary-20261220-D.json.gz": "832173efc3c958b2103dbd4fa643d1b9aeea3edc69e6fba79ca8dca3760b4f0a",
+    "primary-20261220-E.json.gz": "f8821066bad7c79a6d2e486700272133fb43ab4eb88cb1e2b07ccca25afea1c7",
+    "primary-257-A.json.gz": "4ba81ff5db17f27cb98d800c732c89cc0630e8e62436212135bf207df433681a",
+    "primary-257-D.json.gz": "2693b4068caeda0d4856c4a9af2a434c0bb559439a20b5c679cd3675869fd7fe",
+    "primary-257-E.json.gz": "10576fae8e12ee4512f808fdcd814dd4686f54309b3dd71a53a54516dbb1bfd0",
+    "primary-42-A.json.gz": "5782d9e1d49d0d72b7f1ed45dd39723b905c22a491afe3329748ab5e9a646f18",
+    "primary-42-D.json.gz": "b9e403f26dab64e378aa04c3facdf370e130f9c16f773d7fc83db530717248eb",
+    "primary-42-E.json.gz": "7658b156bdc358d9a202bd2b63db9531068477e30d23a696ae6617ad9d4ec4cb",
+    "primary-53-A.json.gz": "3bfc9286a3081118bf2e2873001f6c011962a88af681b0c8b1766d3b534e5e33",
+    "primary-53-D.json.gz": "403788282c1b133c906308fbebbe5121677ceecd305198538725865c9bedb502",
+    "primary-53-E.json.gz": "6b56f70f84958d52bc32a7d42c097534622b5ecf2b01cbf551fce558c38a63f0",
+    "primary-6-A.json.gz": "7213da22f8af08198d0e0ce8daf3e30b9ff4a5db18d9a0962541438bd65e0244",
+    "primary-6-D.json.gz": "ee719d4e17399a4cf24dbc8be97aa7d83216002b0491b63b75b6294bc9e6e351",
+    "primary-6-E.json.gz": "5d9fd8dfdaaaf9dfe9cde55af4376295b0b2c3ad359dee836b1cd6056028b5c9",
+    "primary-701-A.json.gz": "de4aea3c2be7abd35c5c6d562c8bf08d6060c128c6e396c69f03361d5f6d3b0a",
+    "primary-701-D.json.gz": "78ccfffe9e7174ddc5429e47f7e761d3b1a6d20248c73704f12dab106b8ce233",
+    "primary-701-E.json.gz": "57c7f2cfd087df2cb9f3c6950ee0fe9f6f5901aef105336b1500b2fe2be156af",
+    "primary-83-A.json.gz": "f8b0af9a82d475d55cc4bf23f8df7844b2ebef0310f8bd24b53f3ba66080b8dc",
+    "primary-83-D.json.gz": "7b6b231c415dd410894182408ffa1481887e8f77ad10310b30f5a7f6e51d6433",
+    "primary-83-E.json.gz": "e4153e058114119c24c7070bd9d2a7a29b054e75204bf346ce133352a4cb976a",
+    "replication-109-A-1.json.gz": "87fc005cdf69fc9cba4543d10ee9e7235c1dec2724b1b8bde5ed2a87915f58c4",
+    "replication-109-A-2.json.gz": "d489ba0911b92478a03c990c6ec18731ed05d04ee32c6c7bd6bc8060fcf4277f",
+    "replication-109-A-3.json.gz": "cd94a6ca5353a6bbeee124bc058ea20c5cf4c23bddb09c331867ec475db14702",
+    "replication-109-D-1.json.gz": "9b16b640222d3071daf7c8b2298d6955b4175a07962324384c8f161e1f0c3c73",
+    "replication-109-D-2.json.gz": "c5279429c42db8bc55cb3e3bc50d98ab5a98adb11a9caca1ae91ebb93ab5b6f6",
+    "replication-109-D-3.json.gz": "61420e0dbe88fa820973aacaecf558bf1fa53803ce7ed759e12d196c4aef079a",
+    "replication-109-E-1.json.gz": "1f91aaf5fd8611de31d9d5a782f9382b6f31fd4f51a4724a86217607a98853df",
+    "replication-109-E-2.json.gz": "828ffd1bcf582aeb2ed5f56e983bd8071bf58034096592aa48183d1a2c7f1e2e",
+    "replication-109-E-3.json.gz": "c52a2e6282bf363f10fb330c4a0e437fb4bc53bd0c2c08e26b75ee125fd74fda",
+    "replication-42-A-1.json.gz": "e2fa05f5243364efccd1cc07859949fb3080c847328e8334ce07071ef5309596",
+    "replication-42-A-2.json.gz": "96b8d77fe60fa138f028474003f7fa9778da97351d43e4fcc9a834685d78a5e5",
+    "replication-42-A-3.json.gz": "b0635fd0dbf0c6543ab1ad87c8a0340676a8edc5140d82eb5316342abca1f90e",
+    "replication-42-D-1.json.gz": "cba1e4743e206f3bf8b42def55a5895d5aa55fd6a5a46fc1c9db32d9a30feef1",
+    "replication-42-D-2.json.gz": "3037062dbc67216a343ec4fc688fb5fbf1f7efab85cf783530254e56eb69d6c1",
+    "replication-42-D-3.json.gz": "a70706c79765bbccac59f97f8748ef10e1c0b49fee90ae238e18a2a73ef1ef93",
+    "replication-42-E-1.json.gz": "76e0366a7b23e491a8b866749118fd057ee9c019875b3c18d79e18a96c520bbb",
+    "replication-42-E-2.json.gz": "41530e0cb7d17bc70f1513cd82f0f7592975f781888eb0e51cd159b00e326009",
+    "replication-42-E-3.json.gz": "3f74995b464c86e4f676733f93de8a9ccd69ae69bfa0a807091412db8019960a",
+    "scaling.json.gz": "f5f49ad66e3d23c63e9a397a1a97e74e23ebbb95b48b6d4ec5be317659a2bc42",
+    "stress.json.gz": "ea635baf6cf0f9b7d996879237c0dfc1c4f49fcca0903bc2deed8aee81f930c7"
+  }
+}
