@@ -1,0 +1,43 @@
+         833022 function calls (823450 primitive calls) in 0.667 seconds
+
+   Ordered by: cumulative time
+   List reduced from 224 to 35 due to restriction <35>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      149    0.008    0.000    0.680    0.005 general.py:275(reflow)
+      226    0.059    0.000    0.338    0.001 general.py:161(rank)
+    10130    0.151    0.000    0.187    0.000 general.py:119(value)
+      226    0.010    0.000    0.131    0.001 general.py:235(neighbor_scores)
+      187    0.008    0.000    0.108    0.001 assessment.py:97(assess_activities)
+      187    0.002    0.000    0.092    0.000 assessment.py:47(assess_room_affordances)
+49101/40065    0.019    0.000    0.080    0.000 {built-in method builtins.sum}
+     1270    0.030    0.000    0.063    0.000 layout.py:92(__init__)
+      226    0.005    0.000    0.052    0.000 geometry.py:169(__init__)
+      187    0.000    0.000    0.043    0.000 assessment.py:37(room_uses)
+     3320    0.002    0.000    0.042    0.000 general.py:263(<genexpr>)
+      187    0.001    0.000    0.042    0.000 assessment.py:42(<dictcomp>)
+     1047    0.005    0.000    0.041    0.000 assessment.py:23(ordinary_use)
+      915    0.030    0.000    0.041    0.000 catalogue.py:144(_influence)
+     8709    0.021    0.000    0.034    0.000 layout.py:79(edge_masks)
+      347    0.002    0.000    0.031    0.000 connectivity.py:16(__init__)
+      187    0.002    0.000    0.029    0.000 circulation.py:59(ordinary_network)
+    14573    0.011    0.000    0.026    0.000 {built-in method builtins.any}
+      187    0.024    0.000    0.026    0.000 model.py:92(_walk)
+   209443    0.022    0.000    0.022    0.000 {method 'bit_count' of 'int' objects}
+     2114    0.003    0.000    0.021    0.000 circulation.py:46(critical)
+1471/1377    0.004    0.000    0.018    0.000 functools.py:961(__get__)
+     8821    0.009    0.000    0.017    0.000 {built-in method builtins.min}
+      187    0.003    0.000    0.016    0.000 activities.py:56(collect_affordances)
+    34896    0.011    0.000    0.015    0.000 {built-in method builtins.max}
+      149    0.001    0.000    0.014    0.000 selective.py:183(trial)
+     1270    0.006    0.000    0.014    0.000 layout.py:95(<setcomp>)
+     1299    0.013    0.000    0.013    0.000 connectivity.py:33(component)
+     1047    0.006    0.000    0.013    0.000 use.py:27(ordinary_availability)
+     4264    0.012    0.000    0.012    0.000 connectivity.py:23(encode)
+       96    0.001    0.000    0.011    0.000 general.py:91(order)
+      808    0.001    0.000    0.010    0.000 general.py:245(<genexpr>)
+    10608    0.003    0.000    0.009    0.000 geometry.py:136(occupied_tiles)
+      121    0.000    0.000    0.009    0.000 circulation.py:34(bits)
+      149    0.003    0.000    0.009    0.000 geometry.py:228(inspect)
+
+

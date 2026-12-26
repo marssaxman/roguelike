@@ -1,0 +1,1960 @@
+{
+  "opportunities": {
+    "O7-9B7C7B": {
+      "seed": 20261220,
+      "level": 4,
+      "room": 13,
+      "stage": "fixed",
+      "selection": "usable edge",
+      "order": [
+        "F",
+        "E",
+        "D"
+      ],
+      "crop": [
+        4,
+        12,
+        13,
+        13
+      ]
+    },
+    "O7-106807": {
+      "seed": 83,
+      "level": 1,
+      "room": 4,
+      "stage": "fixed",
+      "selection": "routes",
+      "order": [
+        "F",
+        "D",
+        "E"
+      ],
+      "crop": [
+        24,
+        0,
+        9,
+        9
+      ]
+    },
+    "O7-4FE6F5": {
+      "seed": 83,
+      "level": 5,
+      "room": 11,
+      "stage": "fixed",
+      "selection": "affordances",
+      "order": [
+        "E",
+        "D",
+        "F"
+      ],
+      "crop": [
+        12,
+        12,
+        13,
+        13
+      ]
+    },
+    "O7-74CB36": {
+      "seed": 83,
+      "level": 6,
+      "room": 16,
+      "stage": "fixed",
+      "selection": "usable edge",
+      "order": [
+        "F",
+        "D",
+        "E"
+      ],
+      "crop": [
+        36,
+        24,
+        13,
+        9
+      ]
+    },
+    "O7-DB5EF7": {
+      "seed": 109,
+      "level": 8,
+      "room": 1,
+      "stage": "fixed",
+      "selection": "contact or comfort",
+      "order": [
+        "F",
+        "D",
+        "E"
+      ],
+      "crop": [
+        12,
+        4,
+        13,
+        13
+      ]
+    },
+    "O7-4F959D": {
+      "seed": 20261220,
+      "level": 4,
+      "room": 25,
+      "stage": "fixed",
+      "selection": "open space",
+      "order": [
+        "F",
+        "E",
+        "D"
+      ],
+      "crop": [
+        8,
+        28,
+        9,
+        13
+      ]
+    },
+    "O7-D19658": {
+      "seed": 20261220,
+      "level": 9,
+      "room": 6,
+      "stage": "fixed",
+      "selection": "routes",
+      "order": [
+        "E",
+        "F",
+        "D"
+      ],
+      "crop": [
+        12,
+        28,
+        13,
+        13
+      ]
+    },
+    "O7-873A1C": {
+      "seed": 131,
+      "level": 5,
+      "room": 23,
+      "stage": "fixed",
+      "selection": "contact or comfort",
+      "order": [
+        "E",
+        "D",
+        "F"
+      ],
+      "crop": [
+        12,
+        32,
+        9,
+        9
+      ]
+    },
+    "O7-291323": {
+      "seed": 257,
+      "level": 3,
+      "room": 15,
+      "stage": "fixed",
+      "selection": "affordances",
+      "order": [
+        "D",
+        "F",
+        "E"
+      ],
+      "crop": [
+        20,
+        20,
+        9,
+        9
+      ]
+    },
+    "O7-24E894": {
+      "seed": 701,
+      "level": 4,
+      "room": 5,
+      "stage": "fixed",
+      "selection": "contact or comfort",
+      "order": [
+        "D",
+        "E",
+        "F"
+      ],
+      "crop": [
+        28,
+        0,
+        13,
+        9
+      ]
+    },
+    "O7-CD29AB": {
+      "seed": 20261220,
+      "level": 4,
+      "room": 33,
+      "stage": "fixed",
+      "selection": "affordances",
+      "order": [
+        "E",
+        "D",
+        "F"
+      ],
+      "crop": [
+        4,
+        44,
+        13,
+        5
+      ]
+    },
+    "O7-7C0762": {
+      "seed": 42,
+      "level": 2,
+      "room": 15,
+      "stage": "fixed",
+      "selection": "routes",
+      "order": [
+        "D",
+        "E",
+        "F"
+      ],
+      "crop": [
+        8,
+        12,
+        9,
+        13
+      ]
+    },
+    "O7-52F4A8": {
+      "seed": 257,
+      "level": 4,
+      "room": 22,
+      "stage": "fixed",
+      "selection": "bed or head",
+      "order": [
+        "F",
+        "D",
+        "E"
+      ],
+      "crop": [
+        4,
+        28,
+        13,
+        13
+      ]
+    },
+    "O7-DB861E": {
+      "seed": 83,
+      "level": 5,
+      "room": 16,
+      "stage": "fixed",
+      "selection": "contact or comfort",
+      "order": [
+        "D",
+        "F",
+        "E"
+      ],
+      "crop": [
+        16,
+        24,
+        9,
+        5
+      ]
+    },
+    "O7-C6F23D": {
+      "seed": 131,
+      "level": 3,
+      "room": 9,
+      "stage": "fixed",
+      "selection": "affordances",
+      "order": [
+        "E",
+        "F",
+        "D"
+      ],
+      "crop": [
+        20,
+        8,
+        13,
+        9
+      ]
+    },
+    "O7-EEAFC2": {
+      "seed": 109,
+      "level": 1,
+      "room": 17,
+      "stage": "fixed",
+      "selection": "open space",
+      "order": [
+        "E",
+        "D",
+        "F"
+      ],
+      "crop": [
+        16,
+        12,
+        9,
+        9
+      ]
+    },
+    "O7-92A787": {
+      "seed": 6,
+      "level": 10,
+      "room": 3,
+      "stage": "fixed",
+      "selection": "bed or head",
+      "order": [
+        "E",
+        "D",
+        "F"
+      ],
+      "crop": [
+        24,
+        24,
+        9,
+        5
+      ]
+    },
+    "O7-46AA33": {
+      "seed": 131,
+      "level": 4,
+      "room": 4,
+      "stage": "fixed",
+      "selection": "routes",
+      "order": [
+        "F",
+        "D",
+        "E"
+      ],
+      "crop": [
+        32,
+        0,
+        5,
+        9
+      ]
+    },
+    "O7-896CF0": {
+      "seed": 131,
+      "level": 10,
+      "room": 1,
+      "stage": "fixed",
+      "selection": "usable edge",
+      "order": [
+        "F",
+        "E",
+        "D"
+      ],
+      "crop": [
+        16,
+        16,
+        9,
+        9
+      ]
+    },
+    "O7-FE59D0": {
+      "seed": 131,
+      "level": 5,
+      "room": 18,
+      "stage": "fixed",
+      "selection": "open space",
+      "order": [
+        "F",
+        "E",
+        "D"
+      ],
+      "crop": [
+        28,
+        20,
+        13,
+        13
+      ]
+    },
+    "O7-030498": {
+      "seed": 20261220,
+      "level": 9,
+      "room": 2,
+      "stage": "fixed",
+      "selection": "bed or head",
+      "order": [
+        "E",
+        "F",
+        "D"
+      ],
+      "crop": [
+        16,
+        12,
+        9,
+        13
+      ]
+    },
+    "O7-8768DB": {
+      "seed": 20261220,
+      "level": 9,
+      "room": 4,
+      "stage": "fixed",
+      "selection": "usable edge",
+      "order": [
+        "D",
+        "F",
+        "E"
+      ],
+      "crop": [
+        12,
+        24,
+        13,
+        5
+      ]
+    },
+    "O7-E1769A": {
+      "seed": 17,
+      "level": 2,
+      "room": 8,
+      "stage": "fixed",
+      "selection": "open space",
+      "order": [
+        "E",
+        "D",
+        "F"
+      ],
+      "crop": [
+        0,
+        12,
+        5,
+        9
+      ]
+    },
+    "O7-C799F0": {
+      "seed": 20261220,
+      "level": 5,
+      "room": 3,
+      "stage": "fixed",
+      "selection": "bed or head",
+      "order": [
+        "D",
+        "E",
+        "F"
+      ],
+      "crop": [
+        0,
+        8,
+        9,
+        9
+      ]
+    }
+  },
+  "composition": {
+    "C7-E65D26": {
+      "seed": 131,
+      "level": 2,
+      "room": 2,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "E",
+        "F"
+      ],
+      "crop": [
+        12,
+        0,
+        9,
+        9
+      ]
+    },
+    "C7-087B12": {
+      "seed": 6,
+      "level": 3,
+      "room": 9,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "F",
+        "D"
+      ],
+      "crop": [
+        16,
+        12,
+        9,
+        13
+      ]
+    },
+    "C7-7995E5": {
+      "seed": 53,
+      "level": 3,
+      "room": 33,
+      "stage": "fixed",
+      "order": [
+        "F",
+        "D",
+        "E"
+      ],
+      "crop": [
+        16,
+        40,
+        9,
+        9
+      ]
+    },
+    "C7-B9E592": {
+      "seed": 109,
+      "level": 7,
+      "room": 6,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "F",
+        "D"
+      ],
+      "crop": [
+        32,
+        16,
+        9,
+        9
+      ]
+    },
+    "C7-035938": {
+      "seed": 257,
+      "level": 2,
+      "room": 14,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "E",
+        "F"
+      ],
+      "crop": [
+        32,
+        12,
+        9,
+        9
+      ]
+    },
+    "C7-7F07B5": {
+      "seed": 53,
+      "level": 3,
+      "room": 25,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "E",
+        "F"
+      ],
+      "crop": [
+        0,
+        32,
+        9,
+        5
+      ]
+    },
+    "C7-E7C5A8": {
+      "seed": 17,
+      "level": 3,
+      "room": 20,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "F",
+        "D"
+      ],
+      "crop": [
+        32,
+        24,
+        9,
+        9
+      ]
+    },
+    "C7-F1161F": {
+      "seed": 6,
+      "level": 4,
+      "room": 2,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "F",
+        "D"
+      ],
+      "crop": [
+        36,
+        8,
+        9,
+        9
+      ]
+    },
+    "C7-B0DD63": {
+      "seed": 257,
+      "level": 7,
+      "room": 2,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "F",
+        "E"
+      ],
+      "crop": [
+        20,
+        8,
+        13,
+        9
+      ]
+    },
+    "C7-C01FAB": {
+      "seed": 6,
+      "level": 5,
+      "room": 2,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "F",
+        "E"
+      ],
+      "crop": [
+        4,
+        12,
+        13,
+        13
+      ]
+    },
+    "C7-61B899": {
+      "seed": 257,
+      "level": 3,
+      "room": 10,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "E",
+        "F"
+      ],
+      "crop": [
+        20,
+        12,
+        13,
+        9
+      ]
+    },
+    "C7-9A9783": {
+      "seed": 6,
+      "level": 4,
+      "room": 1,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "F",
+        "D"
+      ],
+      "crop": [
+        28,
+        4,
+        9,
+        13
+      ]
+    },
+    "C7-9980E4": {
+      "seed": 83,
+      "level": 2,
+      "room": 3,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "F",
+        "D"
+      ],
+      "crop": [
+        16,
+        0,
+        9,
+        9
+      ]
+    },
+    "C7-F79E6B": {
+      "seed": 83,
+      "level": 3,
+      "room": 2,
+      "stage": "fixed",
+      "order": [
+        "F",
+        "E",
+        "D"
+      ],
+      "crop": [
+        8,
+        0,
+        9,
+        9
+      ]
+    },
+    "C7-D618A2": {
+      "seed": 257,
+      "level": 8,
+      "room": 5,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "E",
+        "F"
+      ],
+      "crop": [
+        24,
+        24,
+        9,
+        9
+      ]
+    },
+    "C7-16F00E": {
+      "seed": 53,
+      "level": 8,
+      "room": 9,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "E",
+        "F"
+      ],
+      "crop": [
+        24,
+        20,
+        9,
+        13
+      ]
+    },
+    "C7-C8D886": {
+      "seed": 701,
+      "level": 1,
+      "room": 29,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "E",
+        "F"
+      ],
+      "crop": [
+        4,
+        28,
+        13,
+        13
+      ]
+    },
+    "C7-B2B0DD": {
+      "seed": 83,
+      "level": 5,
+      "room": 9,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "F",
+        "D"
+      ],
+      "crop": [
+        28,
+        4,
+        9,
+        9
+      ]
+    },
+    "C7-93EC01": {
+      "seed": 83,
+      "level": 7,
+      "room": 3,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "F",
+        "D"
+      ],
+      "crop": [
+        4,
+        8,
+        13,
+        9
+      ]
+    },
+    "C7-163C5B": {
+      "seed": 53,
+      "level": 4,
+      "room": 35,
+      "stage": "fixed",
+      "order": [
+        "F",
+        "D",
+        "E"
+      ],
+      "crop": [
+        20,
+        44,
+        13,
+        5
+      ]
+    },
+    "C7-5E5D3C": {
+      "seed": 701,
+      "level": 5,
+      "room": 5,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "E",
+        "F"
+      ],
+      "crop": [
+        28,
+        0,
+        13,
+        9
+      ]
+    },
+    "C7-F21B29": {
+      "seed": 83,
+      "level": 4,
+      "room": 9,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "F",
+        "D"
+      ],
+      "crop": [
+        28,
+        4,
+        9,
+        13
+      ]
+    },
+    "C7-1252F4": {
+      "seed": 257,
+      "level": 9,
+      "room": 1,
+      "stage": "fixed",
+      "order": [
+        "E",
+        "F",
+        "D"
+      ],
+      "crop": [
+        16,
+        12,
+        9,
+        13
+      ]
+    },
+    "C7-AA2FDF": {
+      "seed": 17,
+      "level": 1,
+      "room": 27,
+      "stage": "fixed",
+      "order": [
+        "D",
+        "F",
+        "E"
+      ],
+      "crop": [
+        28,
+        32,
+        13,
+        9
+      ]
+    }
+  },
+  "safeguard": {
+    "S7-0A9996": {
+      "seed": 83,
+      "level": 4,
+      "room": 17,
+      "stage": "primary",
+      "selection": "long detour",
+      "order": [
+        "F+",
+        "F"
+      ],
+      "crop": [
+        16,
+        20,
+        9,
+        9
+      ]
+    },
+    "S7-FD5200": {
+      "seed": 701,
+      "level": 2,
+      "room": 15,
+      "stage": "primary",
+      "selection": "capacity",
+      "order": [
+        "F",
+        "F+"
+      ],
+      "crop": [
+        28,
+        12,
+        13,
+        13
+      ]
+    },
+    "S7-0AE087": {
+      "seed": 109,
+      "level": 1,
+      "room": 19,
+      "stage": "primary",
+      "selection": "alternative",
+      "order": [
+        "F",
+        "F+"
+      ],
+      "crop": [
+        28,
+        12,
+        13,
+        13
+      ]
+    },
+    "S7-6F824A": {
+      "seed": 53,
+      "level": 3,
+      "room": 22,
+      "stage": "primary",
+      "selection": "other detour",
+      "order": [
+        "F",
+        "F+"
+      ],
+      "crop": [
+        24,
+        20,
+        5,
+        13
+      ]
+    },
+    "S7-47E132": {
+      "seed": 83,
+      "level": 3,
+      "room": 27,
+      "stage": "primary",
+      "selection": "relative detour",
+      "order": [
+        "F",
+        "F+"
+      ],
+      "crop": [
+        16,
+        28,
+        9,
+        13
+      ]
+    },
+    "S7-045DFC": {
+      "seed": 17,
+      "level": 4,
+      "room": 15,
+      "stage": "primary",
+      "selection": "long detour",
+      "order": [
+        "F+",
+        "F"
+      ],
+      "crop": [
+        16,
+        20,
+        9,
+        13
+      ]
+    },
+    "S7-8FAE88": {
+      "seed": 131,
+      "level": 4,
+      "room": 21,
+      "stage": "primary",
+      "selection": "frontage",
+      "order": [
+        "F",
+        "F+"
+      ],
+      "crop": [
+        20,
+        24,
+        13,
+        5
+      ]
+    },
+    "S7-829388": {
+      "seed": 53,
+      "level": 3,
+      "room": 27,
+      "stage": "primary",
+      "selection": "relative detour",
+      "order": [
+        "F",
+        "F+"
+      ],
+      "crop": [
+        16,
+        32,
+        9,
+        9
+      ]
+    },
+    "S7-15D754": {
+      "seed": 6,
+      "level": 1,
+      "room": 27,
+      "stage": "primary",
+      "selection": "alternative",
+      "order": [
+        "F+",
+        "F"
+      ],
+      "crop": [
+        20,
+        28,
+        13,
+        13
+      ]
+    },
+    "S7-E6EAD1": {
+      "seed": 131,
+      "level": 4,
+      "room": 16,
+      "stage": "primary",
+      "selection": "long detour",
+      "order": [
+        "F",
+        "F+"
+      ],
+      "crop": [
+        28,
+        12,
+        13,
+        13
+      ]
+    },
+    "S7-159B97": {
+      "seed": 6,
+      "level": 4,
+      "room": 10,
+      "stage": "primary",
+      "selection": "alternative",
+      "order": [
+        "F+",
+        "F"
+      ],
+      "crop": [
+        12,
+        20,
+        9,
+        13
+      ]
+    },
+    "S7-AEFB9C": {
+      "seed": 20261220,
+      "level": 4,
+      "room": 28,
+      "stage": "primary",
+      "selection": "frontage",
+      "order": [
+        "F+",
+        "F"
+      ],
+      "crop": [
+        28,
+        28,
+        9,
+        9
+      ]
+    },
+    "S7-4C3A2E": {
+      "seed": 53,
+      "level": 4,
+      "room": 19,
+      "stage": "primary",
+      "selection": "frontage",
+      "order": [
+        "F+",
+        "F"
+      ],
+      "crop": [
+        4,
+        24,
+        13,
+        9
+      ]
+    },
+    "S7-5B37E8": {
+      "seed": 83,
+      "level": 3,
+      "room": 8,
+      "stage": "primary",
+      "selection": "relative detour",
+      "order": [
+        "F",
+        "F+"
+      ],
+      "crop": [
+        24,
+        4,
+        9,
+        13
+      ]
+    },
+    "S7-40D699": {
+      "seed": 53,
+      "level": 5,
+      "room": 20,
+      "stage": "primary",
+      "selection": "alternative",
+      "order": [
+        "F+",
+        "F"
+      ],
+      "crop": [
+        28,
+        20,
+        9,
+        13
+      ]
+    },
+    "S7-AE9C9B": {
+      "seed": 20261220,
+      "level": 2,
+      "room": 30,
+      "stage": "primary",
+      "selection": "frontage",
+      "order": [
+        "F",
+        "F+"
+      ],
+      "crop": [
+        12,
+        28,
+        13,
+        13
+      ]
+    },
+    "S7-E34DCB": {
+      "seed": 6,
+      "level": 1,
+      "room": 12,
+      "stage": "primary",
+      "selection": "long detour",
+      "order": [
+        "F",
+        "F+"
+      ],
+      "crop": [
+        4,
+        12,
+        9,
+        9
+      ]
+    },
+    "S7-4C1C0B": {
+      "seed": 701,
+      "level": 1,
+      "room": 12,
+      "stage": "primary",
+      "selection": "relative detour",
+      "order": [
+        "F+",
+        "F"
+      ],
+      "crop": [
+        36,
+        4,
+        9,
+        13
+      ]
+    }
+  },
+  "regressions": {
+    "X7-2BBB28": {
+      "seed": 257,
+      "level": 2,
+      "room": 3,
+      "stage": "primary",
+      "selection": "bedside",
+      "order": [
+        "E",
+        "F+",
+        "A"
+      ],
+      "crop": [
+        40,
+        0,
+        9,
+        5
+      ]
+    },
+    "X7-8153D6": {
+      "seed": 42,
+      "level": 2,
+      "room": 10,
+      "stage": "primary",
+      "selection": "earlier example",
+      "order": [
+        "A",
+        "F+",
+        "E"
+      ],
+      "crop": [
+        20,
+        4,
+        9,
+        13
+      ]
+    },
+    "X7-E81F4D": {
+      "seed": 109,
+      "level": 3,
+      "room": 18,
+      "stage": "primary",
+      "selection": "earlier example",
+      "order": [
+        "F+",
+        "A",
+        "E"
+      ],
+      "crop": [
+        12,
+        20,
+        13,
+        9
+      ]
+    },
+    "X7-506F5A": {
+      "seed": 42,
+      "level": 7,
+      "room": 5,
+      "stage": "primary",
+      "selection": "route restored",
+      "order": [
+        "E",
+        "A",
+        "F+"
+      ],
+      "crop": [
+        4,
+        12,
+        13,
+        13
+      ]
+    },
+    "X7-059A4C": {
+      "seed": 701,
+      "level": 1,
+      "room": 36,
+      "stage": "primary",
+      "selection": "contact tradeoff",
+      "order": [
+        "A",
+        "F+",
+        "E"
+      ],
+      "crop": [
+        20,
+        36,
+        9,
+        13
+      ]
+    },
+    "X7-5C1E13": {
+      "seed": 6,
+      "level": 2,
+      "room": 22,
+      "stage": "primary",
+      "selection": "earlier example",
+      "order": [
+        "F+",
+        "A",
+        "E"
+      ],
+      "crop": [
+        0,
+        28,
+        5,
+        13
+      ]
+    },
+    "X7-B63CB8": {
+      "seed": 6,
+      "level": 9,
+      "room": 3,
+      "stage": "primary",
+      "selection": "contact tradeoff",
+      "order": [
+        "A",
+        "F+",
+        "E"
+      ],
+      "crop": [
+        20,
+        20,
+        13,
+        9
+      ]
+    },
+    "X7-3A0F1D": {
+      "seed": 20261220,
+      "level": 4,
+      "room": 28,
+      "stage": "primary",
+      "selection": "earlier example",
+      "order": [
+        "F+",
+        "A",
+        "E"
+      ],
+      "crop": [
+        28,
+        28,
+        9,
+        9
+      ]
+    },
+    "X7-B8C587": {
+      "seed": 83,
+      "level": 6,
+      "room": 3,
+      "stage": "primary",
+      "selection": "earlier example",
+      "order": [
+        "F+",
+        "A",
+        "E"
+      ],
+      "crop": [
+        20,
+        0,
+        13,
+        9
+      ]
+    },
+    "X7-A3BF4C": {
+      "seed": 20261220,
+      "level": 2,
+      "room": 30,
+      "stage": "primary",
+      "selection": "earlier example",
+      "order": [
+        "F+",
+        "E",
+        "A"
+      ],
+      "crop": [
+        12,
+        28,
+        13,
+        13
+      ]
+    },
+    "X7-5ECFE0": {
+      "seed": 53,
+      "level": 5,
+      "room": 15,
+      "stage": "primary",
+      "selection": "new bottleneck",
+      "order": [
+        "E",
+        "F+",
+        "A"
+      ],
+      "crop": [
+        36,
+        12,
+        9,
+        13
+      ]
+    },
+    "X7-24C5C5": {
+      "seed": 42,
+      "level": 4,
+      "room": 25,
+      "stage": "primary",
+      "selection": "contact tradeoff",
+      "order": [
+        "A",
+        "E",
+        "F+"
+      ],
+      "crop": [
+        20,
+        32,
+        13,
+        9
+      ]
+    },
+    "X7-B5EC13": {
+      "seed": 42,
+      "level": 7,
+      "room": 16,
+      "stage": "primary",
+      "selection": "new bottleneck",
+      "order": [
+        "F+",
+        "A",
+        "E"
+      ],
+      "crop": [
+        28,
+        32,
+        13,
+        5
+      ]
+    },
+    "X7-3CDBB5": {
+      "seed": 109,
+      "level": 8,
+      "room": 7,
+      "stage": "primary",
+      "selection": "route restored",
+      "order": [
+        "E",
+        "A",
+        "F+"
+      ],
+      "crop": [
+        12,
+        20,
+        13,
+        13
+      ]
+    },
+    "X7-533638": {
+      "seed": 109,
+      "level": 9,
+      "room": 3,
+      "stage": "primary",
+      "selection": "earlier example",
+      "order": [
+        "F+",
+        "A",
+        "E"
+      ],
+      "crop": [
+        20,
+        24,
+        13,
+        9
+      ]
+    },
+    "X7-7A666B": {
+      "seed": 83,
+      "level": 1,
+      "room": 23,
+      "stage": "primary",
+      "selection": "bedside",
+      "order": [
+        "F+",
+        "E",
+        "A"
+      ],
+      "crop": [
+        20,
+        24,
+        13,
+        9
+      ]
+    },
+    "X7-EBC841": {
+      "seed": 257,
+      "level": 2,
+      "room": 6,
+      "stage": "primary",
+      "selection": "new bottleneck",
+      "order": [
+        "E",
+        "F+",
+        "A"
+      ],
+      "crop": [
+        12,
+        4,
+        13,
+        13
+      ]
+    },
+    "X7-C1DBFF": {
+      "seed": 42,
+      "level": 8,
+      "room": 1,
+      "stage": "primary",
+      "selection": "route restored",
+      "order": [
+        "F+",
+        "A",
+        "E"
+      ],
+      "crop": [
+        20,
+        4,
+        9,
+        13
+      ]
+    }
+  },
+  "rooms": {
+    "R7-C9AACC": {
+      "seed": 42,
+      "level": 8,
+      "room": 8,
+      "stage": "primary",
+      "order": [
+        "A",
+        "E",
+        "F+"
+      ],
+      "crop": [
+        28,
+        28,
+        9,
+        13
+      ]
+    },
+    "R7-BF1CA3": {
+      "seed": 83,
+      "level": 7,
+      "room": 6,
+      "stage": "primary",
+      "order": [
+        "E",
+        "A",
+        "F+"
+      ],
+      "crop": [
+        4,
+        16,
+        13,
+        9
+      ]
+    },
+    "R7-576528": {
+      "seed": 17,
+      "level": 1,
+      "room": 6,
+      "stage": "primary",
+      "order": [
+        "A",
+        "E",
+        "F+"
+      ],
+      "crop": [
+        4,
+        4,
+        13,
+        13
+      ]
+    },
+    "R7-A33232": {
+      "seed": 83,
+      "level": 10,
+      "room": 2,
+      "stage": "primary",
+      "order": [
+        "E",
+        "A",
+        "F+"
+      ],
+      "crop": [
+        16,
+        24,
+        9,
+        5
+      ]
+    },
+    "R7-1892A7": {
+      "seed": 6,
+      "level": 4,
+      "room": 13,
+      "stage": "primary",
+      "order": [
+        "F+",
+        "E",
+        "A"
+      ],
+      "crop": [
+        36,
+        20,
+        13,
+        9
+      ]
+    },
+    "R7-D2E8B1": {
+      "seed": 53,
+      "level": 4,
+      "room": 11,
+      "stage": "primary",
+      "order": [
+        "F+",
+        "E",
+        "A"
+      ],
+      "crop": [
+        36,
+        4,
+        9,
+        9
+      ]
+    },
+    "R7-FA8958": {
+      "seed": 83,
+      "level": 1,
+      "room": 22,
+      "stage": "primary",
+      "order": [
+        "A",
+        "F+",
+        "E"
+      ],
+      "crop": [
+        12,
+        24,
+        9,
+        9
+      ]
+    },
+    "R7-5DBE40": {
+      "seed": 109,
+      "level": 1,
+      "room": 19,
+      "stage": "primary",
+      "order": [
+        "E",
+        "F+",
+        "A"
+      ],
+      "crop": [
+        28,
+        12,
+        13,
+        13
+      ]
+    },
+    "R7-EA109A": {
+      "seed": 42,
+      "level": 2,
+      "room": 8,
+      "stage": "primary",
+      "order": [
+        "A",
+        "E",
+        "F+"
+      ],
+      "crop": [
+        4,
+        8,
+        13,
+        5
+      ]
+    },
+    "R7-75A78D": {
+      "seed": 131,
+      "level": 1,
+      "room": 15,
+      "stage": "primary",
+      "order": [
+        "A",
+        "F+",
+        "E"
+      ],
+      "crop": [
+        8,
+        12,
+        9,
+        13
+      ]
+    },
+    "R7-3C0FB5": {
+      "seed": 83,
+      "level": 9,
+      "room": 4,
+      "stage": "primary",
+      "order": [
+        "E",
+        "A",
+        "F+"
+      ],
+      "crop": [
+        20,
+        24,
+        13,
+        5
+      ]
+    },
+    "R7-0A2CFF": {
+      "seed": 42,
+      "level": 2,
+      "room": 24,
+      "stage": "primary",
+      "order": [
+        "F+",
+        "E",
+        "A"
+      ],
+      "crop": [
+        20,
+        20,
+        13,
+        13
+      ]
+    },
+    "R7-A7DA38": {
+      "seed": 109,
+      "level": 2,
+      "room": 3,
+      "stage": "primary",
+      "order": [
+        "F+",
+        "E",
+        "A"
+      ],
+      "crop": [
+        32,
+        0,
+        9,
+        9
+      ]
+    },
+    "R7-DBF2DC": {
+      "seed": 20261220,
+      "level": 1,
+      "room": 17,
+      "stage": "primary",
+      "order": [
+        "E",
+        "A",
+        "F+"
+      ],
+      "crop": [
+        12,
+        16,
+        9,
+        9
+      ]
+    },
+    "R7-6D6E2C": {
+      "seed": 131,
+      "level": 1,
+      "room": 16,
+      "stage": "primary",
+      "order": [
+        "E",
+        "F+",
+        "A"
+      ],
+      "crop": [
+        16,
+        16,
+        5,
+        9
+      ]
+    },
+    "R7-C07ADA": {
+      "seed": 257,
+      "level": 1,
+      "room": 4,
+      "stage": "primary",
+      "order": [
+        "E",
+        "F+",
+        "A"
+      ],
+      "crop": [
+        0,
+        4,
+        9,
+        13
+      ]
+    },
+    "R7-696D1F": {
+      "seed": 109,
+      "level": 1,
+      "room": 24,
+      "stage": "primary",
+      "order": [
+        "F+",
+        "A",
+        "E"
+      ],
+      "crop": [
+        16,
+        20,
+        9,
+        13
+      ]
+    },
+    "R7-125455": {
+      "seed": 42,
+      "level": 7,
+      "room": 17,
+      "stage": "primary",
+      "order": [
+        "A",
+        "F+",
+        "E"
+      ],
+      "crop": [
+        28,
+        36,
+        13,
+        13
+      ]
+    },
+    "R7-E08809": {
+      "seed": 20261220,
+      "level": 3,
+      "room": 17,
+      "stage": "primary",
+      "order": [
+        "F+",
+        "A",
+        "E"
+      ],
+      "crop": [
+        36,
+        12,
+        13,
+        13
+      ]
+    },
+    "R7-ECFA7E": {
+      "seed": 42,
+      "level": 1,
+      "room": 1,
+      "stage": "primary",
+      "order": [
+        "E",
+        "A",
+        "F+"
+      ],
+      "crop": [
+        0,
+        0,
+        5,
+        9
+      ]
+    }
+  },
+  "floors": {
+    "L7-E20458": {
+      "seed": 83,
+      "level": 6,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "F+",
+        "E",
+        "A"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "L7-CDDB44": {
+      "seed": 53,
+      "level": 1,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "A",
+        "F+",
+        "E"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "L7-1002F7": {
+      "seed": 257,
+      "level": 9,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "E",
+        "F+",
+        "A"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "L7-7AA34C": {
+      "seed": 109,
+      "level": 3,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "A",
+        "E",
+        "F+"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "L7-115841": {
+      "seed": 131,
+      "level": 4,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "F+",
+        "A",
+        "E"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "L7-F3E759": {
+      "seed": 6,
+      "level": 1,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "E",
+        "A",
+        "F+"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "L7-48CA68": {
+      "seed": 17,
+      "level": 5,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "F+",
+        "A",
+        "E"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    },
+    "L7-1FDE82": {
+      "seed": 42,
+      "level": 8,
+      "room": null,
+      "stage": "primary",
+      "order": [
+        "F+",
+        "E",
+        "A"
+      ],
+      "crop": [
+        0,
+        0,
+        49,
+        49
+      ]
+    }
+  }
+}

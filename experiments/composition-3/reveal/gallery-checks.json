@@ -1,0 +1,12 @@
+{
+  "images": {
+    "opportunities": 72,
+    "composition": 72,
+    "safeguard": 36,
+    "regressions": 54,
+    "rooms": 60,
+    "floors": 24
+  },
+  "browser": "Firefox",
+  "passed": true
+}
