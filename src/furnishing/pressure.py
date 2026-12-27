@@ -74,7 +74,7 @@ class Pressure:
 
         wall = imbalance = 0.
         if back < 0:
-            clearance = sum(values) / 4
+            clearance = (values[0] + values[1] + values[2] + values[3]) / 4
             if preference.balance:
                 imbalance = (abs(values[0] - values[2]) + abs(values[1] - values[3])) / 2
         else:
