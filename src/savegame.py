@@ -21,7 +21,7 @@ from maze.towermap import TowerMap
 
 
 SAVE_FILENAME = "savegame.sav"
-SAVE_VERSION = 5
+SAVE_VERSION = 6
 _MAGIC = b"BOBSAVE\0"
 _HEADER = Struct(">8sH")
 

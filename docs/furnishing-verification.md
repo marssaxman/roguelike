@@ -53,8 +53,8 @@ Targeted tests also exercise a single-entry room, chair/solid barricades in eith
 ## Repeat the checks
 
 The current `tests/fixtures/furnishing-reference.json` records the ten seeds
-under generator revision 9. The 49×49 towers contain 2,098 rooms across 100
-floors. The verifier checks these fingerprints in either generation order.
+under generator revision 11 and furnishing revision 4. The 49×49 towers contain 2,098 rooms across 100
+floors. The verifier checks these fingerprints in either generation order. The production reflow pass matched the selected composition reference on the ten towers and three additional seeds before the cabinet change. The current manifest includes the new sleeping assemblies.
 
 From the repository root with the development environment installed.
 
@@ -70,6 +70,6 @@ venv/bin/python -B tools/verify_furnishing.py --benchmark /tmp/furnishing.json
 
 The maintained verifier reports mismatched seed, floor, field or room identity. It needs no reference checkout, experimental records or graphical dependencies. For a smaller run supply --seeds 42; --full-records on the benchmark includes canonical physical and realized records to diagnose a mismatched fingerprint. The reference adapter is migration infrastructure and is not required by production.
 
-Final results were 102 passing tests, mypy passing on all 91 standard source files and on all three maintained tools. A headless Tower Lab software-rendering smoke test generated and visually inspected a narrow dining room replay. The regular game tests, savegame checks and graphics tests passed. The active game generator and gameplay generator revision are unchanged. The separate furnishing revision is 2 because the new local algorithm deliberately changes layouts.
+The earlier catalogue comparison used furnishing revision 2. The current game includes bounded rearrangement and optional sleeping-group cabinets. Run the game audit to check furniture indexing, population, movement masks and artwork against the current records.
 
-The useful production performance baseline is in [furnishing-performance.md](furnishing-performance.md).
+The earlier catalogue performance baseline is in [furnishing-performance.md](furnishing-performance.md).

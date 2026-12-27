@@ -35,13 +35,13 @@ published prefix. Generation runs in a worker while the window remains responsiv
 Use Space to play or pause, Left and Right to step, Home and End to jump
 to the initial and final available states. The speed menu and timeline
 are at the bottom. Clicking or dragging the timeline seeks to an
-available acquisition. Generation continues while playback is paused.
+available step. Generation continues while playback is paused.
 
 The highlighted frame describes the next acquisition before it commits.
 A gold and white outline marks the chosen placement. Stepping forward
-commits all physical members of a coordinated dining set or writing
-station together. The terminal frame shows the acquired objects and the
-reason generation stopped.
+commits all physical members of a dining set, writing station or sleeping
+group together. The STOP frame shows the acquired objects and the reason
+acquisition ended. The final step shows the rearranged room.
 
 The inventory lottery shows initial probabilities for each offering and STOP, together with any offerings whose attempted acquisitions failed. Scroll the inspector for demand contributions, repetition, actual acquired members and realized activities at the current playback position.
 
@@ -57,7 +57,7 @@ the position or furnishing involved.
 
 ### Spatial fields and overlays
 
-Use the layer menu to inspect architectural, influence and combined weights, or geometric eligibility. Probe a physical kind and size using fresh catalogue candidates against the current replay prefix. The probe shows exact legal pose counts and the static and dynamic spatial weights. The tile inspector explains rejection reasons for the next selected primary pose. It is an on-demand explanation of the current arrangement. The historical monotonic rejection masks and retry draws are not retained. Replay still displays the actual elected acquisition members.
+Use the layer menu to inspect architectural, influence and combined weights, or geometric eligibility. Probe a physical kind and size using fresh catalogue candidates against the current replay prefix. The probe shows exact legal pose counts and the static and dynamic spatial weights. The tile inspector explains rejection reasons for the next selected primary pose. It is an on-demand explanation of the current arrangement. The historical monotonic rejection masks and retry draws are not retained. Playback shows the actual elected members through STOP. Step back from the finished room to compare it with the acquired layout.
 
 Lane displays the original architectural route. The ordinary overlays show required endpoints, reachable chair-free bare floor, witness routes, critical bottlenecks and standing interaction positions. Committed layouts preserve access to every bare floor tile. Chairs can be used for seated activities without serving as ordinary movement cells.
 

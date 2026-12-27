@@ -173,7 +173,7 @@ class Lab:
                 if result.error:
                     self.error = result.error
         if self.playback.playing and monotonic() - self.last_step >= .65 / self.speed:
-            if self.playback.position < len(self.playback.history):
+            if self.playback.position < self.playback.steps:
                 self.playback.step(1)
                 self.last_step = monotonic()
                 self.detail_offset = 0
@@ -190,7 +190,7 @@ class Lab:
         self.detail_offset = 0
 
     def toggle_play(self) -> None:
-        if self.playback.position == len(self.playback.history) and self.finished:
+        if self.playback.position == self.playback.steps and self.finished:
             self.playback.seek(0)
         self.playback.playing = not self.playback.playing
         self.last_step = monotonic()
@@ -320,7 +320,10 @@ class Lab:
         x,y,w,h = rect
         choice = self.playback.current
         title = (f"{choice.selected.value.title()} · acquisition {self.playback.position+1}"
-                 if choice and choice.selected else f"Floor plan · {len(self.playback.placements)} placed")
+                 if choice and choice.selected else
+                 f"Finished room · {len(self.playback.placements)} placed"
+                 if self.playback.final is not None and self.playback.position == self.playback.steps else
+                 f"Floor plan · {len(self.playback.placements)} placed")
         c.label(title,x+14,y+10,TEXT,22)
         self.menu_button((x+14,y+44,220,30),self.layer.value,
                          [(layer.value,partial(setattr,self,"layer",layer)) for layer in Layer])
@@ -493,16 +496,16 @@ class Lab:
             (20, "|◀", lambda: self.seek(0)), (66, "◀", lambda: self.seek(self.playback.position-1)),
             (112, "Ⅱ" if self.playback.playing else "▶", self.toggle_play),
             (158, "▶|", lambda: self.seek(self.playback.position+1)),
-            (204, "▶▶", lambda: self.seek(len(self.playback.history))),
+            (204, "▶▶", lambda: self.seek(self.playback.steps)),
         ):
             self.button((x,y,40,38), label, action, active=x == 112)
         self.menu_button((width-96,y,76,38), f"{self.speed:g}×",
                          [(f"{speed:g}×", partial(setattr, self, "speed", speed)) for speed in (.25,.5,1,2,4,8)])
-        total = len(self.playback.history)
+        total = self.playback.steps
         current = self.playback.position
-        generated = len(self.playback.history)
-        count_label = f"{current}/{total} committed"
-        count_width = c.text_width(f"{total}/{total} committed", 15)
+        generated = self.playback.steps
+        count_label = f"{current}/{total} steps"
+        count_width = c.text_width(f"{total}/{total} steps", 15)
         self.timeline = (263, y+7, width-263-96-count_width-28, 26)
         x, ty, w, h = self.timeline
         c.fill((x,ty+11,w,5), BORDER)
@@ -519,7 +522,7 @@ class Lab:
             return
         left, _, w, _ = self.timeline
         ratio = max(0.0, min(1.0, (x-left)/w))
-        self.seek(round(ratio * len(self.playback.history)))
+        self.seek(round(ratio * self.playback.steps))
 
     def draw_menu(self, width: int, height: int) -> None:
         if self.menu is None:
@@ -641,7 +644,7 @@ class Lab:
         elif key == events.KeySym.HOME:
             self.seek(0)
         elif key == events.KeySym.END:
-            self.seek(len(self.playback.history))
+            self.seek(self.playback.steps)
         elif key == events.KeySym.F:
             self.fit()
         elif key == events.KeySym.R:

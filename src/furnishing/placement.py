@@ -2,14 +2,15 @@
 from collections.abc import Callable
 from random import Random
 
-from furnishing.assemblies import ASSEMBLY_PRIMARY, AssemblyKind, OfferingKind, grow_assembly
+from furnishing.assemblies import ASSEMBLY_PRIMARY, AssemblyKind, OfferingKind, grow_assembly, grow_sleeping
 from furnishing.catalogue import RoomCatalogue, lottery
 from furnishing.geometry import RoomAccess, SizedOffering, sizes_for
 from furnishing.model import Placement, Site
 
 
 def acquire(catalogue: RoomCatalogue, offering: OfferingKind, identity: int, demand: float,
-            eating: float, rng: Random, checkpoint: Callable[[], None] | None = None) -> list[Placement]:
+            eating: float, rng: Random, checkpoint: Callable[[], None] | None = None, *,
+            cabinet_rng: Random | None = None) -> list[Placement]:
     """Try finite weighted sizes and poses, committing only at the caller."""
     primary = ASSEMBLY_PRIMARY[offering] if isinstance(offering, AssemblyKind) else offering
     free = len(catalogue.room.tiles) - len(catalogue.occupied)
@@ -38,6 +39,8 @@ def acquire(catalogue: RoomCatalogue, offering: OfferingKind, identity: int, dem
                 item = Placement(SizedOffering(identity, primary, size), site)
                 if not isinstance(offering, AssemblyKind):
                     return [item]
+                if offering is AssemblyKind.SLEEPING:
+                    return grow_sleeping(catalogue.floor, catalogue.room, catalogue.placed, item, cabinet_rng or rng)
                 members = grow_assembly(catalogue.floor, catalogue.room, catalogue.placed, item, eating, rng)
                 if members:
                     return members

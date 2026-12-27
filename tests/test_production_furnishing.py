@@ -57,7 +57,7 @@ class ExposureTests(TestCase):
                           (6,2),(7,1),(13,2),(14,3)])
         self.assertEqual(room_seed(seeds,4,2),room_seed(GenerationSeeds(42,99),4,2))
         self.assertNotEqual(room_seed(seeds,4,2),room_seed(seeds,4,3))
-        self.assertEqual(GENERATOR_REVISION,10)
+        self.assertEqual(GENERATOR_REVISION,11)
 
 
 
@@ -80,9 +80,9 @@ class ProductionFloorTests(TestCase):
             clear = local.tiles - occupied
             self.assertEqual(ordinary_network(endpoints(analysis, local), clear).reached, clear)
             rows.append([rid,room.intended,room.seed,physical,assess_room(floor, rid).capacities,room.stop_reason,[(a.kind.value,a.members) for a in room.assemblies]])
-        # Independently captured from corrected catalogue reference using the historical H2 override.
+        # Finished physical room records with the historical H2 override.
         self.assertEqual(sha256(json.dumps(rows,separators=(',',':')).encode()).hexdigest(),
-                         '79e3438400d2a1443075fe88a44dc080949b1aa22a9a07c9f32e7f599a106092')
+                         'f28e9892dcc1507464f72594cb0ed28ac8eb7b1312a708aa3a69a1aefa06c17e')
 
     def test_ground_and_summit(self) -> None:
         seeds=GenerationSeeds(6)

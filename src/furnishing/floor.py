@@ -13,7 +13,7 @@ from furnishing.planning import allocate_activities
 from generation_seeds import GenerationSeeds, Stream
 
 
-FURNISHING_REVISION = 2
+FURNISHING_REVISION = 4
 
 
 @dataclass(frozen=True)

@@ -91,6 +91,7 @@ class Playback:
     position: int = 0
     complete: bool = False
     playing: bool = False
+    final: tuple[Placement, ...] | None = None
     _activity_cache: tuple[int, RealizedActivities] | None = None
     _network_cache: tuple[int, dict[int, OrdinaryNetwork]] | None = None
     _use_cache: tuple[int, dict[int, OrdinaryUse]] | None = None
@@ -104,12 +105,22 @@ class Playback:
         return self.history[self.position] if self.position < len(self.history) else None
 
     @property
+    def steps(self) -> int:
+        return len(self.history) + int(self.final is not None)
+
+    @property
     def placements(self) -> tuple[Placement, ...]:
+        if self.final is not None and self.position == self.steps:
+            return self.final
         initial = self.geometry.initial if self.geometry else ()
         return (*initial, *(p for event in self.history[:self.position] for p in event.members))
 
+    def finish(self, placements: tuple[Placement, ...]) -> None:
+        self.final = placements
+        self._activity_cache = self._network_cache = self._use_cache = None
+
     def seek(self, position: int) -> None:
-        self.position = max(0, min(position, len(self.history)))
+        self.position = max(0, min(position, self.steps))
 
     def step(self, difference: int) -> None:
         self.seek(self.position + difference)
@@ -311,3 +322,4 @@ class GenerationFinished:
     seconds: float
     cancelled: bool
     error: str | None = None
+    placements: tuple[Placement, ...] | None = None

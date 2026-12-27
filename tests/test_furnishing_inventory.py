@@ -33,8 +33,12 @@ class InventoryTests(TestCase):
             self.assertEqual(playback.current,event)
             self.assertIsInstance(playback.inspect(event.members[0].site.position),Site)
         playback.seek(len(frames))
-        self.assertEqual(playback.placements,observed.placements)
+        self.assertEqual(playback.placements,tuple(p for event in frames for p in event.members))
         self.assertEqual(playback.inventory_current,terminal)
+        playback.finish(observed.placements)
+        playback.step(1)
+        self.assertEqual(playback.placements,observed.placements)
+        self.assertIsNone(playback.inventory_current)
 
     def test_induced_desk_chair_and_independent_measurement(self) -> None:
         g=prepare_geometry(Settings(scenario="equal-rectangle"))

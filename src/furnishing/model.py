@@ -17,7 +17,7 @@ class Kind(str, Enum):
     DESK = "desk"
     CHAIR = "chair"
     BED = "bed"
-    BEDSIDE_STAND = "bedside stand"
+    CABINET = "cabinet"
     BATHTUB = "bathtub"
     WASHSTAND = "washstand"
     SETTEE = "settee"

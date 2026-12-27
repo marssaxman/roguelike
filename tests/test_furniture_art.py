@@ -50,7 +50,7 @@ class FurnitureArtTests(TestCase):
         from furnishing import BedPose, Pose
         self.assertEqual(pose_key(Placement(SizedOffering(1,Kind.BED,(2,3)),RectSite(1,(4,4),(4,3),BedPose(3,2,"east")))),"double bed:E")
         self.assertEqual(pose_key(Placement(SizedOffering(1,Kind.BOOKCASE,(1,6)),RectSite(1,(4,4),(4,5),Pose(6,1,"north")))),"bookcase:S6")
-        for kind in (Kind.RANGE,Kind.CUPBOARD,Kind.DESK,Kind.BEDSIDE_STAND,Kind.WASHSTAND,Kind.ARMCHAIR):
+        for kind in (Kind.RANGE,Kind.CUPBOARD,Kind.DESK,Kind.CABINET,Kind.WASHSTAND,Kind.ARMCHAIR):
             self.assertEqual(pose_key(Placement(SizedOffering(1,kind),Site(1,(4,4),(4,3)))),f"{kind.value}:N")
         pack = replace(BUNDLED,name="Furniture fallback test",furniture={})
         with self.assertLogs("art_pack"):

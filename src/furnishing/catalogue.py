@@ -101,12 +101,11 @@ AFFINITY = {
     (Kind.RANGE,Kind.WORKTABLE): .9, (Kind.WORKTABLE,Kind.RANGE): 1.1,
     (Kind.CUPBOARD,Kind.RANGE): .6, (Kind.CUPBOARD,Kind.WORKTABLE): .7,
     (Kind.BOOKCASE,Kind.BOOKCASE): .8, (Kind.BOOKCASE,Kind.DESK): .8,
-    (Kind.DESK,Kind.BOOKCASE): .8, (Kind.BEDSIDE_STAND,Kind.BED): .7,
-    (Kind.BED,Kind.BEDSIDE_STAND): .5, (Kind.ARMCHAIR,Kind.SETTEE): .6,
+    (Kind.DESK,Kind.BOOKCASE): .8, (Kind.ARMCHAIR,Kind.SETTEE): .6,
     (Kind.SETTEE,Kind.ARMCHAIR): .6, (Kind.ARMCHAIR,Kind.BOOKCASE): .4,
 }
 LARGE = frozenset((Kind.WORKTABLE,Kind.BED,Kind.BATHTUB,Kind.SETTEE))
-SHELVING = frozenset((Kind.BOOKCASE,Kind.CUPBOARD,Kind.CHEST,Kind.BEDSIDE_STAND))
+SHELVING = frozenset((Kind.BOOKCASE,Kind.CUPBOARD,Kind.CHEST,Kind.CABINET))
 
 class RoomCatalogue:
     def __init__(self, floor: FurnishingFloor, room: RoomAnalysis) -> None:
@@ -158,14 +157,6 @@ class RoomCatalogue:
         if kind is Kind.CHAIR and source in (Kind.WORKTABLE,Kind.DESK):
             for p in interaction_tiles(item.site)&self.room.tiles:
                 field[p]=field.get(p,0.)+2.8
-        if kind is Kind.BEDSIDE_STAND and source is Kind.BED and isinstance(item.site,RectSite):
-            # Head-side neighbors, excluding the occupied rectangle.
-            pose=item.site.pose
-            x,y=item.site.position
-            for p in item.site.perimeter & self.room.tiles:
-                if ((pose.back=='north' and p[1]<=y) or (pose.back=='south' and p[1]>=y+pose.height-1)
-                    or (pose.back=='west' and p[0]<=x) or (pose.back=='east' and p[0]>=x+pose.width-1)):
-                    field[p]=field.get(p,0.)+1.3
 
     def influence(self, kind: Kind) -> dict[Position,float]:
         if kind not in self.fields:
@@ -199,7 +190,7 @@ class RoomCatalogue:
                 else:
                     interactions=pose.interactions(anchor)
                     possible=interactions&self.room.tiles
-                    if kind in (Kind.WORKTABLE,Kind.BED,Kind.BATHTUB,Kind.CHEST):
+                    if kind in (Kind.WORKTABLE,Kind.BED,Kind.BATHTUB,Kind.CHEST,Kind.CABINET):
                         possible-=self.floor.landings
                 if not possible:
                     continue

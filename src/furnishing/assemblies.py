@@ -1,28 +1,126 @@
-"""Transactional dining and writing acquisitions."""
+"""Transactional dining, writing and sleeping groups."""
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
 from math import ceil
 from random import Random
 
-from furnishing.model import FurnishingFloor, Kind, Placement, Site
-from furnishing.geometry import Pose, RectSite, RoomAccess, SizedOffering, interaction_tiles
+from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Site
+from furnishing.geometry import BedPose, Pose, RectSite, RoomAccess, SizedOffering, interaction_tiles
+from furnishing.catalogue import Candidate
+from maze.basemap import Position
 from furnishing.use import chair_approachable
 from floor_analysis import RoomAnalysis
 
 class AssemblyKind(str, Enum):
     DINING_SET = "dining set"
     WRITING_STATION = "writing station"
+    SLEEPING = "sleeping"
 
 
 OfferingKind = Kind | AssemblyKind
-ASSEMBLY_PRIMARY = {AssemblyKind.DINING_SET: Kind.WORKTABLE, AssemblyKind.WRITING_STATION: Kind.DESK}
+ASSEMBLY_PRIMARY = {AssemblyKind.DINING_SET: Kind.WORKTABLE, AssemblyKind.WRITING_STATION: Kind.DESK,
+                    AssemblyKind.SLEEPING: Kind.BED}
 
 
 @dataclass(frozen=True)
 class FurnitureAssembly:
     kind: AssemblyKind
     members: tuple[int, ...]
+
+
+Group = tuple[Placement, ...]
+
+
+def groups_for(items: Sequence[Placement], assemblies: Sequence[FurnitureAssembly]) -> list[Group]:
+    """Keep acquisition order, with the primary first in each group."""
+    by_id = {p.offering.id: p for p in items}
+    groups = {a.members[0]: tuple(by_id[i] for i in a.members) for a in assemblies}
+    attached = {i for a in assemblies for i in a.members[1:]}
+    return [groups.get(i, (p,)) for i, p in by_id.items() if i not in attached]
+
+
+def member_positions(group: Group, candidate: Candidate) -> tuple[Position, ...]:
+    primary = group[0].site
+    if isinstance(primary, RectSite) and isinstance(primary.pose, BedPose):
+        assert isinstance(candidate.pose, BedPose)
+        old = primary.pose.head_neighbors(primary.position)
+        new = candidate.pose.head_neighbors(candidate.anchor)
+        return tuple(new[old.index(member.site.position)] for member in group[1:])
+    x, y = primary.position
+    a, b = candidate.anchor
+    positions = []
+    for member in group[1:]:
+        dx, dy = member.site.position[0] - x, member.site.position[1] - y
+        if isinstance(primary, RectSite) and primary.pose.width != candidate.pose.width:
+            dx, dy = primary.pose.height - 1 - dy, dx
+        positions.append((a + dx, b + dy))
+    return tuple(positions)
+
+
+def relocate(state: RoomAccess, others: Sequence[Placement], group: Group, candidate: Candidate,
+             positions: tuple[Position, ...]) -> Group | None:
+    """Check the whole proposal against a prefix that excludes the moving group."""
+    primary = group[0]
+    site = state.inspect(primary.offering.kind, candidate.anchor, candidate.pose)
+    if not isinstance(site, Site):
+        return None
+    moved = [Placement(primary.offering, site)]
+    if primary.offering.kind is Kind.BED:
+        for member, point in zip(group[1:], positions):
+            prefix = RoomAccess(state.floor, state.room, [*others, *moved])
+            cabinet = _cabinet(prefix, moved[0], member.offering, point)
+            if cabinet is None:
+                return None
+            moved.append(cabinet)
+        return tuple(moved)
+    clear = state.ordinary_clear - candidate.footprint
+    for member, point in zip(group[1:], positions):
+        if point not in interaction_tiles(site) or point not in clear or point in state.endpoints:
+            return None
+        # Chairs only remove ordinary floor. Mechanical access is unchanged.
+        clear -= {point}
+        mask = state.bits.encode(clear)
+        if state.bits.component(mask, state.ordinary_root) != mask:
+            return None
+        moved.append(Placement(member.offering, Site(site.room_id, point, point)))
+        if not all(chair_approachable(p.site.position, clear) for p in moved[1:]):
+            return None
+    return tuple(moved)
+
+
+def _cabinet(state: RoomAccess, bed: Placement, offering: Offering, point: Position) -> Placement | None:
+    """Spend a head-side tile only if the bed keeps its usable sleeping places."""
+    assert isinstance(bed.site, RectSite) and isinstance(bed.site.pose, BedPose)
+    if point not in bed.site.pose.head_neighbors(bed.site.position):
+        return None
+    approaches = (bed.site.interactions & state.ordinary_clear) - state.floor.landings
+    width = min(bed.site.pose.width, bed.site.pose.height)
+    if not approaches or min(width, len(approaches - {point})) < min(width, len(approaches)):
+        return None
+    site = state.inspect(Kind.CABINET, point, Pose())
+    return Placement(offering, site) if isinstance(site, Site) else None
+
+
+def grow_sleeping(floor: FurnishingFloor, room: RoomAnalysis, placed: Sequence[Placement],
+                  bed: Placement, rng: Random) -> list[Placement]:
+    """A bed always succeeds. Each optional cabinet must also work independently."""
+    assert isinstance(bed.site, RectSite) and isinstance(bed.site.pose, BedPose)
+    draw = rng.random()
+    count = 0 if draw < .3 else 1 if draw < .7 else 2
+    members = [bed]
+    if count:
+        options = list(bed.site.pose.head_neighbors(bed.site.position))
+        rng.shuffle(options)
+        for point in options:
+            state = RoomAccess(floor, room, [*placed, *members])
+            offering = SizedOffering(bed.offering.id + len(members), Kind.CABINET)
+            cabinet = _cabinet(state, bed, offering, point)
+            if cabinet is not None:
+                members.append(cabinet)
+                if len(members) == count + 1:
+                    break
+    return members
 
 
 def requested_seats(site: Site, eating: float, quantile: float) -> int:

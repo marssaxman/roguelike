@@ -1,14 +1,19 @@
 """Detailed furnishing assessment for Tower Lab, benchmarks and audits."""
+from __future__ import annotations
+
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from furnishing.activities import ActivityVector, Affordances, collect_affordances
 from furnishing.circulation import OrdinaryNetwork, endpoints, ordinary_network
-from furnishing.floor import FurnishedFloor
 from furnishing.geometry import BedPose, RectSite, occupied_tiles
 from furnishing.model import FurnishingFloor, Kind, Placement
 from furnishing.use import UseAvailability, ordinary_availability
 from maze.basemap import Position
+
+if TYPE_CHECKING:
+    from furnishing.floor import FurnishedFloor
 
 
 @dataclass(frozen=True)
@@ -136,7 +141,7 @@ def assess_activities(floor: FurnishingFloor, room_id: int,
         elif kind in (Kind.SETTEE, Kind.ARMCHAIR):
             capacity = len(positions) if kind is Kind.SETTEE else 1
             group = lounging
-        elif kind in (Kind.CHEST, Kind.CUPBOARD, Kind.BOOKCASE):
+        elif kind in (Kind.CHEST, Kind.CUPBOARD, Kind.BOOKCASE, Kind.CABINET):
             group = storage
         else:
             continue

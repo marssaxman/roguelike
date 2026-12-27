@@ -14,7 +14,8 @@ def _generate(settings: Settings, output: Connection, cancelled: Event) -> None:
     start = perf_counter()
     try:
         result = run_generation(settings, output.send, output.send, cancelled.is_set)
-        output.send(GenerationFinished(perf_counter() - start, result is None))
+        output.send(GenerationFinished(perf_counter() - start, result is None,
+                                       placements=result.placements if result else None))
     except (BrokenPipeError, EOFError):
         # The viewer discarded this generation.
         pass
@@ -53,6 +54,8 @@ class GenerationJob:
                     playback.history.append(message)
             else:
                 playback.complete = not message.cancelled and message.error is None
+                if message.placements is not None:
+                    playback.finish(message.placements)
                 return message
             if perf_counter() >= deadline:
                 break

@@ -82,6 +82,18 @@ class Pose:
 class BedPose(Pose):
     """The back denotes the head of a bed, with access at either side or foot."""
 
+    def head_neighbors(self, anchor: Position) -> tuple[Position, Position]:
+        """The two lateral head positions in a consistent rotating order."""
+        x, y = anchor
+        right, bottom = x + self.width - 1, y + self.height - 1
+        if self.back == "north":
+            return (x-1, y), (right+1, y)
+        if self.back == "east":
+            return (right, y-1), (right, bottom+1)
+        if self.back == "south":
+            return (right+1, bottom), (x-1, bottom)
+        return (x, bottom+1), (x, y-1)
+
     @cached_property
     def front_offsets(self) -> frozenset[Position]:
         dx, dy = DIRECTIONS[self.back]
@@ -177,6 +189,7 @@ class RoomAccess:
         self.endpoints = endpoints(floor, room)
         self.required = self.endpoints
         self.faces = {point: item.offering.id for item in local for point in required_tiles(item.site)}
+        self.cabinet_faces = {item.site.working_face for item in local if item.offering.kind is Kind.CABINET}
         self.required |= self.faces.keys()
         self.tables = tuple((item.offering.id, interaction_tiles(item.site) - floor.landings)
                             for item in local if is_flexible_table(item.site))
@@ -244,6 +257,8 @@ class RoomAccess:
         if footprint & self.endpoints:
             return RejectedPose(Rejection.CIRCULATION_ENDPOINT, min(footprint & self.endpoints))
         if kind is Kind.CHAIR:
+            if anchor in self.cabinet_faces:
+                return RejectedPose(Rejection.WORKING_FACE, anchor)
             if anchor not in self.reached:
                 return RejectedPose(Rejection.UNREACHABLE_SEAT, anchor)
             failure = self._ordinary_failure(footprint)
@@ -261,6 +276,9 @@ class RoomAccess:
                 return RejectedPose(Rejection.NEEDS_WALL, min(unsupported, default=anchor))
             interactions = pose.interactions(anchor)
             possible = interactions
+        elif kind is Kind.CABINET:
+            interactions = pose.interactions(anchor)
+            possible = interactions - self.floor.landings - self.occupied.keys()
         elif kind in (Kind.WORKTABLE, Kind.BED, Kind.BATHTUB, Kind.CHEST):
             interactions = pose.interactions(anchor)
             possible = interactions - self.floor.landings

@@ -12,11 +12,12 @@ from furnishing.catalogue import RoomCatalogue, lottery
 from furnishing.geometry import area_of
 from furnishing.model import FurnishingFloor, Kind, Placement
 from furnishing.placement import acquire
+from furnishing.reflow import reflow
 
 OFFERING_KINDS: tuple[OfferingKind, ...] = (
     Kind.RANGE, Kind.WORKTABLE, AssemblyKind.DINING_SET, Kind.CUPBOARD,
     AssemblyKind.WRITING_STATION, Kind.BOOKCASE, Kind.CHAIR,
-    Kind.BED, Kind.BEDSIDE_STAND, Kind.BATHTUB, Kind.WASHSTAND,
+    AssemblyKind.SLEEPING, Kind.CABINET, Kind.BATHTUB, Kind.WASHSTAND,
     Kind.SETTEE, Kind.ARMCHAIR, Kind.CHEST,
 )
 MATRIX: dict[str, dict[OfferingKind, float]] = {
@@ -24,10 +25,10 @@ MATRIX: dict[str, dict[OfferingKind, float]] = {
     "eating": {Kind.WORKTABLE: 0., AssemblyKind.DINING_SET: 5, Kind.CUPBOARD: 1},
     "reading": {AssemblyKind.WRITING_STATION: 1, Kind.BOOKCASE: 4, Kind.CHAIR: 3},
     "writing": {Kind.WORKTABLE: 1, Kind.CUPBOARD: 1, AssemblyKind.WRITING_STATION: 5, Kind.BOOKCASE: 2},
-    "sleeping": {Kind.BED: 5, Kind.BEDSIDE_STAND: 2, Kind.CUPBOARD: 1, Kind.CHAIR: 1, Kind.CHEST: 1},
+    "sleeping": {AssemblyKind.SLEEPING: 5, Kind.CABINET: 2, Kind.CUPBOARD: 1, Kind.CHAIR: 1, Kind.CHEST: 1},
     "bathing": {Kind.BATHTUB: 5, Kind.WASHSTAND: 3, Kind.CUPBOARD: 1, Kind.CHAIR: 1},
     "lounging": {Kind.SETTEE: 4, Kind.ARMCHAIR: 4, Kind.WORKTABLE: 1, Kind.BOOKCASE: 1},
-    "storage": {Kind.CHEST: 5, Kind.CUPBOARD: 3, Kind.BOOKCASE: 2},
+    "storage": {Kind.CHEST: 4, Kind.CABINET: 1, Kind.CUPBOARD: 3, Kind.BOOKCASE: 2},
 }
 # Keep the original activity-row totals, including the eating row's
 # redistribution to dining sets. Multiplication order is intentional.
@@ -37,7 +38,7 @@ REPETITION: dict[OfferingKind, float] = {
     Kind.RANGE: 5., Kind.DESK: 3., AssemblyKind.WRITING_STATION: 3.,
     AssemblyKind.DINING_SET: 2.5, Kind.WORKTABLE: 1.5, Kind.CUPBOARD: 1.5,
     Kind.BOOKCASE: .5, Kind.CHAIR: 1.,
-    Kind.BED: 3., Kind.BEDSIDE_STAND: 1.5, Kind.BATHTUB: 5., Kind.WASHSTAND: 3.,
+    AssemblyKind.SLEEPING: 3., Kind.CABINET: 1.5, Kind.BATHTUB: 5., Kind.WASHSTAND: 3.,
     Kind.SETTEE: 2., Kind.ARMCHAIR: 1.5, Kind.CHEST: 1.,
 }
 SAFETY_DRAWS = 128
@@ -168,14 +169,28 @@ def furnish_room(floor: FurnishingFloor, room_id: int, settings: InventorySettin
                  checkpoint: Callable[[], None] | None = None,
                  initial: Sequence[Placement] = (),
                  retain_decisions: bool = True) -> tuple[Layout, InventoryDecision]:
-    """Generate the room from independent intent and seed; optionally observe draws.
+    """Generate a finished room. Observed draws describe its acquisition prefix."""
+    catalogue = RoomCatalogue(local_floor(floor, room_id), floor.analysis.rooms[room_id])
+    layout, terminal = acquire_room(catalogue, settings, observer=observer, checkpoint=checkpoint,
+                                    initial=initial, retain_decisions=retain_decisions)
+    if checkpoint:
+        checkpoint()
+    placements = reflow(catalogue, layout.placements, layout.assemblies)
+    return replace(layout, placements=placements), terminal
+
+
+def acquire_room(catalogue: RoomCatalogue, settings: InventorySettings, *,
+                 observer: Callable[[InventoryDecision], None] | None = None,
+                 checkpoint: Callable[[], None] | None = None,
+                 initial: Sequence[Placement] = (),
+                 retain_decisions: bool = True) -> tuple[Layout, InventoryDecision]:
+    """Fill a fresh catalogue with the room's acquisitions.
 
     Successful acquisition events contain their physical members, including
     assemblies. Their probabilities describe the initial inventory lottery.
     Failed offerings are removed and retried with fresh random draws.
     """
-    floor = local_floor(floor, room_id)
-    catalogue = RoomCatalogue(floor, floor.analysis.rooms[room_id])
+    floor, room_id = catalogue.floor, catalogue.room.id
     if initial:
         catalogue.commit(tuple(p for p in initial if p.site.room_id == room_id))
     counts: Counter[OfferingKind] = Counter(p.offering.kind for p in catalogue.placed)
@@ -205,14 +220,16 @@ def furnish_room(floor: FurnishingFloor, room_id: int, settings: InventorySettin
                     break
                 demand = options.pop(chosen)
                 identity = max((p.offering.id for p in catalogue.placed), default=0) + 1
+                # Optional members cannot consume the room's lottery or pose draws.
+                cabinet_rng = Random(f"cabinet:{settings.seed}:{identity}") if demand.kind is AssemblyKind.SLEEPING else None
                 members = acquire(catalogue, demand.kind, identity,
                                   sum(demand.contributions) + demand.induced,
-                                  settings.activities[1], rng, checkpoint)
+                                  settings.activities[1], rng, checkpoint, cabinet_rng=cabinet_rng)
                 if members:
                     catalogue.commit(members)
                     selected = demand.kind
                     counts[selected] += 1
-                    if isinstance(selected, AssemblyKind):
+                    if isinstance(selected, AssemblyKind) and len(members) > 1:
                         assemblies.append(FurnitureAssembly(selected, tuple(p.offering.id for p in members)))
                         if selected is AssemblyKind.DINING_SET:
                             dining.add(identity)

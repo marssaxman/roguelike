@@ -55,8 +55,8 @@ mechanism and ordinary duration.
 | Worktable of any catalogue size or desk | Cardinal perimeter | 250 |
 | Step from furniture to clear floor | Reverse of the legal entry edge | 150 |
 
-Other furnishings, including bookcases, cupboards, chests, ranges, bedside
-stands, bathtubs and washstands, remain solid. A furniture-related step must
+Other furnishings, including bookcases, cupboards, chests, ranges, cabinets,
+bathtubs and washstands, remain solid. A furniture-related step must
 be cardinal, including a step within one footprint. Between separate pieces,
 both corresponding edges must be accessible. Every entry edge is reversible,
 so the original approach remains an exit if clear. Within an eligible

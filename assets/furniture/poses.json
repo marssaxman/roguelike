@@ -202,7 +202,7 @@
     ]
    ]
   },
-  "bedside stand:S": {
+  "cabinet:S": {
    "width": 1,
    "height": 1,
    "cells": [
@@ -212,7 +212,7 @@
     ]
    ]
   },
-  "bedside stand:E": {
+  "cabinet:E": {
    "width": 1,
    "height": 1,
    "cells": [
@@ -222,7 +222,7 @@
     ]
    ]
   },
-  "bedside stand:N": {
+  "cabinet:N": {
    "width": 1,
    "height": 1,
    "cells": [
@@ -232,7 +232,7 @@
     ]
    ]
   },
-  "bedside stand:W": {
+  "cabinet:W": {
    "width": 1,
    "height": 1,
    "cells": [

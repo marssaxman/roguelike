@@ -2,7 +2,7 @@
 from collections import deque
 from collections.abc import Set
 
-from furnishing import FurnishedFloor, Kind, RectSite, occupied_tiles, interaction_tiles
+from furnishing import AssemblyKind, BedPose, FurnishedFloor, Kind, RectSite, occupied_tiles, interaction_tiles
 from furnishing.geometry import required_tiles, is_flexible_table, poses_for, wall_backed, size_of
 from furnishing.model import WALL_KINDS
 from furnishing.assemblies import ASSEMBLY_PRIMARY
@@ -65,6 +65,8 @@ def audit(furnished: FurnishedFloor) -> tuple[int,int]:
         assert mechanical==free and endpoints<=ordinary, (rid,"circulation")
         for p in record.placements:
             assert required_tiles(p.site)<=mechanical, (rid,p,"working face")
+            if p.offering.kind is Kind.CABINET:
+                assert p.site.working_face in ordinary - floor.landings, (rid,p,"cabinet access")
             if is_flexible_table(p.site):
                 assert (interaction_tiles(p.site)-floor.landings)&mechanical, (rid,p,"flexible access")
         by_id={p.offering.id:p for p in record.placements}
@@ -74,6 +76,13 @@ def audit(furnished: FurnishedFloor) -> tuple[int,int]:
             membership.update(assembly.members)
             primary=by_id[assembly.members[0]]
             assert primary.offering.kind is ASSEMBLY_PRIMARY[assembly.kind]
+            if assembly.kind is AssemblyKind.SLEEPING:
+                assert isinstance(primary.site,RectSite) and isinstance(primary.site.pose,BedPose)
+                assert len(assembly.members) in (2,3)
+                sides=primary.site.pose.head_neighbors(primary.site.position)
+                assert all(by_id[i].offering.kind is Kind.CABINET and by_id[i].site.position in sides
+                           for i in assembly.members[1:]), (rid,assembly,"cabinet membership")
+                continue
             assert all(by_id[i].offering.kind is Kind.CHAIR and by_id[i].site.position in interaction_tiles(primary.site)
                        for i in assembly.members[1:]), (rid,assembly,"seat membership")
         occupied.update(local)

@@ -3,6 +3,7 @@ from collections.abc import Iterable, Set
 
 from maze.basemap import Position
 
+Distances = dict[tuple[Position, Position], int]
 
 class RoomBits:
     """Map interior coordinates to bits within a padded bounding rectangle.
@@ -29,6 +30,28 @@ class RoomBits:
 
     def decode(self, mask: int) -> frozenset[Position]:
         return frozenset(p for p,bit in self.bits.items() if bit&mask)
+
+    def distances(self, clear: int, endpoints: frozenset[Position]) -> Distances:
+        """Shortest cardinal paths on connected clear floor, once per unordered pair."""
+        ordered = sorted(endpoints)
+        result: Distances = {}
+        stride = self.stride
+        for i, start in enumerate(ordered[:-1]):
+            remaining = {self.bits[q]: q for q in ordered[i+1:]}
+            reached = self.bits[start]
+            depth = 0
+            while remaining:
+                depth += 1
+                neighbors = (reached << 1) | (reached >> 1) | (reached << stride) | (reached >> stride)
+                expanded = reached | (neighbors & clear)
+                if expanded == reached:
+                    raise ValueError("Disconnected circulation endpoints")
+                reached = expanded
+                for target, point in list(remaining.items()):
+                    if reached & target:
+                        result[start, point] = depth
+                        del remaining[target]
+        return result
 
     def component(self, remaining: int, root_bit: int, *, targets: int | None = None) -> int:
         """Return the component, or stop as soon as every supplied target is reached.
