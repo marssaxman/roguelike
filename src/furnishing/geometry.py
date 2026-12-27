@@ -9,7 +9,8 @@ from itertools import product
 from furnishing.circulation import endpoints
 from furnishing.connectivity import RoomBits
 from floor_analysis import RoomAnalysis, SIDES
-from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Rejection, Site, WALL_KINDS, _wall_faces
+from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Rejection, Site, _wall_faces
+from furnishing.spatial import SPATIAL
 from maze.basemap import Position
 
 TABLE_SIZES = ((1, 1), (1, 2), (1, 3), (1, 4), (1, 6), (1, 8), (2, 3), (2, 4), (2, 6), (2, 8))
@@ -189,7 +190,7 @@ class RoomAccess:
         self.endpoints = endpoints(floor, room)
         self.required = self.endpoints
         self.faces = {point: item.offering.id for item in local for point in required_tiles(item.site)}
-        self.cabinet_faces = {item.site.working_face for item in local if item.offering.kind is Kind.CABINET}
+        self.ordinary_faces = {item.site.working_face for item in local if SPATIAL[item.offering.kind].ordinary_face}
         self.required |= self.faces.keys()
         self.tables = tuple((item.offering.id, interaction_tiles(item.site) - floor.landings)
                             for item in local if is_flexible_table(item.site))
@@ -257,7 +258,7 @@ class RoomAccess:
         if footprint & self.endpoints:
             return RejectedPose(Rejection.CIRCULATION_ENDPOINT, min(footprint & self.endpoints))
         if kind is Kind.CHAIR:
-            if anchor in self.cabinet_faces:
+            if anchor in self.ordinary_faces:
                 return RejectedPose(Rejection.WORKING_FACE, anchor)
             if anchor not in self.reached:
                 return RejectedPose(Rejection.UNREACHABLE_SEAT, anchor)
@@ -276,13 +277,13 @@ class RoomAccess:
                 return RejectedPose(Rejection.NEEDS_WALL, min(unsupported, default=anchor))
             interactions = pose.interactions(anchor)
             possible = interactions
-        elif kind is Kind.CABINET:
+        elif SPATIAL[kind].ordinary_face:
             interactions = pose.interactions(anchor)
             possible = interactions - self.floor.landings - self.occupied.keys()
-        elif kind in (Kind.WORKTABLE, Kind.BED, Kind.BATHTUB, Kind.CHEST):
+        elif SPATIAL[kind].avoid_landings:
             interactions = pose.interactions(anchor)
             possible = interactions - self.floor.landings
-        elif kind in WALL_KINDS:
+        elif SPATIAL[kind].requires_wall:
             interactions = pose.interactions(anchor)
             possible = frozenset(self.wall_faces.get(anchor, ()))
             if not possible:
@@ -320,7 +321,7 @@ class RoomAccess:
             return failure
         if len(reached) != len(remaining):
             return RejectedPose(Rejection.ISOLATES_FLOOR, min(remaining - reached))
-        if kind in (Kind.WORKTABLE, Kind.BOOKCASE, Kind.BED, Kind.BATHTUB, Kind.SETTEE, Kind.CHEST):
+        if kind in RECTANGULAR_SIZES:
             return RectSite.inspected(self.room.id, anchor, min(available), pose,
                                       footprint, interactions)
         return Site(self.room.id, anchor, min(available))

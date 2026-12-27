@@ -4,7 +4,7 @@ from collections.abc import Set
 
 from furnishing import AssemblyKind, BedPose, FurnishedFloor, Kind, RectSite, occupied_tiles, interaction_tiles
 from furnishing.geometry import required_tiles, is_flexible_table, poses_for, wall_backed, size_of
-from furnishing.model import WALL_KINDS
+from furnishing.spatial import SPATIAL
 from furnishing.assemblies import ASSEMBLY_PRIMARY
 from maze.basemap import Position
 from floor_analysis import SIDES
@@ -52,7 +52,7 @@ def audit(furnished: FurnishedFloor) -> tuple[int,int]:
                 x,y=p.site.position
                 u,v=p.site.working_face
                 assert abs(x-u)+abs(y-v)==1
-                if p.offering.kind in WALL_KINDS:
+                if SPATIAL[p.offering.kind].requires_wall:
                     assert any((x,y) in run.tiles and (u,v)==(x-directions[run.side][0],y-directions[run.side][1])
                                for run in room.wall_runs), (rid,p,"wall support")
             local.update(cells)

@@ -43,9 +43,6 @@ class Rejection(IntEnum):
     ISOLATES_FLOOR = 17
 
 
-WALL_KINDS = frozenset((Kind.RANGE, Kind.CUPBOARD, Kind.BOOKCASE, Kind.WASHSTAND))
-
-
 @dataclass(frozen=True)
 class Offering:
     id: int

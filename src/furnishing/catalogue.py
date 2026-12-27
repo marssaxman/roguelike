@@ -6,7 +6,8 @@ from random import Random
 
 from floor_analysis import RoomAnalysis
 from furnishing.model import Kind, Placement, Site, FurnishingFloor
-from furnishing.model import WALL_KINDS, _wall_faces
+from furnishing.model import _wall_faces
+from furnishing.spatial import AFFINITY, SPATIAL
 from furnishing.geometry import (BedPose, DIRECTIONS, Pose, RectSite, SizedOffering, RECTANGULAR_SIZES, poses_for,
                                  wall_backed, occupied_tiles, required_tiles, interaction_tiles)
 from furnishing.connectivity import RoomBits
@@ -17,15 +18,15 @@ def architectural_factors(floor: FurnishingFloor, kind: Kind, site: Site) -> tup
     room = floor.analysis.rooms[site.room_id]
     neighbors = site.perimeter
     factors = [("base", 1.0)]
-    if kind in WALL_KINDS:
+    if SPATIAL[kind].requires_wall:
         length = max(len(run.tiles) for run in room.wall_runs if site.position in run.tiles)
         factors.append(("wall run length", 1 + 0.25 * min(4, length - 1)))
-    if kind is not Kind.CHAIR:
+    if not SPATIAL[kind].seat:
         factors.append(("space around site", 1 + 0.25 * (len(neighbors & room.tiles) - 1)))
-    if kind in (Kind.BOOKCASE, Kind.DESK):
+    if SPATIAL[kind].quiet:
         factors.append(("quiet room", 1 / (1 + 0.3 * max(0, room.degree - 1))))
         factors.append(("distance from through lane", 0.7 if neighbors.intersection(floor.lane) else 1.0))
-    if kind is Kind.CHAIR:
+    if SPATIAL[kind].seat:
         factors.append(("outside through lane and approaches",
                         0.25 if site.position in floor.lane or site.position in floor.approaches else 1.0))
     return tuple(factors)
@@ -47,7 +48,7 @@ def rectangular_architecture(floor: FurnishingFloor, kind: Kind, site: Site) -> 
                      if run.side == site.pose.back and site.occupied.issubset(run.tiles))
         factors.append(("wall run length", 1 + .25 * min(4, length - 1)))
     factors.append(("space around footprint", 1 + .25 * (4 * len(perimeter & room.tiles) / len(perimeter) - 1)))
-    if kind is Kind.BOOKCASE:
+    if SPATIAL[kind].quiet:
         factors.append(("quiet room", 1 / (1 + .3 * max(0, room.degree - 1))))
         factors.append(("distance from through lane", .7 if perimeter.intersection(floor.lane) else 1.0))
     return tuple(factors)
@@ -95,18 +96,6 @@ class Partition:
             mask |= self.occupies.get(point,0)
         self.available &= ~mask
 
-# Attraction amplitudes in log-weight space. Fields decay linearly over
-# four cardinal steps from the physical footprint, with a bounded sum.
-AFFINITY = {
-    (Kind.RANGE,Kind.WORKTABLE): .9, (Kind.WORKTABLE,Kind.RANGE): 1.1,
-    (Kind.CUPBOARD,Kind.RANGE): .6, (Kind.CUPBOARD,Kind.WORKTABLE): .7,
-    (Kind.BOOKCASE,Kind.BOOKCASE): .8, (Kind.BOOKCASE,Kind.DESK): .8,
-    (Kind.DESK,Kind.BOOKCASE): .8, (Kind.ARMCHAIR,Kind.SETTEE): .6,
-    (Kind.SETTEE,Kind.ARMCHAIR): .6, (Kind.ARMCHAIR,Kind.BOOKCASE): .4,
-}
-LARGE = frozenset((Kind.WORKTABLE,Kind.BED,Kind.BATHTUB,Kind.SETTEE))
-SHELVING = frozenset((Kind.BOOKCASE,Kind.CUPBOARD,Kind.CHEST,Kind.CABINET))
-
 class RoomCatalogue:
     def __init__(self, floor: FurnishingFloor, room: RoomAnalysis) -> None:
         self.floor, self.room = floor, room
@@ -145,16 +134,17 @@ class RoomCatalogue:
         cells = occupied_tiles(item.site)
         # Distribute large objects and leave withdrawal space. Shelves
         # tolerate contact with other shelving, and chairs seek surfaces.
-        repel = .9 if kind in LARGE else .35
-        if source is Kind.CHAIR:
+        target, neighbor = SPATIAL[kind], SPATIAL[source]
+        repel = .9 if target.large else .35
+        if neighbor.seat:
             repel *= .3
-        if kind in SHELVING and source in SHELVING:
+        if target.shelving and neighbor.shelving:
             repel *= .2
         attraction = AFFINITY.get((kind,source),0.)
         # Iterate only the union of nearby tiles, not the whole room.
         for point,d in self._distances(cells).items():
             field[point] = field.get(point,0.) + attraction*(1-d/5) - repel*max(0,1-d/4)
-        if kind is Kind.CHAIR and source in (Kind.WORKTABLE,Kind.DESK):
+        if target.seat and neighbor.surface:
             for p in interaction_tiles(item.site)&self.room.tiles:
                 field[p]=field.get(p,0.)+2.8
 
@@ -173,24 +163,25 @@ class RoomCatalogue:
         candidates: list[Candidate] = []
         occupies: dict[Position,int] = {}
         offering=SizedOffering(0,kind,size)
+        preference = SPATIAL[kind]
         for pose in poses_for(offering):
             mask=anchors_mask(self.bits,pose.offsets,self.unprotected_mask)
             if wall_backed(pose):
                 mask &= anchors_mask(self.bits,pose.offsets,self.support[pose.back])
             for anchor in sorted(self.bits.decode(mask)):
                 footprint=pose.footprint(anchor)
-                if kind is Kind.CHAIR:
+                if preference.seat:
                     possible=frozenset((anchor,))
                 elif wall_backed(pose):
                     interactions=possible=pose.interactions(anchor)
                     if not possible <= self.room.tiles:
                         continue
-                elif kind in WALL_KINDS:
+                elif preference.requires_wall:
                     possible=frozenset(self.wall_faces.get(anchor,()))
                 else:
                     interactions=pose.interactions(anchor)
                     possible=interactions&self.room.tiles
-                    if kind in (Kind.WORKTABLE,Kind.BED,Kind.BATHTUB,Kind.CHEST,Kind.CABINET):
+                    if preference.avoid_landings:
                         possible-=self.floor.landings
                 if not possible:
                     continue
@@ -199,14 +190,14 @@ class RoomCatalogue:
                 architectural=prod(v for _,v in rectangular_architecture(self.floor,kind,site))
                 openness=len(site.perimeter & self.room.tiles)/max(1,len(site.perimeter))
                 route=len(footprint & self.lane)/len(footprint)
-                base=log(architectural)+(.8*openness if kind in LARGE else .2*openness)-.7*route
+                base=log(architectural)+(.8*openness if preference.large else .2*openness)-.7*route
                 center=(anchor[0]+(pose.width-1)//2,anchor[1]+(pose.height-1)//2)
                 bit=1<<len(candidates)
                 candidates.append(Candidate(anchor,pose,footprint,center,base))
                 for point in footprint:
                     occupies[point]=occupies.get(point,0)|bit
         partition=Partition(candidates,occupies,(1<<len(candidates))-1)
-        partition.exclude(self.occupied | (self.faces if kind is not Kind.CHAIR else set()))
+        partition.exclude(self.occupied | (self.faces if not preference.seat else set()))
         self.partitions[key]=partition
         return partition
 
@@ -228,7 +219,7 @@ class RoomCatalogue:
             self.occupied.update(cells)
             self.faces.update(faces)
             for (kind,_),partition in self.partitions.items():
-                partition.exclude(cells | (faces if kind is not Kind.CHAIR else frozenset()))
+                partition.exclude(cells | (faces if not SPATIAL[kind].seat else frozenset()))
         for item in members:
             for kind,field in self.fields.items():
                 self._influence(kind,field,item)

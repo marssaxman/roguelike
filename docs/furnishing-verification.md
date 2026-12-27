@@ -53,8 +53,8 @@ Targeted tests also exercise a single-entry room, chair/solid barricades in eith
 ## Repeat the checks
 
 The current `tests/fixtures/furnishing-reference.json` records the ten seeds
-under generator revision 11 and furnishing revision 4. The 49×49 towers contain 2,098 rooms across 100
-floors. The verifier checks these fingerprints in either generation order. The production reflow pass matched the selected composition reference on the ten towers and three additional seeds before the cabinet change. The current manifest includes the new sleeping assemblies.
+under generator revision 12 and furnishing revision 5. The 49×49 towers contain 2,098 rooms across 100
+floors. The verifier checks these fingerprints in either generation order. The production reflow pass matched the selected composition reference on the ten towers and three additional seeds before the cabinet change. Revision 5 exempts members of the same group from external contact penalties. The refactor preserved every room in revision 4. The correction changed 20 room fingerprints and three floor capacity vectors. The separate cabinet-face protection changed no measured layout.
 
 From the repository root with the development environment installed.
 

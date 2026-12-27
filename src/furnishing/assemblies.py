@@ -7,9 +7,11 @@ from random import Random
 
 from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Site
 from furnishing.geometry import BedPose, Pose, RectSite, RoomAccess, SizedOffering, interaction_tiles
-from furnishing.catalogue import Candidate
+from furnishing.catalogue import Candidate, RoomCatalogue
+from furnishing.pressure import shifted
+from furnishing.spatial import SPATIAL
 from maze.basemap import Position
-from furnishing.use import chair_approachable
+from furnishing.use import has_approach
 from floor_analysis import RoomAnalysis
 
 class AssemblyKind(str, Enum):
@@ -42,6 +44,8 @@ def groups_for(items: Sequence[Placement], assemblies: Sequence[FurnitureAssembl
 
 def member_positions(group: Group, candidate: Candidate) -> tuple[Position, ...]:
     primary = group[0].site
+    if len(group) == 1:
+        return ()
     if isinstance(primary, RectSite) and isinstance(primary.pose, BedPose):
         assert isinstance(candidate.pose, BedPose)
         old = primary.pose.head_neighbors(primary.position)
@@ -58,6 +62,27 @@ def member_positions(group: Group, candidate: Candidate) -> tuple[Position, ...]
     return tuple(positions)
 
 
+def member_anchors(cat: RoomCatalogue, state: RoomAccess, group: Group, candidate: Candidate) -> int:
+    """Intersect the free anchors for each translated member of this pose."""
+    free = state.ordinary_mask & cat.unprotected_mask
+    anchors = free
+    for member, (x, y) in zip(group[1:], member_positions(group, candidate)):
+        allowed = free if SPATIAL[member.offering.kind].seat else free & ~cat.bits.encode(state.faces)
+        offset = x - candidate.anchor[0] + (y - candidate.anchor[1]) * cat.bits.stride
+        anchors &= shifted(allowed, offset)
+    return anchors
+
+
+def members_approachable(state: RoomAccess, candidate: Candidate, positions: tuple[Position, ...]) -> bool:
+    """Screen member access before ranking. The transaction verifies the exact faces."""
+    clear = state.ordinary_clear - candidate.footprint - set(positions)
+    return all(has_approach(point, clear) for point in positions)
+
+
+def associated_seats(groups: Sequence[Group]) -> set[int]:
+    return {p.offering.id for group in groups for p in group[1:] if SPATIAL[p.offering.kind].seat}
+
+
 def relocate(state: RoomAccess, others: Sequence[Placement], group: Group, candidate: Candidate,
              positions: tuple[Position, ...]) -> Group | None:
     """Check the whole proposal against a prefix that excludes the moving group."""
@@ -66,7 +91,7 @@ def relocate(state: RoomAccess, others: Sequence[Placement], group: Group, candi
     if not isinstance(site, Site):
         return None
     moved = [Placement(primary.offering, site)]
-    if primary.offering.kind is Kind.BED:
+    if isinstance(site, RectSite) and isinstance(site.pose, BedPose):
         for member, point in zip(group[1:], positions):
             prefix = RoomAccess(state.floor, state.room, [*others, *moved])
             cabinet = _cabinet(prefix, moved[0], member.offering, point)
@@ -76,7 +101,9 @@ def relocate(state: RoomAccess, others: Sequence[Placement], group: Group, candi
         return tuple(moved)
     clear = state.ordinary_clear - candidate.footprint
     for member, point in zip(group[1:], positions):
-        if point not in interaction_tiles(site) or point not in clear or point in state.endpoints:
+        # The fast path bypasses inspect(), but must protect the same ordinary faces.
+        if (point not in interaction_tiles(site) or point not in clear
+                or point in state.endpoints or point in state.ordinary_faces):
             return None
         # Chairs only remove ordinary floor. Mechanical access is unchanged.
         clear -= {point}
@@ -84,7 +111,7 @@ def relocate(state: RoomAccess, others: Sequence[Placement], group: Group, candi
         if state.bits.component(mask, state.ordinary_root) != mask:
             return None
         moved.append(Placement(member.offering, Site(site.room_id, point, point)))
-        if not all(chair_approachable(p.site.position, clear) for p in moved[1:]):
+        if not all(has_approach(p.site.position, clear) for p in moved[1:]):
             return None
     return tuple(moved)
 
@@ -146,7 +173,7 @@ def grow_assembly(floor: FurnishingFloor, room: RoomAnalysis, placed: Sequence[P
             # Accepted chairs preserve connectivity of the entire remaining
             # ordinary clear set. No second flood is needed for seat approaches.
             reached = state.ordinary_clear - {point}
-            if not all(chair_approachable(p, reached) for p in [*(m.site.position for m in members[1:]), point]):
+            if not all(has_approach(p, reached) for p in [*(m.site.position for m in members[1:]), point]):
                 continue
             members.append(Placement(SizedOffering(surface.offering.id + len(members), Kind.CHAIR), site))
             break

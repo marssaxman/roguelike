@@ -3,13 +3,15 @@ from collections.abc import Sequence
 from heapq import nlargest
 
 from floor_analysis import SIDES
-from furnishing.assemblies import AssemblyKind, FurnitureAssembly, Group, groups_for, member_positions, relocate
+from furnishing.assemblies import (FurnitureAssembly, Group, associated_seats, groups_for, member_anchors,
+                                    member_positions, members_approachable, relocate)
 from furnishing.assessment import RealizedActivities, assess_activities
-from furnishing.catalogue import AFFINITY, LARGE, SHELVING, Candidate, RoomCatalogue, ids
+from furnishing.catalogue import Candidate, RoomCatalogue, ids
 from furnishing.connectivity import Distances
 from furnishing.geometry import DIRECTIONS, Pose, RectSite, RoomAccess, interaction_tiles, occupied_tiles, size_of
-from furnishing.model import Kind, Placement, Site, WALL_KINDS
-from furnishing.pressure import SURFACES, Pressure, edge_masks, shifted
+from furnishing.model import Placement, Site
+from furnishing.spatial import SPATIAL, unrelated
+from furnishing.pressure import Pressure, edge_masks, shifted
 from maze.basemap import Position
 
 VISITS = 4
@@ -23,11 +25,6 @@ def _supported(cat: RoomCatalogue, item: Placement) -> bool:
     side = list(DIRECTIONS).index(site.pose.back)
     head = edge_masks(cat.bits, site.position, site.pose)[side]
     return head & cat.support[site.pose.back] == head
-
-
-def _unrelated(a: Kind, b: Kind) -> bool:
-    return (a != Kind.CHAIR and b != Kind.CHAIR and not (a in SHELVING and b in SHELVING)
-            and (a, b) not in AFFINITY and (b, a) not in AFFINITY)
 
 
 def _imbalance(site: RectSite, bare: frozenset[Position]) -> float:
@@ -55,24 +52,29 @@ def _visits(cat: RoomCatalogue, groups: list[Group]) -> list[int]:
         group = groups[index]
         primary = group[0]
         kind, site = primary.offering.kind, primary.site
+        preference = SPATIAL[kind]
         area = sum(len(occupied_tiles(p.site)) for p in group)
-        if kind in WALL_KINDS or kind == Kind.SETTEE:
+        if not preference.diagnose:
             return 0., area
         severity = 0.
+        # Only external objects can be undesirable contacts. Keep the full
+        # occupancy for clearance and usable frontage below.
         for neighbor in {occupied[q] for q in site.perimeter & occupied.keys()}:
+            if neighbor in group:
+                continue
             other = neighbor.offering.kind
-            if _unrelated(kind, other):
-                if kind in LARGE and other in LARGE:
+            if unrelated(kind, other):
+                if preference.large and SPATIAL[other].large:
                     severity += 4.
-                elif kind in LARGE or other in LARGE or Kind.DESK in (kind, other):
+                elif preference.sensitive or SPATIAL[other].sensitive:
                     severity += 1.65
                 else:
                     severity += .85
-        if kind in LARGE or kind == Kind.DESK:
+        if preference.sensitive:
             edge = interaction_tiles(site) - cat.floor.landings
             used = len(edge & bare)
-            if kind in SURFACES:
-                used += sum(occupied[q].offering.kind == Kind.CHAIR and bool(occupied[q].site.perimeter & bare)
+            if preference.surface:
+                used += sum(SPATIAL[occupied[q].offering.kind].seat and bool(occupied[q].site.perimeter & bare)
                             for q in edge & occupied.keys())
             loss = 1 - used / max(1, len(interaction_tiles(site)))
             if loss >= .25:
@@ -80,7 +82,7 @@ def _visits(cat: RoomCatalogue, groups: list[Group]) -> list[int]:
             if isinstance(site, RectSite) and len(site.occupied) >= 3:
                 severity += _imbalance(site, bare)
         for member in group[1:]:
-            if member.offering.kind != Kind.CHAIR:
+            if not SPATIAL[member.offering.kind].seat:
                 continue
             exits = len(member.site.perimeter & bare)
             if exits < 2:
@@ -89,7 +91,7 @@ def _visits(cat: RoomCatalogue, groups: list[Group]) -> list[int]:
 
     # Stable ties follow acquisition order. Even unflagged groups can improve.
     eligible = [i for i, group in enumerate(groups)
-                if group[0].offering.kind != Kind.CHAIR]
+                if SPATIAL[group[0].offering.kind].movable]
     return sorted(eligible, key=priority, reverse=True)[:VISITS]
 
 
@@ -106,6 +108,7 @@ def _shortlist(cat: RoomCatalogue, state: RoomAccess, group: Group,
                others: list[Placement]) -> tuple[float, list[tuple[float, Candidate]]]:
     primary = group[0]
     kind = primary.offering.kind
+    preference = SPATIAL[kind]
     part = cat.compile(kind, size_of(primary.offering))
     # Start from the immutable geometry. Acquisition exclusions include the
     # moving group itself and may also refer to a vacated earlier position.
@@ -116,17 +119,14 @@ def _shortlist(cat: RoomCatalogue, state: RoomAccess, group: Group,
     for item in others:
         cat._influence(kind, field, item)
     pressure = Pressure(cat, others)
-    contact = {q for p in others if _unrelated(kind, p.offering.kind) for q in occupied_tiles(p.site)}
-    heavy = {q for p in others if kind in LARGE and p.offering.kind in LARGE for q in occupied_tiles(p.site)}
+    contact = {q for p in others if unrelated(kind, p.offering.kind) for q in occupied_tiles(p.site)}
+    heavy = {q for p in others if preference.large and SPATIAL[p.offering.kind].large for q in occupied_tiles(p.site)}
     bad_edges, heavy_edges = _neighbors(cat, contact), _neighbors(cat, heavy)
     old, old_pose = primary.site, _pose(primary)
-    keep_head = kind == Kind.BED and _supported(cat, primary)
+    keep_back = bool(preference.support) and _supported(cat, primary)
     forbid_contact = not old.perimeter & contact
-    open_members = state.ordinary_mask & cat.unprotected_mask
-    if kind is Kind.BED and len(group) > 1:
-        open_members &= ~cat.bits.encode(state.faces)
     member_masks: dict[Pose, int] = {}
-    exits = [p.site.perimeter & state.ordinary_clear for p in others if p.offering.kind == Kind.CHAIR]
+    exits = [p.site.perimeter & state.ordinary_clear for p in others if SPATIAL[p.offering.kind].seat]
     exits = [s for s in exits if s]
     current = float("-inf")
     options = []
@@ -135,15 +135,11 @@ def _shortlist(cat: RoomCatalogue, state: RoomAccess, group: Group,
         same = c.anchor == old.position and c.pose == old_pose
         if len(group) > 1 and not same:
             if c.pose not in member_masks:
-                anchors = open_members
-                for x, y in member_positions(group, c):
-                    offset = x - c.anchor[0] + (y - c.anchor[1]) * cat.bits.stride
-                    anchors &= shifted(open_members, offset)
-                member_masks[c.pose] = anchors
+                member_masks[c.pose] = member_anchors(cat, state, group, c)
             if not cat.bits.bits[c.anchor] & member_masks[c.pose]:
                 continue
         edges = edge_masks(cat.bits, c.anchor, c.pose)
-        if keep_head:
+        if keep_back:
             side = list(DIRECTIONS).index(c.pose.back)
             if edges[side] & cat.support[c.pose.back] != edges[side]:
                 continue
@@ -152,7 +148,7 @@ def _shortlist(cat: RoomCatalogue, state: RoomAccess, group: Group,
                 continue
             if forbid_contact and contact and any(a & b for a, b in zip(edges, bad_edges)):
                 continue
-        score = c.base + max(-8., min(8., field.get(c.center, 0.))) + pressure.value(kind, c.pose, edges)
+        score = c.base + max(-8., min(8., field.get(c.center, 0.))) + pressure.value(preference, c.pose, edges)
         if any(s <= c.footprint for s in exits):
             score -= 2.2
         if same:
@@ -168,17 +164,15 @@ def _proposals(cat: RoomCatalogue, state: RoomAccess, group: Group,
     current, options = _shortlist(cat, state, group, others)
     if not options or current == float("-inf"):
         return []
-    neighbors = [(p.offering.kind, _pose(p), edge_masks(cat.bits, p.site.position, _pose(p)))
-                 for p in others if p.offering.kind != Kind.CHAIR]
+    neighbors = [(SPATIAL[p.offering.kind], _pose(p), edge_masks(cat.bits, p.site.position, _pose(p)))
+                 for p in others if SPATIAL[p.offering.kind].strength]
     before = Pressure(cat, [*others, *group])
     baseline = sum(before.value(*args) for args in neighbors)
     ranked = []
     for score, candidate in options:
         positions = member_positions(group, candidate)
-        if positions:
-            clear = state.ordinary_clear - candidate.footprint - set(positions)
-            if any(not (clear & {(x-1, y), (x+1, y), (x, y-1), (x, y+1)}) for x, y in positions):
-                continue
+        if positions and not members_approachable(state, candidate, positions):
+            continue
         if neighbors:
             # Only footprints matter to pressure. Relocation resolves the working faces.
             rid = cat.room.id
@@ -204,7 +198,7 @@ def reflow(cat: RoomCatalogue, items: tuple[Placement, ...],
         return items
     groups = groups_for(items, assemblies)
     visits = _visits(cat, groups)
-    seats = {i for a in assemblies if a.kind is not AssemblyKind.SLEEPING for i in a.members[1:]}
+    seats = associated_seats(groups)
     minimum: RealizedActivities | None = None
     initial: Distances | None = None
     paths: Distances | None = None
