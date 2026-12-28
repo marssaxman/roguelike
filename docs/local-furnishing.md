@@ -1,6 +1,6 @@
 # Local furnishing and emergent inventory
 
-Each room acquires furnishings from a placement catalogue, stops stochastically and gets one bounded rearrangement pass. The catalogue serves both stages. [H2](furnishing-engine.md) assigns intentions across the floor.
+Each room acquires furnishings from a placement catalogue, stops stochastically and gets one bounded rearrangement pass. The catalogue serves both stages. [Demand exchange](furnishing-engine.md) assigns intentions across the floor.
 
 ## Demand and inventory
 
@@ -73,6 +73,6 @@ A sized offering carries kind, catalogue dimensions and stable identity. Its sit
 | inventory.py | Demand, induced needs, repetition, STOP and acquisition events |
 | pressure.py, reflow.py | Directional space, bounded relocation and circulation checks |
 | activities.py, assessment.py | Accessible affordances and realized activity capacity |
-| planning.py, floor.py | H2 intentions, independent local seeds and final physical records |
+| planning.py, floor.py | Demand exchange, independent local seeds and final physical records |
 
 [Tower Lab](tower-lab.md) is the interactive inspector. The [verification report](furnishing-verification.md) documents corrected catalogue equivalence and accessibility regressions. The [performance report](furnishing-performance.md) records the earlier catalogue benchmark. Historical furnishing-lab and placement-lab records retain the earlier mechanisms and blind reviews.

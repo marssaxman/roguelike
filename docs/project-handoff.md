@@ -4,7 +4,7 @@
 
 Mars and Malcolm are making a turn-based roguelike about burglarizing Bob's magnificent ten-story castle, stealing his life savings and getting back out. The original game already has a playable round trip. Keep Malcolm's jokes, Bob's objections and the pleasure of getting away with something. The Amulet of Yendor currently stands in for the life savings. Malcolm gets a say in what Bob's finances actually consist of.
 
-**Resume with playtesting the furnished castle.** New Game eagerly generates all ten furnished floors using H2 and the placement catalogue, draws the supplied furniture atlas, and populates ordinary clear floor. Furniture blocks movement and remains transparent to sight. Save and Continue preserve the generated objects, exploration and inventory. See the [integration report](furnished-game.md), [production engine](furnishing-engine.md) and [performance findings](furnishing-performance.md).
+**Resume with playtesting the furnished castle.** New Game eagerly generates all ten furnished floors using demand exchange and the placement catalogue, draws the supplied furniture atlas, and populates ordinary clear floor. Furniture blocks movement and remains transparent to sight. Save and Continue preserve the generated objects, exploration and inventory. See the [integration report](furnished-game.md), [production engine](furnishing-engine.md) and [performance findings](furnishing-performance.md).
 
 ## Where we left the work
 

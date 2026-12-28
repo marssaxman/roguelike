@@ -85,7 +85,7 @@ Use the same parameters in the maze demo to reproduce the game's geometry.
 venv/bin/python maze_demo.py -s 42 -x 49 -y 49 --box_size 8 --stories 10
 ```
 
-Use `plan_demo.py` to inspect the historical prototype plan, including room IDs, connections, landmarks, assigned uses and reserved routes. The playable game uses H2 activity distribution, which Tower Lab can inspect with --planned. Omit `--room` for a summary of every
+Use `plan_demo.py` to inspect the historical prototype plan, including room IDs, connections, landmarks, assigned uses and reserved routes. The playable game uses demand exchange, which Tower Lab can inspect with --planned. Omit `--room` for a summary of every
 room on that floor.
 
 ```sh

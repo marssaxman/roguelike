@@ -46,9 +46,7 @@ At ground level pass `exterior_door=architecture.exterior_door` to `analyze_floo
 
 ## Intended activities across the floor
 
-The selected exposure/adjacency lottery was called H2 in the activity experiments. Human blind review and quantitative evidence supported the inexpensive exposure-weighted and immediate-neighbor variants. The more sophisticated collective optimizers did not establish a consistent perceptual advantage sufficient to justify their complexity. The production decision retains the simple sequential H2 rule. No alternate experimental planner is included.
-
-Each floor receives total intensity `.03 × interior tile count`, in the following stable order. The fractions sum to one; room activity intensities remain independent and need not sum to one.
+The production planner uses condition A from the level-planning experiments. Each room starts with aggregate demand `C[r] = .03 × area[r]` and the same activity mix in the order below. Initial demand is `D[r,a] = C[r] × fraction[a]`. A reciprocal exchange preserves every room total and every floor-wide activity total. These totals describe intentions. The room-local generator decides which physical objects to acquire.
 
 | Activity | Floor fraction | Exposure preference |
 | --- | ---: | ---: |
@@ -63,13 +61,32 @@ Each floor receives total intensity `.03 × interior tile count`, in the followi
 
 Shortest graph paths count each distinct open connection between rooms once, including doors. Equal shortest paths share probability uniformly. Let `B(r)` be the fraction of shortest paths between uniformly drawn ordered distinct room pairs passing through r as an intermediate vertex, excluding the pair endpoints. Let `S(r)` be the fraction of shortest arrival-to-destination paths containing r, including the endpoints. Exposure `E(r) = (B(r) + S(r))/2` is absolute and does not min/max normalize a floor. For one room, B is zero and S is one. The calculation uses breadth-first path lengths and multiplicities, works one intermediate vertex at a time, and retains no cubic transit array.
 
-Split each activity total into concentrations by uniformly drawing a fraction of remaining demand and then a room-choice quantile. Repeat while the remainder exceeds `.25/2` (at most 127 attempts), assigning any final positive remainder with its own quantile. Shuffle the concentration indices once, using an independent stream. During the lottery for activity a, room r receives weight
+### Objective
+
+Let `P[r,a] = D[r,a] / C[r]` and `X[r,a] = 4 × E(r) × preference[a]`. The symmetric matrix `R` has ones for cooking/eating, sleeping/bathing, reading/writing and storage/cooking in both directions and zeros elsewhere. For each directly connected pair, `W[r,t] = (C[r]/degree[r] + C[t]/degree[t]) / 2`. All other weights, including the diagonal, are zero.
+
+The planner maximizes `S + A + N` with equal coefficients. Specialization rewards concentration within a room, architectural suitability favors activities suited to exposure, and neighborhood affinity favors complementary activities in connected rooms.
 
 ```text
-area(r) * exp(4 * preference(a) * E(r)) * exp(2 * N(r,a) / (m + N(r,a)))
+S = sum over r,a of D[r,a] × P[r,a]
+A = sum over r,a of D[r,a] × X[r,a]
+N = sum over undirected edges (r,t) of W[r,t] × (P[r] @ R @ P[t])
 ```
 
-Here `m` is total concentration mass / room count, and `N` is intensity already allocated to all directly adjacent rooms for activities related to a. Relationships are undirected cooking/eating, sleeping/bathing, reading/writing and storage/cooking. The same room does not contribute. The saturating function keeps the boost bounded, and every room has positive weight. A concentration is irrevocably assigned by its stored quantile; final accumulation uses the original concentration order. The planner never seeks population targets or feeds physical shortcomings back into the allocation. Stable ordering and floating-point operation order reproduce the selected draws exactly.
+### Exchanges and incremental scoring
+
+The planner makes 600 attempts per room across the floor. A single room keeps its initial mix. Each attempt independently draws two uniform room indices `r,t` and two uniform activity indices `i,j`. Coincident indices skip the attempt. Otherwise the planner computes `limit = min(D[r,i], D[t,j], .25 × min(C[r], C[t]))` and skips limits below `1e-10`. It draws `q = limit × uniform(.25, 1)`. Room `r` trades `q` of activity `i` for the same amount of `j` from room `t`. The limit keeps demand nonnegative.
+
+With `dr = q/C[r]`, `dt = q/C[t]` and cached neighborhood gradient `G = W @ P @ R`, the exact score change is
+
+```text
+ΔS = 2 × (dr × (D[r,j] - D[r,i] + q) + dt × (D[t,i] - D[t,j] + q))
+ΔA = q × (X[r,j] - X[r,i] + X[t,i] - X[t,j])
+ΔN = dr × (G[r,j] - G[r,i]) + dt × (G[t,i] - G[t,j])
+     + 2 × dr × dt × W[r,t] × R[i,j]
+```
+
+The last term accounts for both endpoints changing on the same edge. Only a combined gain above `1e-11` commits the exchange. Skips and rejections consume attempts. On acceptance, each neighbor `k` of `r` gains `W[k,r] × dr × (R[j] - R[i])` in its gradient row. Each neighbor of `t` loses `W[k,t] × dt × (R[j] - R[i])`. Shared neighbors receive both updates. The proposal loop uses scalar operations, sparse neighbor weights and precomputed nonzero relationship differences.
 
 ## Physical objects and affordances
 
@@ -85,8 +102,10 @@ Mechanical passability permits chairs but blocks other furniture; every remainin
 
 ## Deterministic streams and observation
 
-The existing `GenerationSeeds` stream IDs 1–5 remain stable. The gameplay generator revision is 12. Geometry uses 1, legacy room planning 2, entity population 3, decoration 4 and simulation 5. New production concentrations use stream 7, room furnishing 8 and assignment permutation 310. Floor-wide streams use SeedSequence `[stream, floor, master_seed]`; a room seed is a uint64 draw in `[0, 2**32)` from `[8, floor, master_seed, room_id]`. Independent floors and rooms may be generated in any order. Decoration variants do not affect these streams. Room planning stream 2 remains reserved for prototype tools and older generation history. The catalogue room uses one Python `Random((room_seed << 32) | 0x504C4142)` stream, matching the selected experimental implementation. Each retry consumes a fresh draw; other rooms remain independent. Optional cabinet draws use a separate stream keyed by room seed and bed ID. Furnishing revision 3 added the finishing pass. Revision 4 added sleeping groups and cabinets. Revision 5 exempts internal contacts from group priority and protects cabinet working faces during relocation. The save format independently has version 6.
+Generator revision 13 and furnishing revision 6 introduce the exchange planner. `GenerationSeeds` uses `SeedSequence([stream, floor, master_seed, *key])`. Activity exchange uses stream 13 and seeds one Python `Random` per floor from a raw 64-bit draw. Rooms follow ascending ID order and activities follow the table above. An explicit `allocation_seed` appends a key word for an alternative plan.
 
-An explicit `allocation_seed` appends a seed word to both allocation streams, allowing historical reproduction. A nonzero `furnishing_variant` appends a word to the room-seed sequence. Neither is part of the ordinary default. Experiment-four cases used allocation seeds 20261220–24 and variants 0 and 1. The graph observer receives each concentration, original index and assigned room in processing order. The optional local observer receives acquisition events containing initial offering probabilities, failed offerings, the selected offering and its committed members, and finally the termination reason. `retain_decisions=False` avoids accumulating local acquisition records. Tower Lab reconstructs the acquisition prefix, probes fresh catalogue candidates and displays the finished room as a separate final step. No UI or activity-lab dependency enters the production package.
+Geometry, population, decoration and simulation use streams 1, 3, 4 and 5. Room furnishing uses stream 8 with the room ID as its key and draws a seed in `[0, 2**32)`. A nonzero `furnishing_variant` appends a word to this key. Floors and rooms can be generated in any order. Each room uses `Random((room_seed << 32) | 0x504C4142)` for catalogue draws. Optional cabinet draws use a separate stream keyed by room seed and bed ID.
 
-Use [Tower Lab](tower-lab.md) with `--planned` to inspect an actual room's production allocation and seed. See the [equivalence report](furnishing-verification.md) and [performance report](furnishing-performance.md) for the current fingerprints and earlier catalogue timings.
+The optional local observer receives acquisition events containing initial offering probabilities, failed offerings, the selected offering and its committed members, and finally the termination reason. `retain_decisions=False` avoids accumulating local acquisition records. Tower Lab reconstructs the acquisition prefix, probes fresh catalogue candidates and displays the finished room as a separate final step. No UI or activity-lab dependency enters the production package.
+
+Use [Tower Lab](tower-lab.md) with `--planned` to inspect an actual room's production allocation and seed. See the [equivalence report](furnishing-verification.md) and [performance report](furnishing-performance.md) for historical comparisons and catalogue timings.

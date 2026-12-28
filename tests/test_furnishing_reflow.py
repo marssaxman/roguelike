@@ -2,7 +2,7 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from furnishing import AssemblyKind, BedPose, FurnitureAssembly, Kind, Placement, Pose, Site, SizedOffering, furnish_room
+from furnishing import AssemblyKind, BedPose, FurnitureAssembly, Kind, Placement, Pose, Site, SizedOffering
 from furnishing.assemblies import groups_for, member_positions, relocate
 from furnishing.assessment import assess_activities
 from furnishing.catalogue import RoomCatalogue
@@ -12,7 +12,6 @@ from furnishing.pressure import Pressure, edge_masks
 from furnishing.reflow import _severe, _visits, reflow
 from furnishing.spatial import SPATIAL, unrelated
 from test_furnishing_geometry import fixture
-from tower_lab_model import Settings, prepare_geometry
 
 
 class ReflowTests(TestCase):
@@ -166,14 +165,20 @@ class ReflowTests(TestCase):
         self.assertTrue(_severe(22, 30))
 
     def test_detour_veto_leaves_alternative(self) -> None:
-        geometry = prepare_geometry(Settings(seed=17, floor=4, room_id=15, planned=True))
-        floor = geometry.floor
-        cat = RoomCatalogue(floor, floor.analysis.rooms[15])
-        layout, _ = furnish_room(floor, 15, geometry.settings.inventory_settings)
-        occupied = {q for p in layout.placements for q in p.site.occupied}
-        clear = cat.bits.all_mask & ~cat.bits.encode(occupied)
-        paths = cat.bits.distances(clear, cat.protected)
-        self.assertEqual(paths[(18, 21), (23, 22)], 6)
-        # Relocating the cupboard to (19, 21) would make this route 24 steps.
-        self.assertEqual(layout.placements[-1].site.position, (17, 21))
-        self.assertEqual(assess_activities(floor, 15, layout.placements).dining_seats, 2)
+        # Blocking the gap above the chairs forces a detour around their lower end.
+        for y in range(2, 8):
+            self.place(Kind.CHAIR, (6, y))
+        self.place(Kind.CUPBOARD, (13, 4))
+        items = tuple(self.cat.placed)
+        part = self.cat.compile(Kind.CUPBOARD, (1, 1))
+        detour = next(c for c in part.candidates if c.anchor == (6, 1))
+        alternative = next(c for c in part.candidates if c.anchor == (1, 3))
+        state = RoomAccess(self.floor, self.cat.room, items[:-1])
+        self.assertIsInstance(state.inspect(Kind.CUPBOARD, detour.anchor, detour.pose), Site)
+        route = ((1, 1), (13, 1))
+        self.assertEqual(self.cat.bits.distances(state.ordinary_mask, self.cat.protected)[route], 12)
+        blocked = state.ordinary_mask & ~self.cat.bits.encode(detour.footprint)
+        self.assertEqual(self.cat.bits.distances(blocked, self.cat.protected)[route], 26)
+        with patch("furnishing.reflow._proposals", return_value=[(detour, ()), (alternative, ())]):
+            finished = reflow(self.cat, items, ())
+        self.assertEqual(finished[-1].site.position, alternative.anchor)

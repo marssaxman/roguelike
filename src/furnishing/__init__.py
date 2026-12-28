@@ -10,7 +10,7 @@ from furnishing.inventory import InventoryDecision, InventorySettings, Layout, f
 from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Site, prepare_floor
 from furnishing.geometry import BedPose, Pose, RectSite, SizedOffering, occupied_tiles, interaction_tiles
 from furnishing.assemblies import AssemblyKind
-from furnishing.planning import allocate_activities, analyze_exposure, RoomGraph, RoomExposure, AllocationDraw
+from furnishing.planning import allocate_activities, analyze_exposure, RoomGraph, RoomExposure
 from furnishing.floor import FURNISHING_REVISION, FurnishedFloor, FurnishedRoom, FurnitureAssembly, furnish_floor, furnish_assigned_room, room_seed
 
 __all__ = [
@@ -18,6 +18,6 @@ __all__ = [
     "Kind", "Layout", "Offering", "Placement", "Site", "Pose", "RectSite", "SizedOffering",
     "AssemblyKind", "occupied_tiles", "interaction_tiles",
     "furnish_room", "prepare_floor", "BedPose", "ActivityDemand",
-    "allocate_activities", "analyze_exposure", "RoomGraph", "RoomExposure", "AllocationDraw",
+    "allocate_activities", "analyze_exposure", "RoomGraph", "RoomExposure",
     "FurnishedFloor", "FurnishedRoom", "FurnitureAssembly", "furnish_floor", "furnish_assigned_room", "room_seed",
 ]

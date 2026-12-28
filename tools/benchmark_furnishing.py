@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 import numpy as np
 from floor_analysis import analyze_floor
 from furnishing.assessment import assess_room
-from furnishing import (AllocationDraw, FurnishedFloor, FurnishedRoom, FurnishingFloor, RoomGraph,
+from furnishing import (FurnishedFloor, FurnishedRoom, FurnishingFloor, RoomGraph,
                         allocate_activities, analyze_exposure, furnish_assigned_room,
                         occupied_tiles, prepare_floor, room_seed)
 from furnishing.activities import ActivityVector
@@ -97,8 +97,7 @@ def one_tower(seed: int,generate: RoomGenerator=furnish_assigned_room, *,
         for (level,furnished,graph,assignments),times in zip(raw,floor_times):
             floor=furnished.architecture
             mechanical,ordinary=audit(furnished)
-            draws: list[AllocationDraw] = []
-            assert allocate_activities(graph,seeds,level,observer=draws.append)==assignments
+            assert allocate_activities(graph,seeds,level)==assignments
             records={}
             capacity=[0]*8
             occupied=0;objects=0;vacant=0;inaccessible=0;reachable=0;interior=0
@@ -115,7 +114,7 @@ def one_tower(seed: int,generate: RoomGenerator=furnish_assigned_room, *,
                 row={'room':record,'realized':realized}
                 records[str(rid)]={'hash':digest(row)}
                 if full_records:records[str(rid)]['result']=canonical(row)
-            times.update({'architecture_hash':digest(floor),'graph_hash':digest(graph),'allocation_hash':digest((assignments,draws)),
+            times.update({'architecture_hash':digest(floor),'graph_hash':digest(graph),'allocation_hash':digest(assignments),
                           'room_records':records,'objects':objects,'occupied':occupied,'vacant':vacant,'interior':interior,
                           'reachable':reachable,'inaccessible':inaccessible,'capacity':capacity,
                           'floor_mechanical':mechanical,'floor_ordinary':ordinary})

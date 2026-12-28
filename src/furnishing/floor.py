@@ -13,7 +13,7 @@ from furnishing.planning import allocate_activities
 from generation_seeds import GenerationSeeds, Stream
 
 
-FURNISHING_REVISION = 5
+FURNISHING_REVISION = 6
 
 
 @dataclass(frozen=True)
@@ -73,8 +73,8 @@ def furnish_floor(analysis: FloorAnalysis | FurnishingFloor, seeds: GenerationSe
     """Furnish a measured floor without evaluating its final affordances or initializing UI.
 
     Each room has its own stable seed and physical identities local to the room.
-    Supply assignments to reuse an already computed plan. Optional historical
-    seed overrides are for reproducibility and remain independent of geometry.
+    Supply assignments to reuse an already computed plan. The allocation seed
+    and furnishing variant independently vary the plan and room-local draws.
     """
     architecture = prepare_floor(analysis) if isinstance(analysis,FloorAnalysis) else analysis
     if assignments is None:

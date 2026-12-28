@@ -1,12 +1,11 @@
 """Graph-level intended activities, independent of furnishing and presentation."""
 from collections import deque
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
-from math import fsum, isclose
+from random import Random
 from typing import cast
 
 import numpy as np
-from numpy.random import Generator
 from numpy.typing import NDArray
 
 from floor_analysis import FloorAnalysis
@@ -100,92 +99,111 @@ def analyze_exposure(graph: RoomGraph) -> RoomExposure:
                         background,journey,(background+journey)/2)
 
 
-@dataclass(frozen=True)
-class Concentration:
-    activity: str
-    amount: float
-    quantile: float
+class _DemandExchange:
+    """Condition A demand and neighborhood gradient for one floor."""
 
+    def __init__(self, graph: RoomExposure) -> None:
+        fractions, preferences = np.array([ACTIVITY_PREFERENCES[name] for name in ACTIVITIES]).T
+        capacity = DENSITY * graph.areas
+        self.capacity: list[float] = capacity.tolist()
+        self.demand: list[list[float]] = (capacity[:, None] * fractions).tolist()
+        self.suitability: list[list[float]] = (4 * graph.exposure[:, None] * preferences).tolist()
 
-def concentrations(totals: Mapping[str,float], rng: Generator) -> tuple[Concentration, ...]:
-    units = []
-    for activity,total in totals.items():
-        remaining = total
-        if not np.isfinite(total) or total < 0:
-            raise ValueError("Invalid demand")
-        for _ in range(127):
-            if remaining <= .25/2:
-                break
-            amount = remaining*float(rng.random())
-            if amount > 0:
-                units.append(Concentration(activity,amount,float(rng.random())))
-                remaining -= amount
-        if remaining > 0:
-            units.append(Concentration(activity,remaining,float(rng.random())))
-    return tuple(units)
+        relations = np.zeros((len(ACTIVITIES), len(ACTIVITIES)))
+        for first, second in RELATIONSHIPS:
+            i, j = ACTIVITIES.index(first), ACTIVITIES.index(second)
+            relations[i, j] = relations[j, i] = 1
+        self.relations: list[list[float]] = relations.tolist()
+        # Only nonzero entries of R[j] - R[i] affect a neighbor's gradient.
+        self.changes = [
+            [tuple((a, y - x) for a, (x, y) in enumerate(zip(row_i, row_j)) if x != y)
+             for row_j in self.relations]
+            for row_i in self.relations
+        ]
 
+        degree = graph.adjacency.sum(axis=1)
+        share = np.divide(capacity, degree, out=np.zeros_like(capacity), where=degree > 0)
+        weights = graph.adjacency * (share[:, None] + share) * 0.5
+        self.neighbors = [
+            {int(k): float(row[k]) for k in np.flatnonzero(row)} for row in weights
+        ]
+        # Every initial proportion row is the same vector of floor fractions.
+        proportions = np.broadcast_to(fractions, (len(graph.rooms), len(ACTIVITIES)))
+        self.gradient: list[list[float]] = (weights @ proportions @ relations).tolist()
 
-def select_room(weights: Sequence[float], quantile: float) -> int:
-    target = quantile*fsum(weights)
-    accumulated = 0.
-    for index,weight in enumerate(weights):
-        accumulated += weight
-        if target < accumulated:
-            return index
-    return len(weights)-1
+    def exchange(self, r: int, t: int, i: int, j: int, q: float) -> float:
+        """Score a feasible proposal and commit it only if the objective improves."""
+        demand_r, demand_t = self.demand[r], self.demand[t]
+        dr, dt = q / self.capacity[r], q / self.capacity[t]
+        delta_s = 2 * (dr * (demand_r[j] - demand_r[i] + q)
+                       + dt * (demand_t[i] - demand_t[j] + q))
 
+        x_r, x_t = self.suitability[r], self.suitability[t]
+        delta_a = q * (x_r[j] - x_r[i] + x_t[i] - x_t[j])
 
-@dataclass(frozen=True)
-class AllocationDraw:
-    index: int
-    concentration: Concentration
-    room: int
+        gradient = self.gradient
+        g_r, g_t = gradient[r], gradient[t]
+        # The shared edge also sees the product of both proportion changes.
+        delta_n = (dr * (g_r[j] - g_r[i]) + dt * (g_t[i] - g_t[j])
+                   + 2 * dr * dt * self.neighbors[r].get(t, 0.0) * self.relations[i][j])
+        delta = delta_s + delta_a + delta_n
+        if delta <= 1e-11:
+            return delta
+
+        demand_r[i] -= q
+        demand_r[j] += q
+        demand_t[i] += q
+        demand_t[j] -= q
+
+        changes = self.changes[i][j]
+        for k, weight in self.neighbors[r].items():
+            scale = weight * dr
+            for a, change in changes:
+                gradient[k][a] += scale * change
+        for k, weight in self.neighbors[t].items():
+            scale = weight * dt
+            for a, change in changes:
+                gradient[k][a] -= scale * change
+        return delta
+
+    def run(self, rng: Random) -> None:
+        rooms = len(self.capacity)
+        activities = len(ACTIVITIES)
+        get_bits = rng.getrandbits
+        room_bits = (rooms - 1).bit_length()
+        activity_bits = (activities - 1).bit_length()
+
+        # Reject out-of-range bit patterns to keep each index uniform
+        # when the count is not a power of two.
+        for _ in range(600 * rooms):
+            r = get_bits(room_bits)
+            while r >= rooms:
+                r = get_bits(room_bits)
+            t = get_bits(room_bits)
+            while t >= rooms:
+                t = get_bits(room_bits)
+            i = get_bits(activity_bits)
+            while i >= activities:
+                i = get_bits(activity_bits)
+            j = get_bits(activity_bits)
+            while j >= activities:
+                j = get_bits(activity_bits)
+            if r == t or i == j:
+                continue
+            limit = min(self.demand[r][i], self.demand[t][j],
+                        0.25 * min(self.capacity[r], self.capacity[t]))
+            if limit < 1e-10:
+                continue
+            self.exchange(r, t, i, j, limit * rng.uniform(0.25, 1.0))
 
 
 def allocate_activities(analysis: FloorAnalysis | RoomExposure, seeds: GenerationSeeds, floor: int, *,
-                        allocation_seed: int | None = None,
-                        observer: Callable[[AllocationDraw],None] | None = None) -> dict[int,ActivityVector]:
-    """Allocate floor demand by the selected exposure/adjacency lottery.
-
-    An optional explicit allocation seed reproduces historical research cases.
-    The ordinary path derives streams from the master seed and floor identity.
-    The observer sees assignment processing order without retaining diagnostics.
-    """
-    graph = analyze_exposure(RoomGraph.from_floor(analysis)) if isinstance(analysis,FloorAnalysis) else analysis
-    names = ACTIVITIES
-    # Python integer area summation matches the experiment's demand derivation.
-    total_demand = sum(map(int,graph.areas))*DENSITY
-    totals = {name:total_demand*ACTIVITY_PREFERENCES[name][0] for name in names}
-    key = () if allocation_seed is None else (allocation_seed,)
-    units = concentrations(totals,seeds.rng(Stream.ACTIVITY_CONCENTRATIONS,floor=floor,key=key))
-    order_rng = seeds.rng(Stream.ACTIVITY_ORDER,floor=floor,key=key)
-    n = len(graph.rooms)
-    activity_indices = np.array([names.index(u.activity) for u in units],dtype=int)
-    mass = np.array([u.amount for u in units],dtype=float)
-    total = float(mass.sum())
-    typical = total/n if total else 1.
-    prefs = np.array([ACTIVITY_PREFERENCES[name][1] for name in names])
-    pairs = [(names.index(x),names.index(y)) for x,y in RELATIONSHIPS]
-    related = [[j if i==k else k for k,j in pairs if i in (k,j)] for i in range(len(names))]
-    base = graph.areas[:,None]*np.exp(4.*graph.exposure[:,None]*prefs[None,:])
-    loads = np.zeros((n,len(names)))
-    chosen = np.zeros(len(units),dtype=int)
-    for i in map(int,order_rng.permutation(len(units))):
-        activity_index = activity_indices[i]
-        weight = base[:,activity_index]
-        if related[activity_index]:
-            adjacent = graph.adjacency @ loads[:,related[activity_index]].sum(axis=1)
-            weight = weight*np.exp(2.*adjacent/(typical+adjacent))
-        chosen[i] = select_room(weight.tolist(),units[i].quantile)
-        loads[chosen[i],activity_index] += mass[i]
-        if observer:
-            observer(AllocationDraw(i,units[i],graph.rooms[chosen[i]]))
-    # Final accumulation in original concentration order is part of the
-    # deterministic specification, independent of the shuffled draw order.
-    matrix = {r:{name:0. for name in names} for r in graph.rooms}
-    for unit,destination in zip(units,chosen):
-        matrix[graph.rooms[destination]][unit.activity] += unit.amount
-    for name,quantity in totals.items():
-        if not isclose(sum(row[name] for row in matrix.values()),quantity,rel_tol=1e-12,abs_tol=1e-12):
-            raise ArithmeticError("Demand conservation failed")
-    return {r:cast(ActivityVector,tuple(row.values())) for r,row in matrix.items()}
+                        allocation_seed: int | None = None) -> dict[int, ActivityVector]:
+    """Distribute intended activities by reciprocal exchanges on the room graph."""
+    graph = analyze_exposure(RoomGraph.from_floor(analysis)) if isinstance(analysis, FloorAnalysis) else analysis
+    plan = _DemandExchange(graph)
+    if len(graph.rooms) > 1:
+        key = () if allocation_seed is None else (allocation_seed,)
+        stream = seeds.rng(Stream.ACTIVITY_EXCHANGE, floor=floor, key=key)
+        plan.run(Random(int(stream.bit_generator.random_raw())))
+    return {room: cast(ActivityVector, tuple(row)) for room, row in zip(graph.rooms, plan.demand)}
