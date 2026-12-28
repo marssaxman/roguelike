@@ -1,4 +1,4 @@
-"""Describe the rooms and routes of a floor before assigning their roles."""
+"""Describe the rooms and routes of a floor for furnishing."""
 
 from __future__ import annotations
 
@@ -32,19 +32,7 @@ class RoomAnalysis:
     tiles: frozenset[Position]
     bounds: tuple[Position, Position]  # Inclusive upper left and lower right.
     openings: tuple[Opening, ...]
-    shared_walls_only: tuple[int, ...]
-    exterior_wall_tiles: int
     wall_runs: tuple[WallRun, ...]
-    from_arrival: int | None
-    from_destination: int | None
-    on_shortest_route: bool
-    cuts_floor: bool
-    cuts_journey: bool
-
-    @property
-    def size(self) -> Position:
-        (left, top), (right, bottom) = self.bounds
-        return right - left + 1, bottom - top + 1
 
     @property
     def degree(self) -> int:
@@ -68,7 +56,7 @@ def _tile_at(base_map: BaseMap, position: Position) -> Tile:
 
 
 def _search(
-    graph: dict[int, tuple[int, ...]], start: int, *, omit: int | None = None,
+    graph: dict[int, tuple[int, ...]], start: int,
 ) -> tuple[dict[int, int], dict[int, int]]:
     distances = {start: 0}
     previous = {}
@@ -76,7 +64,7 @@ def _search(
     while pending:
         room = pending.popleft()
         for neighbor in graph[room]:
-            if neighbor != omit and neighbor not in distances:
+            if neighbor not in distances:
                 distances[neighbor] = distances[room] + 1
                 previous[neighbor] = room
                 pending.append(neighbor)
@@ -97,8 +85,7 @@ def _opening(
 
 def _wall_runs(
     base_map: BaseMap, tiles: frozenset[Position], reserved: set[Position],
-) -> tuple[int, tuple[WallRun, ...]]:
-    exterior = set()
+) -> tuple[WallRun, ...]:
     runs = []
     for side, dx, dy in SIDES:
         candidates = set()
@@ -106,8 +93,6 @@ def _wall_runs(
             wall = x + dx, y + dy
             if _tile_at(base_map, wall) != Tile.WALL:
                 continue
-            if _tile_at(base_map, (x + 2 * dx, y + 2 * dy)) == Tile.VOID:
-                exterior.add(wall)
             if (x, y) not in reserved:
                 candidates.add((x, y))
 
@@ -122,7 +107,7 @@ def _wall_runs(
                 x += step_x
                 y += step_y
             runs.append(WallRun(side, tuple(run)))
-    return len(exterior), tuple(runs)
+    return tuple(runs)
 
 
 def analyze_floor(base_map: BaseMap, *, exterior_door: Position | None = None) -> FloorAnalysis:
@@ -157,7 +142,6 @@ def analyze_floor(base_map: BaseMap, *, exterior_door: Position | None = None) -
     destination_room = room_at[destination] if destination is not None else max(
         arrivals, key=lambda room_id: (arrivals[room_id], -room_id),
     )
-    destinations, _ = _search(graph, destination_room)
     route = []
     if destination_room in arrivals:
         room_id = destination_room
@@ -167,30 +151,14 @@ def analyze_floor(base_map: BaseMap, *, exterior_door: Position | None = None) -
         route.append(arrival_room)
 
     analysis = {}
-    for room_id, room in rooms.items():
-        room_tiles = tiles[room_id]
+    for room_id, room_tiles in tiles.items():
         xs, ys = zip(*room_tiles)
         edges = tuple(sorted(openings[room_id], key=lambda edge: (edge.neighbor or 0, edge.position)))
         reserved = {edge.approach for edge in edges} | {arrival}
         if destination is not None:
             reserved.add(destination)
-        exterior, runs = _wall_runs(base_map, room_tiles, reserved)
-
-        neighbors = graph[room_id]
-        reachable_without_room = _search(graph, neighbors[0], omit=room_id)[0] if neighbors else {}
-        cuts_floor = any(neighbor not in reachable_without_room for neighbor in neighbors)
-        cuts_journey = (
-            cuts_floor and room_id in route[1:-1]
-            and destination_room not in _search(graph, arrival_room, omit=room_id)[0]
-        )
-        from_arrival = arrivals.get(room_id)
-        from_destination = destinations.get(room_id)
         analysis[room_id] = RoomAnalysis(
             room_id, room_tiles, ((min(xs), min(ys)), (max(xs), max(ys))), edges,
-            tuple(sorted(room.neighbor_ids() - set(neighbors))), exterior, runs,
-            from_arrival, from_destination,
-            from_arrival is not None and from_destination is not None
-            and from_arrival + from_destination == arrivals.get(destination_room),
-            cuts_floor, cuts_journey,
+            _wall_runs(base_map, room_tiles, reserved),
         )
     return FloorAnalysis(arrival, destination, arrival_room, destination_room, analysis, tuple(reversed(route)))

@@ -1,10 +1,6 @@
 # What belongs here? Emergent inventory, open space and formality
 
-The discussion below records design exploration. The [selected placement catalogue](local-furnishing.md) is the current implementation.
-
-*Design exploration for Tower of Bob. Companion to [Emergence](emergence.md) and [Furnishing](furnishing.md). This records the hypotheses that motivated the completed furnishing investigation and ideas for future catalog and formality work.*
-
-The local furnishing experiments are complete. See [the selected working configuration](local-furnishing.md) for the accepted room-local mechanism and independent opportunity assessment. The following is the earlier design exploration.
+The [local furnishing engine](local-furnishing.md) uses demand, spatial preferences and a choice to stop. These ideas explore open space, formality and finishes.
 
 Imagine two people furnishing identical apartments on the same budget. One gradually surrounds a reading chair with books, a lamp, a little table and several stacks of things awaiting attention. The other spends most of the money on one extraordinary chair and keeps the view from it clear all the way to the window.
 
@@ -12,7 +8,7 @@ Both have finished furnishing the room. How would our generator know?
 
 ## Let the inventory be the history of placement decisions
 
-The first affinity experiment supplies eleven objects and asks where each should go. We can take one step further by asking **what would be worth adding here, given what is already here?**
+Instead of supplying a fixed inventory, ask **what would be worth adding here, given what is already here?**
 
 Consider a candidate to be a particular object at a particular site, facing a particular way. Each placement changes the probability field from which we draw the next placement. A desk makes one nearby square especially attractive for a chair. Once a chair occupies that square, the desk provides little reason to add another. A bookcase might still be welcome along the wall. A second desk could make the same wall valuable for quite a different reason.
 
@@ -33,17 +29,6 @@ Keep a distinction between **wanting another object** and **knowing where one wo
 Suppose a desk offers a place to work while seated. A chair can serve an accessible seated activity. Introduce a harpsichord with the same property and suddenly chairs have a reason to appear beside it. A chair at the keyboard might make an excellent seat for turning pages at a nearby music stand, if those uses can share it.
 
 This suggests a future vocabulary of capabilities. Start with concrete relationships between the few objects we have. Generalize when a second use makes the shared rule clear. A desk that always spawns a chair, two bookcases and a lamp would put the room recipe back inside the desk.
-
-## A possible draw
-
-1. Find legal placements, preserving circulation, working faces and access to existing objects.
-2. Score each candidate for architectural suitability, nearby influences, demand it would satisfy and the value of the open space it would consume.
-3. Sample a placement, record the contributing factors, then update the affected opportunities. A placement can affect another room through an opening.
-4. Repeat to a fixed budget for the first trial. Later, allow the generator to decide when it has done enough.
-
-There is a subtle choice in step three. If we put every candidate into one lottery, a chair with 100 legal sites has a hundred tickets against a range with one, before preferences enter the picture. An object with four interchangeable orientations can get four votes for the same physical result.
-
-Sometimes abundance of opportunity should matter. But a thousand mediocre chair positions do not imply a thousand people waiting to sit down. Collapse equivalent poses and report the total weight by kind. If site count overwhelms demand, compare a two-stage draw that samples a need, then a way and place to meet it. Both approaches allow the inventory to emerge.
 
 ## Empty space is something worth making
 
@@ -67,9 +52,9 @@ A preference for openness can belong to a person, a household, an activity or an
 
 ### Knowing when to stop
 
-A fixed budget lets us study arrangement and composition separately from quantity. Under that budget, rewarding openness can shift furniture elsewhere but cannot reduce the total amount. Later, test a local option to leave well enough alone. A single global stop competing with every legal placement on the floor grows relatively weaker as the building grows. Watch for that scale effect.
+A fixed budget lets us study arrangement separately from quantity. Rewarding openness under that budget can shift furniture elsewhere but cannot reduce the total amount. A single global stop competing with every legal placement on the floor grows relatively weaker as the building grows. Local STOP lets each room finish on its own.
 
-The [completed local furnishing review](https://github.com/marssaxman/roguelike/blob/fe16e1ea5fe1793ee8b656e9836c46cdcfa5014b/docs/furnishing-experiment-5-results.md#final-subjective-review-and-recommendation) selected a placement configuration with functional clearance, soft circulation and adaptive ordinary circulation legality. The 3×3 open-patch placement weighting remains available in the archived research. The selected mechanism values empty space through its probabilistic STOP choice, alongside functional clearance and circulation.
+The placement review favored functional clearance, a soft circulation preference and hard connectivity checks. Counting clear patches remains an idea for exploring architectural generosity.
 
 Avoid permanently stamping empty tiles at random. Preserve a valuable configuration while allowing a later opportunity to change the balance. An open center, peripheral seating and a few instruments might make us think *ballroom* without anyone having ordered one.
 
@@ -113,14 +98,3 @@ A mixed room can keep its ambiguity. Let materials pass through open arches wher
 
 If materials later affect footsteps, light or warmth, let inhabitants respond to those actual properties. A burglar may learn more from the strip of exposed marble between two carpets than from any name we could give the room.
 
-## Original proposed experiments
-
-Keep these comparisons separate so we can tell which decision made a difference.
-
-1. **Inventory.** At a fixed placement budget, let the six existing kinds compete. Compare against a supplied inventory. Record counts, rejected placements and whether one kind crowds out the others.
-2. **Satisfaction.** Let a usable chair discharge a desk's demand. Compare with attraction alone. Check whether a second desk can still acquire a seat.
-3. **Openness.** Hold inventory and geometry fixed. Vary the value of clear patches. Look for a usable center, awkward perimeter crowding and differences a player can actually feel.
-4. **Formality.** Reuse a layout to compare assigned finishes with ones inferred from independent furnishings. Only then consider feeding formality back into placement.
-5. **Later.** Explore local stopping, household needs and individual taste once the simpler effects are legible.
-
-Preserve seeds that make us curious, including failures. Ask where someone would sit, what they could reach, what they could see and which space they would object to having filled. If two observers disagree about what the room is called but agree about what they would do there, we may have exactly the result we wanted.

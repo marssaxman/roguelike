@@ -201,21 +201,16 @@ def populate_floor(floor: GameMap, number: int, space: ResidentialSpace, categor
                         seeds.rng(Stream.HOUSEHOLD, floor=number, key=(5, index)))
 
 
-def populate_households(tower: list[GameMap], seeds: GenerationSeeds, profile: HouseholdProfile,
-                        demo: int | None = None) -> None:
+def populate_households(tower: list[GameMap], seeds: GenerationSeeds, profile: HouseholdProfile) -> None:
     spaces = {number: residential_space(floor) for number, floor in enumerate(tower, 1)
               if floor.exit_location is not None and environment(floor).opportunities}
     humanoids = {number: humanoid_count(space, profile, seeds.rng(Stream.HOUSEHOLD, floor=number, key=(1,)))
                  for number, space in spaces.items()}
     cats = allocate_cats(spaces, humanoids, profile.desired_cats, seeds.rng(Stream.HOUSEHOLD_CATS))
-    for number, floor in enumerate(tower, 1):
-        if number == demo:
-            space = spaces.get(number) or residential_space(floor)
-            populate_floor(floor, number, space, list(HUMANOID_CATEGORIES)[:max(0, len(space.points) - 1)], 1, seeds)
-        elif number in spaces:
-            weights = profile.category_weights(number)
-            rng = seeds.rng(Stream.HOUSEHOLD, floor=number, key=(6,))
-            categories: list[Category] = [HUMANOID_CATEGORIES[int(index)] for index in
-                          rng.choice(len(HUMANOID_CATEGORIES), size=humanoids[number],
-                                     p=[weight / sum(weights) for weight in weights])]
-            populate_floor(floor, number, spaces[number], categories, cats[number], seeds)
+    for number, space in spaces.items():
+        weights = profile.category_weights(number)
+        rng = seeds.rng(Stream.HOUSEHOLD, floor=number, key=(6,))
+        indices = rng.choice(len(HUMANOID_CATEGORIES), size=humanoids[number],
+                             p=[weight / sum(weights) for weight in weights])
+        categories = [HUMANOID_CATEGORIES[int(index)] for index in indices]
+        populate_floor(tower[number - 1], number, space, categories, cats[number], seeds)

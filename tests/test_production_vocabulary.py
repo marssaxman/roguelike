@@ -1,24 +1,17 @@
 from unittest import TestCase
 
 from furnishing.assessment import assess_activities
-from furnishing import Kind, InventorySettings, Placement, Pose, RectSite, Site, SizedOffering, furnish_room
+from furnishing import Kind, Placement, Pose, RectSite, Site, SizedOffering
 from furnishing.geometry import BedPose, RejectedPose, RoomAccess, poses_for, sizes_for
 from furnishing.model import Rejection
 from test_furnishing_geometry import fixture
 
 
 class ProductionVocabularyTests(TestCase):
-    def test_old_vector_and_padded_vector_match(self) -> None:
-        floor = fixture()
-        old = furnish_room(floor,1,InventorySettings((.7,.4,.3,.6),29))
-        padded = furnish_room(floor,1,InventorySettings((.7,.4,.3,.6,0,0,0,0),29))
-        self.assertEqual(old,padded)
-        self.assertFalse(any(p.offering.kind in tuple(Kind)[6:] for p in old[0].placements))
-
-    def test_every_new_kind_has_legal_geometry(self) -> None:
+    def test_furnishings_have_legal_geometry(self) -> None:
         floor = fixture()
         room = floor.analysis.rooms[1]
-        for kind in tuple(Kind)[6:]:
+        for kind in Kind:
             state = RoomAccess(floor,room,())
             for size in sizes_for(kind):
                 legal = [state.inspect(kind,anchor,pose) for pose in poses_for(SizedOffering(1,kind,size))
@@ -43,7 +36,7 @@ class ProductionVocabularyTests(TestCase):
                       for i,point in enumerate(sorted(site.interactions)))
         self.assertEqual(assess_activities(floor,1,(p,*block)).sleeping_places,0)
 
-    def test_new_capacity_uses_physical_access(self) -> None:
+    def test_capacity_uses_physical_access(self) -> None:
         floor = fixture(11,9)
         room = floor.analysis.rooms[1]
         items: list[Placement] = []

@@ -145,7 +145,6 @@ FRAME_OVERRIDES = (
 
 _REDJACK = Sheet("Redjack17.png", 16, 16, transparent_rgb=(255, 0, 255))
 _DOOR = Sheet("DawnLike/Objects/Door0.png", 8, 6)
-_DECOR = Sheet("DawnLike/Objects/Decor0.png", 8, 22)
 _AMULET = Sheet("DawnLike/Items/Amulet.png", 8, 3)
 _PLAYER = tuple(Sheet(f"DawnLike/Characters/Player{frame}.png", 8, 15) for frame in range(2))
 _RODENT = tuple(Sheet(f"DawnLike/Characters/Rodent{frame}.png", 8, 4) for frame in range(2))
@@ -210,11 +209,7 @@ _SPRITES = {
     SpriteId.ENTRANCE: Sprite((Frame(_DOOR, 45),)),
     SpriteId.STAIRS_UP: Sprite((Frame(_REDJACK, 60),)),
     SpriteId.STAIRS_DOWN: Sprite((Frame(_REDJACK, 62),)),
-    SpriteId.PANTRY_SHELVES: Sprite((Frame(_DECOR, 35),)),
-    SpriteId.KITCHEN_OVEN: Sprite((Frame(_DECOR, 41),)),
-    SpriteId.KITCHEN_COUNTER: Sprite((Frame(_DECOR, 43),)),
     SpriteId.POTION: Sprite((Frame(Sheet("DawnLike/Items/Potion.png", 8, 5), 0),)),
-    SpriteId.RATION: Sprite((Frame(Sheet("DawnLike/Items/Food.png", 8, 6), 33),)),
     SpriteId.SCROLL: Sprite((Frame(Sheet("DawnLike/Items/Scroll.png", 8, 6), 0),)),
     SpriteId.AMULET: Sprite((Frame(_AMULET, 17), Frame(_AMULET, 16, flip_x=True))),
     SpriteId.BLADE: Sprite((Frame(COOZ, ord("/")),)),

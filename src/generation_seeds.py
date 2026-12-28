@@ -14,9 +14,8 @@ MAX_SEED = (1 << SEED_BITS) - 1
 
 
 class Stream(IntEnum):
-    # These IDs are part of the generator revision. Give new streams new IDs.
+    # Each independent stream has its own seed word.
     GEOMETRY = 1
-    ROOM_PLANNING = 2
     POPULATION = 3
     DECORATION = 4
     SIMULATION = 5
@@ -68,7 +67,7 @@ class GenerationSeeds:
     def rng(self, stream: Stream, *, floor: int = 0, key: tuple[int, ...] = ()) -> Generator:
         """Start a stream for one pass; an optional key identifies stable substreams.
 
-        Floor zero identifies a run-wide stream. Existing unkeyed streams are unchanged.
+        Floor zero identifies a run-wide stream.
         """
         sequence = SeedSequence([stream, floor, self.seed, *key])
         if stream is Stream.DECORATION and self.decoration_variant:

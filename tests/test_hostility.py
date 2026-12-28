@@ -15,16 +15,14 @@ import entity_factories
 from furnishing import FurnishedRoom, Kind, Placement, Site, SizedOffering
 from furniture_movement import LEAVE_FURNITURE_TICKS
 from game_map import GameMap
-from household.ai import HouseholdAI
 from household.casting import CAST, HOUSE_CAT
 from household.environment import Environment, Opportunity
-from household.hostility_demo import toggle_archer
+from household.inspection import describe_actor
 from household.motivation import Activity, Capability, CAT, HUMANOID, NEED_SCALE, Need
 from household.population import create_resident
 from maze.basemap import BaseMap, Tile
 from perception import can_see
 from savegame import load_game
-from setup_game import new_game
 
 
 class HostilityTests(TestCase):
@@ -92,6 +90,7 @@ class HostilityTests(TestCase):
         personality = ai.personality
         self.wait()
         self.assertEqual(ai.mode, "eating")
+        self.assertIn("eating", describe_actor(archer))
         ai.sync()
         initial_hunger = ai.levels[Need.HUNGER]
         meal_rate = ai.pending_rates[Need.HUNGER]
@@ -111,6 +110,7 @@ class HostilityTests(TestCase):
         self.assertEqual(ai.levels[Need.HUNGER], initial_hunger + meal_rate * remaining + growth * 100)
         self.assertEqual(ai.pending_rates[Need.HUNGER], growth)
         self.assertIs(archer.combat.target, self.player)
+        self.assertIn(f"target {self.player.name}", describe_actor(archer))
         before = self.player.fighter.hp
         self.wait()
         self.assertEqual(self.player.fighter.hp, before - 4)
@@ -282,52 +282,3 @@ class HostilityTests(TestCase):
         self.assertTrue(loaded.hostile_toward(restored.player))
 
 
-class DemonstrationTests(TestCase):
-    def test_lunch_shot_save_and_resume_on_real_generated_floor(self) -> None:
-        engine = new_game(seed=42, hostility_demo=8)
-        archer = engine.hostility_demo_archer
-        assert archer is not None and isinstance(archer.ai, HouseholdAI)
-        ai = archer.ai
-        for _ in range(2):
-            self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
-        self.assertEqual(ai.mode, "eating")
-        self.assertFalse(archer.hostile_toward(engine.player))
-        self.assertIsNotNone(engine.game_map.furniture_at.get(ai.position))
-        clock = engine.time
-        toggle_archer(engine)
-        self.assertEqual(engine.time, clock)
-        for _ in range(4):
-            self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
-        self.assertEqual(engine.player.fighter.hp, 26)
-        self.assertEqual(ai.mode, "fighting")
-        assert archer.combat is not None
-        self.assertIs(archer.combat.target, engine.player)
-        with TemporaryDirectory() as directory:
-            path = Path(directory) / "engagement.sav"
-            engine.save_as(path)
-            loaded = load_game(path)
-        restored = loaded.hostility_demo_archer
-        assert restored is not None and isinstance(restored.ai, HouseholdAI) and restored.combat is not None
-        self.assertIs(restored.combat.target, loaded.player)
-        self.assertEqual(restored.combat.last_seen, archer.combat.last_seen)
-        self.assertEqual(restored.next_ready, archer.next_ready)
-        self.assertEqual(restored.ai.levels, ai.levels)
-        self.assertEqual(restored.ai.personality, ai.personality)
-        # Suspending the engaged floor and returning preserves relative readiness.
-        before_age = restored.ai.age
-        before_delay = restored.next_ready - loaded.time
-        loaded.game_world.go_to_prev_level()
-        self.assertTrue(loaded.perform_player_action(WaitAction(loaded.player)))
-        loaded.game_world.go_to_next_level()
-        loaded.update_fov()
-        self.assertEqual(restored.ai.age, before_age)
-        self.assertEqual(restored.next_ready - loaded.time, before_delay)
-        self.assertIs(restored.combat.target, loaded.player)
-        for run in (engine, loaded):
-            toggle_archer(run)
-            self.assertTrue(run.perform_player_action(WaitAction(run.player)))
-            resident = run.hostility_demo_archer
-            assert resident is not None and isinstance(resident.ai, HouseholdAI)
-            self.assertEqual(resident.ai.mode, "eating")
-            self.assertEqual(resident.ai.position, (22, 8))
-            self.assertFalse(resident.hostile_toward(run.player))

@@ -1,22 +1,20 @@
-"""Production graph planning, independent room streams and production integration."""
+"""Activity planning, independent room streams and Tower Lab integration."""
 from unittest import TestCase
 
 import numpy as np
 
 from floor_analysis import analyze_floor
 from furnishing.assessment import assess_room
-from furnishing import (RoomExposure, RoomGraph, allocate_activities, analyze_exposure, furnish_floor,
-                        prepare_floor, room_seed, FURNISHING_REVISION)
+from furnishing import (RoomExposure, RoomGraph, allocate_activities, analyze_exposure, furnish_floor, furnish_assigned_room,
+                        prepare_floor, room_seed)
 from furnishing.geometry import occupied_tiles
+from furnishing.floor import physical_placement
 from furnishing.activities import ACTIVITIES
 from furnishing.planning import ACTIVITY_PREFERENCES, DENSITY, RELATIONSHIPS, Array, _DemandExchange
 from furnishing.circulation import endpoints, ordinary_network
-from generation_seeds import GenerationSeeds, Stream, GENERATOR_REVISION
-from maze.create import tower, TOWER_SHAPE, TOWER_STORIES, TOWER_BOX_SIZE
-from tower_lab_model import Settings, prepare_geometry, run_generation
-from furnishing.floor import physical_placement
-from furnishing import InventoryDecision
-from furnishing import furnish_assigned_room
+from generation_seeds import GenerationSeeds
+from tower_lab_scenarios import scenario
+from tower_lab_model import Geometry, Settings, run_generation
 
 
 class ExposureTests(TestCase):
@@ -80,8 +78,6 @@ class DemandExchangeTests(TestCase):
         self.assertNotEqual(actual, allocate_activities(self.graph, self.seeds, 4, allocation_seed=1))
         self.assertEqual(room_seed(self.seeds, 4, 2), room_seed(GenerationSeeds(42, 99), 4, 2))
         self.assertNotEqual(room_seed(self.seeds, 4, 2), room_seed(self.seeds, 4, 3))
-        self.assertEqual(GENERATOR_REVISION, 13)
-        self.assertEqual(FURNISHING_REVISION, 6)
 
     def test_single_room_keeps_initial_fractions(self) -> None:
         graph = analyze_exposure(RoomGraph({8: 35}, {8: ()}, 8, 8))
@@ -114,13 +110,13 @@ class DemandExchangeTests(TestCase):
 class ProductionFloorTests(TestCase):
     def test_connected_floor_and_order_independence(self) -> None:
         seeds=GenerationSeeds(42)
-        analysis=prepare_geometry(Settings(seed=42,floor=8)).floor
-        floor=furnish_floor(analysis,seeds,8,allocation_seed=20261220)
-        reversed_floor=furnish_floor(analysis,seeds,8,allocation_seed=20261220,room_order=list(reversed(sorted(floor.rooms))))
+        analysis = prepare_floor(analyze_floor(scenario("shelves-door")))
+        floor=furnish_floor(analysis,seeds,8,allocation_seed=1)
+        reversed_floor=furnish_floor(analysis,seeds,8,allocation_seed=1,room_order=list(reversed(sorted(floor.rooms))))
         self.assertEqual(floor,reversed_floor)
-        assignments = allocate_activities(analysis.analysis, seeds, 8, allocation_seed=20261220)
+        assignments = allocate_activities(analysis.analysis, seeds, 8, allocation_seed=1)
         self.assertEqual(floor, furnish_floor(analysis, seeds, 8, assignments=assignments))
-        varied = furnish_floor(analysis, seeds, 8, allocation_seed=20261220, furnishing_variant=1)
+        varied = furnish_floor(analysis, seeds, 8, allocation_seed=1, furnishing_variant=1)
         for rid, room in floor.rooms.items():
             self.assertEqual(room.intended, assignments[rid])
             self.assertEqual(varied.rooms[rid].intended, room.intended)
@@ -132,11 +128,12 @@ class ProductionFloorTests(TestCase):
 
     def test_ground_and_summit(self) -> None:
         seeds=GenerationSeeds(6)
-        base=tower(TOWER_SHAPE,TOWER_STORIES,TOWER_BOX_SIZE,seeds.rng(Stream.GEOMETRY))
-        ground=prepare_floor(analyze_floor(base.levels[0],exterior_door=base.exterior_door))
-        self.assertIn(ground.analysis.arrival,ground.approaches)
-        self.assertNotIn(base.exterior_door,ground.walkable)
-        summit=prepare_floor(analyze_floor(base.levels[-1]))
+        base = scenario("shelves-door")
+        ground = prepare_floor(analyze_floor(base, exterior_door=(1, 0)))
+        self.assertIn(ground.analysis.arrival, ground.approaches)
+        self.assertNotIn((1, 0), ground.walkable)
+        base.exit = None
+        summit = prepare_floor(analyze_floor(base))
         self.assertIsNone(summit.analysis.destination)
         self.assertEqual(summit.landings,{summit.analysis.arrival})
         self.assertIn(summit.lane[-1],summit.analysis.rooms[summit.analysis.destination_room].tiles)
@@ -150,13 +147,14 @@ class ProductionFloorTests(TestCase):
         self.assertTrue(all(not any(assess_room(empty, r).capacities) for r in empty.rooms))
 
     def test_planned_tower_lab_settings(self) -> None:
-        geometry=prepare_geometry(Settings(seed=42,floor=8,room_id=5,planned=True))
-        seeds=GenerationSeeds(42)
-        self.assertEqual(geometry.settings.activities,allocate_activities(geometry.floor.analysis,seeds,8)[5])
-        self.assertEqual(geometry.settings.inventory_seed,room_seed(seeds,8,5))
-        actual = furnish_assigned_room(geometry.floor,5,allocate_activities(geometry.floor.analysis,seeds,8)[5],
-                                       room_seed(seeds,8,5))
-        frames: list[InventoryDecision] = []
-        observed = run_generation(Settings(seed=42,floor=8,room_id=5,planned=True),lambda _:None,frames.append)
+        settings = Settings(seed=42, floor=8, room_id=1, planned=True)
+        geometries: list[Geometry] = []
+        observed = run_generation(settings, geometries.append, lambda _: None)
+        geometry = geometries[0]
+        seeds = GenerationSeeds(42)
+        intended = allocate_activities(geometry.floor.analysis, seeds, 8)[1]
+        self.assertEqual(geometry.settings.activities, intended)
+        self.assertEqual(geometry.settings.inventory_seed, room_seed(seeds, 8, 1))
+        actual = furnish_assigned_room(geometry.floor, 1, intended, room_seed(seeds, 8, 1))
         assert observed is not None
         self.assertEqual(tuple(map(physical_placement,observed.placements)),actual.placements)

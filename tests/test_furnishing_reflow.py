@@ -28,28 +28,24 @@ class ReflowTests(TestCase):
         self.assertTrue(unrelated(Kind.BED, Kind.CABINET))
 
     def test_pressure_on_asymmetric_clearance(self) -> None:
-        floor = fixture(9, 9)
-        cat = RoomCatalogue(floor, floor.analysis.rooms[1])
-        field = Pressure(cat, [
-            Placement(SizedOffering(1, Kind.CHAIR), Site(1, (3, 4), (3, 4))),
-            Placement(SizedOffering(2, Kind.CABINET), Site(1, (7, 5), (8, 5))),
-        ])
-        # Reference values include the chair's effect on different working edges.
-        for kind, anchor, pose, expected in (
-            (Kind.WORKTABLE, (4, 4), Pose(2, 3), 2.0474637681159416),
-            (Kind.DESK, (4, 4), Pose(), 1.1825),
-            (Kind.CABINET, (4, 4), Pose(), .4069999999999999),
-            (Kind.RANGE, (4, 1), Pose(), 1.32),
-            (Kind.BOOKCASE, (4, 1), Pose(2, 1, "north"), 1.32),
-            (Kind.BED, (5, 4), BedPose(1, 2, "north"), 1.8856521739130434),
-            (Kind.BED, (5, 4), BedPose(1, 2, "south"), 1.7813043478260866),
-            (Kind.BED, (5, 4), BedPose(2, 1, "east"), 2.2021739130434783),
-            (Kind.BED, (5, 4), BedPose(2, 1, "west"), 2.0978260869565215),
-            (Kind.BED, (5, 1), BedPose(1, 2, "north"), 3.2),
-            (Kind.CHAIR, (4, 5), Pose(), 0.),
-        ):
-            with self.subTest(kind=kind, pose=pose):
-                self.assertEqual(field.value(SPATIAL[kind], pose, edge_masks(cat.bits, anchor, pose)), expected)
+        chair = Placement(SizedOffering(1, Kind.CHAIR), Site(1, (3, 4), (3, 4)))
+        cabinet = Placement(SizedOffering(2, Kind.CABINET), Site(1, (7, 5), (8, 5)))
+        clear = Pressure(self.cat, [])
+        seated = Pressure(self.cat, [chair])
+        crowded = Pressure(self.cat, [chair, cabinet])
+
+        def score(field: Pressure, kind: Kind, pose: Pose) -> float:
+            return field.value(SPATIAL[kind], pose, edge_masks(self.cat.bits, (4, 4), pose))
+
+        table = Pose(3, 2)
+        self.assertEqual(score(seated, Kind.WORKTABLE, table), score(clear, Kind.WORKTABLE, table))
+        self.assertLess(score(crowded, Kind.WORKTABLE, table), score(seated, Kind.WORKTABLE, table))
+        self.assertLess(score(seated, Kind.CABINET, Pose()), score(clear, Kind.CABINET, Pose()))
+        self.assertEqual(score(crowded, Kind.CHAIR, Pose()), 0.)
+
+        bed = BedPose(1, 2, "north")
+        against_wall = edge_masks(self.cat.bits, (5, 1), bed)
+        self.assertGreater(clear.value(SPATIAL[Kind.BED], bed, against_wall), score(clear, Kind.BED, bed))
 
     def setUp(self) -> None:
         self.floor = fixture(13, 9)

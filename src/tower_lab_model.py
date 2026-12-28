@@ -8,8 +8,8 @@ from floor_analysis import analyze_floor
 from furnishing import allocate_activities, room_seed
 from furnishing.catalogue import RoomCatalogue, ids
 from furnishing.connectivity import RoomBits
-from furnishing.model import FurnishingFloor, Kind, Placement, Site, Rejection, _walk, prepare_floor
-from furnishing.geometry import Pose, RectSite, RejectedPose, RoomAccess, SizedOffering, occupied_tiles, poses_for, interaction_tiles, required_tiles
+from furnishing.model import FurnishingFloor, Kind, Placement, Site, _walk, prepare_floor
+from furnishing.geometry import Pose, RectSite, RejectedPose, RoomAccess, SizedOffering, occupied_tiles, poses_for
 from furnishing.circulation import OrdinaryNetwork, endpoints, ordinary_network
 from furnishing.activities import ActivityDemand
 from furnishing.assessment import OrdinaryUse, RealizedActivities, assess_activities, room_uses
@@ -184,7 +184,7 @@ class Playback:
         return RoomAccess(self.geometry.floor, room, self.placements).inspect(primary.offering.kind, position, pose)
 
     def feasibility(self, kind: Kind, size: tuple[int, int]) -> Feasibility:
-        """Rebuild a fresh partition for the current prefix, without historical exclusions.
+        """Rebuild a fresh partition for the current prefix, using the current placements.
 
         Static and dynamic fields describe the selected engine. The exact
         probe tests surviving poses independently of the election stream.

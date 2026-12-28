@@ -119,7 +119,6 @@ def populate_security(floor: GameMap, number: int, seeds: GenerationSeeds) -> No
             security.append(station_guard)
 
     for actor in security:
-        # Keep the station guard's existing personality and level streams.
         neutral = actor is station_guard
         key = () if neutral else (actor.schedule_id,)
         configure_guard(actor, seeds.rng(Stream.SECURITY, floor=number, key=(2, *key)),

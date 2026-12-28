@@ -8,7 +8,7 @@ import numpy as np
 import tcod
 from tcod.event import KeyDown, KeySym, Modifier, Scancode
 
-from actions import ItemAction, MeleeAction, WaitAction
+from actions import ItemAction, WaitAction
 import color
 from components.ai import Passive
 from components.combat import RangedCombat
@@ -17,7 +17,6 @@ from entity import Actor
 import entity_factories
 from furnishing import FurnishedRoom, Kind, Placement, Site, SizedOffering
 from game_map import GameMap
-from household.ai import HouseholdAI
 from household.casting import CAST
 from household.environment import Environment, Opportunity
 from household.motivation import Activity, Capability, HUMANOID, NEED_SCALE, Need
@@ -25,7 +24,6 @@ from household.population import create_resident
 from input_handlers import AttackTargetingHandler, BaseEventHandler, MainGameEventHandler, MOVE_KEYS, RestingEventHandler
 from maze.basemap import BaseMap, Tile
 from savegame import load_game
-from setup_game import new_game
 
 
 def press(handler: BaseEventHandler, key: KeySym, mod: Modifier = Modifier.NONE) -> BaseEventHandler:
@@ -80,12 +78,6 @@ class ProvocationTests(TestCase):
         handler = MainGameEventHandler(self.engine)
         for direction in (KeySym.RIGHT, KeySym.UP):
             self.assertIs(press(handler, direction, Modifier.CTRL), handler)
-        cupboard = entity_factories.pantry_cupboard.spawn(self.floor, 3, 3)
-        contents = cupboard.mechanism
-        self.assertIs(press(handler, KeySym.RIGHT, Modifier.CTRL), handler)
-        self.assertIs(cupboard.mechanism, contents)
-        self.assertFalse(self.player.inventory.items)
-        self.floor.entities.remove(cupboard)
         stairs = entity_factories.upward_stairs.spawn(self.floor, 3, 3)
         self.assertIs(press(handler, KeySym.RIGHT, Modifier.CTRL), handler)
         self.floor.entities.remove(stairs)
@@ -216,7 +208,10 @@ class ProvocationTests(TestCase):
         ai.levels[Need.HUNGER] = NEED_SCALE
         self.player.place(5, 3)
         self.engine.update_fov()
-        self.assertTrue(self.engine.perform_player_action(MeleeAction(self.player, 1, 0)))
+        handler = press(MainGameEventHandler(self.engine), KeySym.A)
+        self.assertIsInstance(handler, AttackTargetingHandler)
+        handler = press(handler, KeySym.RIGHT)
+        self.assertIsInstance(press(handler, KeySym.RETURN), MainGameEventHandler)
         self.assertIs(archer.combat.target, self.player)
         self.assertEqual(ai.mode, "fighting")
         # Move the player behind an opaque barrier in this small test floor.
@@ -267,60 +262,3 @@ class ProvocationTests(TestCase):
         self.assertFalse(self.engine.message_log.messages)
 
 
-class DeliberateDemoTests(TestCase):
-    def test_real_demo_both_ordinary_attack_controls(self) -> None:
-        for targeting in (False, True):
-            with self.subTest(targeting=targeting):
-                engine = new_game(seed=42, hostility_demo=8)
-                archer = engine.hostility_demo_archer
-                assert archer is not None and isinstance(archer.ai, HouseholdAI)
-                ai = archer.ai
-                handler: BaseEventHandler = MainGameEventHandler(engine)
-                for key in (KeySym.PERIOD, KeySym.PERIOD, *([KeySym.LEFT]*5),
-                            KeySym.END, KeySym.DOWN, KeySym.DOWN):
-                    handler = press(handler, key)
-                self.assertEqual((engine.player.x, engine.player.y), (21, 8))
-                self.assertEqual(ai.position, (22, 8))
-                self.assertEqual(ai.mode, "eating")
-                self.assertFalse(archer.hostile_toward(engine.player))
-                readiness = archer.next_ready
-                if targeting:
-                    handler = press(handler, KeySym.A)
-                    self.assertIsInstance(handler, AttackTargetingHandler)
-                    self.assertEqual(engine.time, 1000)
-                    handler = press(handler, KeySym.RIGHT)
-                    handler = press(handler, KeySym.RETURN)
-                else:
-                    handler = press(handler, KeySym.RIGHT, Modifier.CTRL)
-                self.assertEqual(engine.time, 1100)
-                self.assertTrue(archer.hostile_toward(engine.player))
-                self.assertEqual(archer.fighter.hp, 6)
-                self.assertEqual(ai.mode, "fighting")
-                self.assertEqual(archer.next_ready, readiness + 100)
-                self.assertIs(archer.ai, ai)
-                self.assertIsNone(ai.goal)
-                if targeting:
-                    # The adjoining room breaks sight. Return without another attack.
-                    assert archer.combat is not None
-                    for key in [KeySym.PAGEDOWN]*7:
-                        handler = press(handler, key)
-                    for _ in range(2):
-                        handler = press(handler, KeySym.RIGHT, Modifier.SHIFT)
-                    self.assertEqual((engine.player.x, engine.player.y), (29, 14))
-                    self.assertIsNone(archer.combat.target)
-                    self.assertTrue(archer.hostile_toward(engine.player))
-                    self.assertNotEqual(ai.mode, "fighting")
-                    for key in (KeySym.PAGEDOWN, KeySym.DOWN, KeySym.HOME, KeySym.HOME):
-                        handler = press(handler, key)
-                    # The archer can still be recovering from an ordinary idle wait.
-                    for _ in range(3):
-                        if archer.combat.target is engine.player:
-                            break
-                        handler = press(handler, KeySym.PERIOD)
-                    self.assertIs(archer.combat.target, engine.player)
-                    self.assertEqual(ai.mode, "fighting")
-                else:
-                    press(handler, KeySym.RIGHT)
-                    self.assertEqual(archer.fighter.hp, 2)
-                    self.assertEqual(engine.time, 1200)
-                    self.assertEqual((engine.player.x, engine.player.y), (21, 8))

@@ -56,7 +56,7 @@ def accessible_edge(item: Placement, outside: Position) -> bool:
 
 
 def contact(game_map: GameMap, source: Position, dest: Position) -> bool:
-    """Adjacent physical reach, preserving legacy floor-to-floor diagonals."""
+    """Adjacent physical reach allows diagonals between ordinary floor tiles."""
     dx, dy = abs(source[0] - dest[0]), abs(source[1] - dest[1])
     if max(dx, dy) != 1 or not game_map.in_bounds(*dest):
         return False

@@ -1,51 +1,32 @@
-"""All bare floor stays connected. Historical bad layouts are permanent fixtures."""
-import json
-from pathlib import Path
+"""All bare floor stays connected, including pockets beyond a usable route."""
 from unittest import TestCase
 
 from floor_analysis import analyze_floor
-from furnishing import Kind, Placement, Pose, RectSite, SizedOffering, Site, BedPose, prepare_floor, furnish_room, InventorySettings
+from furnishing import (BedPose, InventorySettings, Kind, Placement, Pose, RectSite, Site,
+                        SizedOffering, furnish_room, prepare_floor)
 from furnishing.circulation import endpoints, ordinary_network
-from furnishing.geometry import RoomAccess, RejectedPose, occupied_tiles
-from furnishing.model import FurnishingFloor, Rejection, _walk
-from maze.basemap import Builder
+from furnishing.geometry import RoomAccess, RejectedPose, occupied_tiles, sizes_for
+from furnishing.model import Rejection, _walk
+from maze.basemap import Builder, Position
 from tower_lab_model import Settings, prepare_geometry
-from test_furnishing_geometry import fixture
-
-
-def archived_gallery_room() -> FurnishingFloor:
-    """R-494570 has two open passages at the southwest corner of room 14."""
-    builder = Builder((17, 22))
-    for x in range(5, 16):
-        for y in range(13, 20):
-            builder.place_floor(x, y, 14)
-        builder.place_pillar(x, 12)
-        builder.place_horz_wall(x, 20, 14, 20)
-    for y in range(13, 20):
-        builder.place_vert_wall(4, y, 13, 14)
-        builder.place_pillar(16, y)
-    builder.place_floor(3, 19, 13)
-    builder.place_floor(7, 21, 20)
-    builder.open_passage(4, 19, 13, 14)
-    builder.open_passage(7, 20, 14, 20)
-    base = builder.build()
-    base.entry, base.exit = (3, 19), (7, 21)
-    return prepare_floor(analyze_floor(base))
+from test_furnishing_geometry import fixture, rectangular_floor
 
 
 class FloorContinuityTests(TestCase):
-    def test_archived_six_tile_aisle(self) -> None:
-        floor=prepare_geometry(Settings(seed=42,floor=8)).floor
-        room=floor.analysis.rooms[5]
-        table=RoomAccess(floor,room,()).inspect(Kind.WORKTABLE,(17,26),Pose(2,6))
+    def test_six_tile_aisle(self) -> None:
+        base = rectangular_floor(3, 11).build()
+        base.entry, base.exit = (1, 3), (3, 2)
+        floor = prepare_floor(analyze_floor(base))
+        room = floor.analysis.rooms[1]
+        table=RoomAccess(floor,room,()).inspect(Kind.WORKTABLE,(1,6),Pose(2,6))
         assert isinstance(table,RectSite)
         placed=(Placement(SizedOffering(1,Kind.WORKTABLE,(2,6)),table),)
         state=RoomAccess(floor,room,placed)
-        clear=room.tiles-occupied_tiles(table)-Pose(2,3).footprint((18,23))
+        clear=room.tiles-occupied_tiles(table)-Pose(2,3).footprint((2,3))
         self.assertTrue(ordinary_network(endpoints(floor,room),clear).connected)
-        self.assertEqual(clear-_walk(min(endpoints(floor,room)),clear)[0].keys(),frozenset((19,y) for y in range(26,32)))
-        self.assertEqual(state.inspect(Kind.WORKTABLE,(18,23),Pose(2,3)),RejectedPose(Rejection.ISOLATES_FLOOR,(19,26)))
-        self.assertIsInstance(state.inspect(Kind.WORKTABLE,(17,21),Pose(1,2)),RectSite)
+        self.assertEqual(clear-_walk(min(endpoints(floor,room)),clear)[0].keys(),frozenset((3,y) for y in range(6,12)))
+        self.assertEqual(state.inspect(Kind.WORKTABLE,(2,3),Pose(2,3)),RejectedPose(Rejection.ISOLATES_FLOOR,(3,6)))
+        self.assertIsInstance(state.inspect(Kind.WORKTABLE,(1,1),Pose(1,2)),RectSite)
 
     def test_chair_and_solid_corner_barricades(self) -> None:
         floor=fixture(5,5);room=floor.analysis.rooms[1]
@@ -82,38 +63,64 @@ class FloorContinuityTests(TestCase):
         self.assertEqual(state.ordinary_clear,state.ordinary_reached)
         self.assertEqual(state.reached,state.free)
 
-    def test_four_gallery_failures(self) -> None:
-        path=Path(__file__).parent/'fixtures/isolated-floor.json'
-        cases=json.loads(path.read_text())
-        for case in cases:
-            with self.subTest(case=case['id']):
-                if case['id'] == 'R-494570':
-                    floor = archived_gallery_room()
-                else:
-                    floor = prepare_geometry(Settings(seed=case['tower'], floor=case['level'])).floor
-                rid=case['room'];room=floor.analysis.rooms[rid]
-                items=[]
-                for identity,name,size,anchor,face,orientation in case['placements']:
-                    kind=Kind(name);site: Site
-                    if orientation is None:
-                        site=Site(rid,tuple(anchor),tuple(face))
-                    else:
-                        pose=(BedPose if kind is Kind.BED else Pose)(*orientation)
-                        site=RectSite(rid,tuple(anchor),tuple(face),pose)
-                    items.append(Placement(SizedOffering(identity,kind,tuple(size)),site))
-                clear=room.tiles-{p for item in items for p in occupied_tiles(item.site)}
-                lost=clear-_walk(min(endpoints(floor,room)),clear)[0].keys()
-                self.assertEqual(lost,{tuple(p) for p in case['lost']})
-                prefix: list[Placement]=[]
-                for index,item in enumerate(items):
-                    site=item.site
-                    result=RoomAccess(floor,room,prefix).inspect(item.offering.kind,site.position,site.pose if isinstance(site,RectSite) else Pose())
-                    if isinstance(result,RejectedPose):
-                        expected=case['first_rejection']
-                        self.assertEqual(index,expected['index'])
-                        self.assertEqual(result.reason.name,expected['reason'])
-                        self.assertEqual(result.point,tuple(expected['point']))
-                        break
-                    prefix.append(item)
-                else:
-                    self.fail("Historical disconnected floor was accepted")
+    def check_isolation(self, width: int, height: int, entry: Position, exit: Position | None,
+                        placements: list[tuple[Kind, Position, Pose]], pocket: Position) -> None:
+        base = rectangular_floor(width, height).build()
+        base.entry, base.exit = entry, exit
+        floor = prepare_floor(analyze_floor(base))
+        room = floor.analysis.rooms[1]
+        prefix: list[Placement] = []
+        for kind, anchor, pose in placements[:-1]:
+            site = RoomAccess(floor, room, prefix).inspect(kind, anchor, pose)
+            assert isinstance(site, Site)
+            size = next(s for s in sizes_for(kind) if sorted(s) == sorted((pose.width, pose.height)))
+            prefix.append(Placement(SizedOffering(len(prefix) + 1, kind, size), site))
+
+        kind, anchor, pose = placements[-1]
+        state = RoomAccess(floor, room, prefix)
+        clear = state.ordinary_clear - pose.footprint(anchor)
+        reached, _ = _walk(entry, clear)
+        self.assertTrue(state.endpoints.issubset(reached))
+        self.assertIn(pocket, clear - reached.keys())
+        self.assertEqual(state.inspect(kind, anchor, pose), RejectedPose(Rejection.ISOLATES_FLOOR, pocket))
+
+    def test_table_traps_floor_beside_a_chair(self) -> None:
+        self.check_isolation(11, 11, (1, 8), (11, 1), [
+            (Kind.BED, (8, 2), BedPose(2, 3, "south")),
+            (Kind.BED, (6, 7), BedPose(3, 2, "west")),
+            (Kind.ARMCHAIR, (10, 4), Pose()),
+            (Kind.CABINET, (9, 1), Pose()),
+            (Kind.CHAIR, (1, 4), Pose()),
+            (Kind.WORKTABLE, (2, 4), Pose(6, 2)),
+        ], (1, 1))
+
+    def test_table_seals_off_storage_corner(self) -> None:
+        self.check_isolation(11, 7, (1, 7), (3, 7), [
+            (Kind.CUPBOARD, (10, 7), Pose()),
+            (Kind.BED, (4, 2), BedPose(1, 2, "north")),
+            (Kind.WASHSTAND, (7, 7), Pose()),
+            (Kind.CABINET, (2, 2), Pose()),
+            (Kind.CHAIR, (1, 6), Pose()),
+            (Kind.RANGE, (11, 1), Pose()),
+            (Kind.BED, (7, 1), BedPose(2, 3, "north")),
+            (Kind.CHEST, (4, 6), Pose(1, 2)),
+            (Kind.RANGE, (11, 7), Pose()),
+            (Kind.WORKTABLE, (2, 5), Pose(4, 1)),
+        ], (1, 1))
+
+    def test_chair_cuts_off_far_end_of_narrow_room(self) -> None:
+        self.check_isolation(7, 3, (1, 1), None, [
+            (Kind.WORKTABLE, (3, 1), Pose(3, 2)),
+            (Kind.CHAIR, (2, 1), Pose()),
+            (Kind.CHAIR, (4, 3), Pose()),
+        ], (5, 3))
+
+    def test_second_table_closes_gap_in_narrow_room(self) -> None:
+        self.check_isolation(7, 3, (1, 1), None, [
+            (Kind.WORKTABLE, (3, 1), Pose(1, 2)),
+            (Kind.CHAIR, (4, 1), Pose()),
+            (Kind.CHAIR, (2, 2), Pose()),
+            (Kind.CHAIR, (2, 1), Pose()),
+            (Kind.CHAIR, (4, 2), Pose()),
+            (Kind.WORKTABLE, (5, 2), Pose(3, 1)),
+        ], (5, 1))

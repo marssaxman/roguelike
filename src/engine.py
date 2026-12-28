@@ -35,7 +35,6 @@ class Engine:
     message_log: MessageLog
     mouse_location: Tuple[int, int] # map coordinates, not console coordinates
     player: Actor
-    hostility_demo_archer: Actor | None = None
     resolving_player_action = False
     rng: np.random.Generator
 
@@ -78,7 +77,7 @@ class Engine:
         self._watching_rest = False
 
     def save_as(self, filename: str | Path) -> None:
-        """Write a validated snapshot of this run."""
+        """Save this run."""
         from savegame import write_save
 
         write_save(self, filename)

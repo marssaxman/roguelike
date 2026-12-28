@@ -112,7 +112,7 @@ def assess_activities(floor: FurnishingFloor, room_id: int,
 
     def score(value: float) -> float:
         return value / (1 + value)
-    original_scores = (score(cooking + .25 * accessible(evidence.preparation)),
+    primary_scores = (score(cooking + .25 * accessible(evidence.preparation)),
               score(len(eating)),
               score(len(reading) + .25 * accessible(evidence.reading)),
               score(len(writing) + .25 * accessible(evidence.desks)))
@@ -153,7 +153,7 @@ def assess_activities(floor: FurnishingFloor, room_id: int,
     storage_capacity = sum(p.capacity for p in storage)
     tubs = sum(p.kind is Kind.BATHTUB for p in bathing)
     washstands = sum(p.kind is Kind.WASHSTAND for p in bathing)
-    scores: ActivityVector = (*original_scores, score(sleep_capacity), score(tubs+.5*washstands),
+    scores: ActivityVector = (*primary_scores, score(sleep_capacity), score(tubs+.5*washstands),
                               score(lounge_capacity), score(storage_capacity))
     return RealizedActivities(scores, cooking, len(eating),
                               max(map(len, evidence.tables.values()), default=0),

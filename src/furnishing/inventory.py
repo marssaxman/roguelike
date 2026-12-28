@@ -22,7 +22,7 @@ OFFERING_KINDS: tuple[OfferingKind, ...] = (
 )
 MATRIX: dict[str, dict[OfferingKind, float]] = {
     "cooking": {Kind.RANGE: 5, Kind.WORKTABLE: 4, Kind.CUPBOARD: 2},
-    "eating": {Kind.WORKTABLE: 0., AssemblyKind.DINING_SET: 5, Kind.CUPBOARD: 1},
+    "eating": {AssemblyKind.DINING_SET: 5, Kind.CUPBOARD: 1},
     "reading": {AssemblyKind.WRITING_STATION: 1, Kind.BOOKCASE: 4, Kind.CHAIR: 3},
     "writing": {Kind.WORKTABLE: 1, Kind.CUPBOARD: 1, AssemblyKind.WRITING_STATION: 5, Kind.BOOKCASE: 2},
     "sleeping": {AssemblyKind.SLEEPING: 5, Kind.CABINET: 2, Kind.CUPBOARD: 1, Kind.CHAIR: 1, Kind.CHEST: 1},
@@ -30,12 +30,11 @@ MATRIX: dict[str, dict[OfferingKind, float]] = {
     "lounging": {Kind.SETTEE: 4, Kind.ARMCHAIR: 4, Kind.WORKTABLE: 1, Kind.BOOKCASE: 1},
     "storage": {Kind.CHEST: 4, Kind.CABINET: 1, Kind.CUPBOARD: 3, Kind.BOOKCASE: 2},
 }
-# Keep the original activity-row totals, including the eating row's
-# redistribution to dining sets. Multiplication order is intentional.
+# Normalize each activity to its intended total offering weight.
 ROW_TOTALS = dict(zip(ACTIVITIES, (10, 8, 7, 10, 10, 8, 8, 8)))
 ROW_SCALES = {name: ROW_TOTALS[name] / sum(row.values()) for name, row in MATRIX.items()}
 REPETITION: dict[OfferingKind, float] = {
-    Kind.RANGE: 5., Kind.DESK: 3., AssemblyKind.WRITING_STATION: 3.,
+    Kind.RANGE: 5., AssemblyKind.WRITING_STATION: 3.,
     AssemblyKind.DINING_SET: 2.5, Kind.WORKTABLE: 1.5, Kind.CUPBOARD: 1.5,
     Kind.BOOKCASE: .5, Kind.CHAIR: 1.,
     AssemblyKind.SLEEPING: 3., Kind.CABINET: 1.5, Kind.BATHTUB: 5., Kind.WASHSTAND: 3.,
@@ -61,14 +60,9 @@ class InventorySettings:
     @cached_property
     def contributions(self) -> tuple[tuple[OfferingKind, tuple[float, ...]], ...]:
         # Architectural intent stays fixed through all draws in this room.
-        # Preserve the four-activity lottery when the new activities are zero.
-        active_count = 8 if any(self.activities[4:]) else 4
-        kinds = OFFERING_KINDS if active_count == 8 else OFFERING_KINDS[:7]
-        activities = self.activities[:active_count]
-        names = ACTIVITIES[:active_count]
         return tuple((kind, tuple(a * MATRIX[name].get(kind, 0) * ROW_SCALES[name]
-                                  for a, name in zip(activities, names)))
-                     for kind in kinds)
+                                  for a, name in zip(self.activities, ACTIVITIES)))
+                     for kind in OFFERING_KINDS)
 
 
 @dataclass(frozen=True)
@@ -86,10 +80,6 @@ class OfferingDemand:
     @property
     def initial(self) -> float:
         return sum(self.contributions)
-
-    @property
-    def divisor(self) -> float:
-        return 1 + self.repetition * self.count
 
 
 @dataclass(frozen=True)
@@ -146,18 +136,17 @@ def demand_weights(floor: FurnishingFloor, room_id: int, placed: Sequence[Placem
             pressure = 2 * reading / (.5 + reading)
             gross[Kind.CHAIR] += pressure
             residual[Kind.CHAIR] += pressure if not seats else 0
-    counts: Counter[OfferingKind] = acquisitions if acquisitions is not None else Counter(p.offering.kind for p in placed)
     demands: list[OfferingDemand] = []
     for kind, contributions in settings.contributions:
         induced = min(8., gross[kind]) if isinstance(kind,Kind) else 0.
         unmet = min(8., residual[kind]) if isinstance(kind,Kind) else 0.
         repetition = REPETITION[kind]
-        weight = (sum(contributions) + unmet) / (1 + repetition * counts[kind])
+        weight = (sum(contributions) + unmet) / (1 + repetition * acquisitions[kind])
         exclusion = None
         if weight == 0:
             exclusion = "no demand"
         demands.append(OfferingDemand(kind, contributions, induced, induced-unmet,
-                                      counts[kind], weight, exclusion, 0., repetition))
+                                      acquisitions[kind], weight, exclusion, 0., repetition))
     p = occupied / len(room.tiles)
     u = evidence.reachable_clear / len(room.tiles)
     stop = settings.spaciousness * (.25 + 18*p + 40*p*p + 2*(1-u))

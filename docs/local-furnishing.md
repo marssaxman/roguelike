@@ -17,7 +17,7 @@ The eight activities are cooking, eating, reading, writing, sleeping, bathing, l
 | Lounging | Settee 4, armchair 4, worktable 1, bookcase 1 | 8 |
 | Storage | Chest 4, cabinet 1, cupboard 3, bookcase 2 | 8 |
 
-Each row is scaled to its effective total before contributing to a lottery. Eating's independent worktable coefficient is zero, while writing deliberately retains one. Four-intensity input is shorthand for a zero suffix. When those trailing values are zero the original offering ordering and summation order apply.
+Each row is scaled to its effective total before contributing to a lottery. Eating's independent worktable coefficient is zero, while writing deliberately retains one. Four-intensity input is shorthand for a zero suffix.
 
 The physical arrangement induces additional needs. Desks induce seating, ranges preparation tables, bookshelves reading seats, and tables dining seats in proportion to usable frontage and eating demand. Existing functional associations satisfy some of this pressure. Gross and unmet induced demand are capped at eight per physical kind. Repetition divides total base and unmet demand by `1 + repetition * acquisitions` (range and bathtub 5, writing station and bed 3, dining set 2.5, settee 2, worktable/cupboard/cabinet/armchair 1.5, chair/chest 1, bookcase .5). Coordinated acquisitions count once for their offering.
 
@@ -61,7 +61,7 @@ A sized offering carries kind, catalogue dimensions and stable identity. Its sit
 
 ## Reproduction and observation
 
-`furnish_floor` or `furnish_assigned_room` returns compact physical results without diagnostic history. `furnish_room` accepts explicit InventorySettings, optional initial placements, an observer and a cancellation checkpoint. Its acquisition events contain actual members, initial lottery weights and failed offerings. Its terminal event records STOP or exhaustion. The random stream is `Random((room_seed << 32) | 0x504C4142)` and the floor/room seed derivation is described in the production engine reference. Each bed uses a separate stream keyed by room seed and physical ID for cabinet count and side order. The finishing pass consumes no random draws. Furnishing revision 5 corrects internal contact priority and protects ordinary working faces during relocation.
+`furnish_floor` or `furnish_assigned_room` returns compact physical results without diagnostic history. `furnish_room` accepts explicit InventorySettings, optional initial placements, an observer and a cancellation checkpoint. Its acquisition events contain actual members, initial lottery weights and failed offerings. Its terminal event records STOP or exhaustion. The random stream is `Random((room_seed << 32) | 0x504C4142)` and the floor/room seed derivation is described in the production engine reference. Each bed uses a separate stream keyed by room seed and physical ID for cabinet count and side order. The finishing pass consumes no random draws.
 
 | Module | Role |
 | --- | --- |
@@ -75,4 +75,4 @@ A sized offering carries kind, catalogue dimensions and stable identity. Its sit
 | activities.py, assessment.py | Accessible affordances and realized activity capacity |
 | planning.py, floor.py | Demand exchange, independent local seeds and final physical records |
 
-[Tower Lab](tower-lab.md) is the interactive inspector. The [verification report](furnishing-verification.md) documents corrected catalogue equivalence and accessibility regressions. The [performance report](furnishing-performance.md) records the earlier catalogue benchmark. Historical furnishing-lab and placement-lab records retain the earlier mechanisms and blind reviews.
+[Tower Lab](tower-lab.md) inspects the acquisition sequence. The [physical checks](../tools/furnishing_checks.py) independently test circulation, working faces and assembly membership. [Regression fixtures](../tests/test_floor_continuity.py) cover isolated floor pockets.

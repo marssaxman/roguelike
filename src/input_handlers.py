@@ -22,7 +22,6 @@ from render_functions import HUD_HEIGHT
 
 if TYPE_CHECKING:
     from engine import Engine
-    from entity import Item
 
 
 # Directional layouts are also displayed in the controls reference.

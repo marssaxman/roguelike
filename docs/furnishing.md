@@ -1,10 +1,6 @@
 # Furnishing the Tower
 
-The room-local mechanism selected in the completed furnishing research
-is described in [Local furnishing](local-furnishing.md). The
-demand-exchange planner and placement catalogue are now active in the
-[playable game](furnished-game.md). This original design note describes
-the broader direction of the furnishing system.
+For current rules see the [furnishing engine](furnishing-engine.md) and [local furnishing](local-furnishing.md).
 
 ## Intent
 
@@ -17,8 +13,6 @@ The furnishing system should express three aspects of the game's identity:
 - **A living household:** furnishings and possessions provide opportunities for inhabitants to pursue their interests and for the player to exploit, disrupt or misdirect their activities.
 
 The creative interest is in simple rules whose interactions yield surprising results, not in a huge collection of individually authored rooms or scripted scenarios.
-
-This is a living design note, not an implementation specification or a list of committed features. It describes a direction for the game, with nearer-term priorities separated from long-term possibilities. Its integration with the existing tower, floor and room planners should be informed by those systems rather than assuming a particular implementation.
 
 ## Furnish for a purpose
 
@@ -139,7 +133,7 @@ Distinguish between the showpiece rooms and the infrastructure that keeps them f
 
 ## Furnishings as gameplay infrastructure
 
-Ultimately, the inhabitants should use the household independently of the player. Furniture provides destinations, resources and affordances for their interests and routines.
+Inhabitants already use the household independently of the player. Furniture provides destinations, resources and affordances for their interests and routines.
 
 Potential interactions include:
 
@@ -173,21 +167,6 @@ In the long term, the game should have a coherent original 32x32 visual vocabula
 A reference library and an evolving list of missing semantic sprites may help the artwork effort. The choice of specific rendering, asset mapping and generation mechanisms is an implementation matter, to be reconciled with the existing graphics architecture.
 
 For as long as DawnLike artwork is used or distributed, retain its required attribution to DragonDePlatino and DawnBringer (CC-BY 4.0).
-
-## Near-term priorities
-
-The immediate goal is a genuinely fun burglary game, not a complete castle simulator or art production system.
-
-A sensible progression, subject to the current state of the game:
-
-1. Generate a small number of recognizable functional room arrangements within the existing procedural floor plans.
-2. Preserve circulation, meaningful access to furniture, and the viability of navigating and escaping.
-3. Introduce contextually appropriate furnishings, containers and loot, making rooms worth exploring.
-4. Add coherent decorative variation so that rooms and floors acquire distinctive character.
-5. Expand a limited set of furniture interactions as needed to support stealth, theft, deception and inhabitants' routines.
-6. Develop the original art incrementally, in parallel where practical.
-
-Do not turn speculative future affordances into mandatory features or construct a general-purpose simulation framework in anticipation of them. It should be possible to begin with simple furniture categories and modest placement rules, then refine those rules against the actual generated rooms and experience of playing the game.
 
 A useful test for any addition is: does this make Bob's castle more believable, more interesting to explore, or more fun to burgle? Ideally it does at least two of those things.
 

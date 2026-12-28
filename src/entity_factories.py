@@ -173,18 +173,6 @@ health_potion = Item(
     consumable=consumable.HealingConsumable(amount=4),
 )
 
-ration = Item(
-    appearance=Appearance(SpriteId.RATION),
-    name="Ration",
-    consumable=consumable.HealingConsumable(amount=4),
-)
-
-pantry_cupboard = Fixture(
-    appearance=Appearance(SpriteId.PANTRY_SHELVES),
-    name="Pantry cupboard",
-    mechanism=mechanism.Cupboard(ration),
-)
-
 Death_Scroll = Item(
     appearance=Appearance(SpriteId.SCROLL, tint=(255, 255, 0)),
     name="Death Scroll",

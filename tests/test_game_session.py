@@ -112,40 +112,40 @@ class GameSessionTests(TestCase):
 
     def test_completed_game_returns_to_menu_and_starts_another_run(self) -> None:
         draw = SDLGame.draw
-        for outcome in (RunOutcome.VICTORY, RunOutcome.DEFEAT):
-            for dismiss in (KeySym.Q, KeySym.ESCAPE):
-                with self.subTest(outcome=outcome, dismiss=dismiss):
-                    engine, finish = self.prepare_ending(outcome)
-                    next_engine = small_run()
-                    terminal_frames = []
+        for outcome, dismiss in ((RunOutcome.VICTORY, KeySym.Q), (RunOutcome.DEFEAT, KeySym.ESCAPE)):
+            with self.subTest(outcome=outcome, dismiss=dismiss):
+                engine, finish = self.prepare_ending(outcome)
+                next_engine = small_run()
+                terminal_frames = []
 
-                    def record_frame(game: SDLGame, handler: EventHandler, console: Console) -> None:
-                        draw(game, handler, console)
-                        if isinstance(handler, GameOverEventHandler):
-                            self.assertIs(handler.engine, engine)
-                            self.assertIs(engine.outcome, outcome)
-                            self.assertFalse(self.path.exists())
-                            title = "".join(chr(ch) for ch in console.ch[:, 0])
-                            controls = "".join(chr(ch) for ch in console.ch[:20, -1])
-                            self.assertIn(outcome.name.title(), title)
-                            self.assertIn("[Q/Esc] Main menu", controls)
-                            terminal_frames.append((engine.player.x, engine.player.y, engine.player.fighter.hp))
+                def record_frame(game: SDLGame, handler: EventHandler, console: Console) -> None:
+                    draw(game, handler, console)
+                    if isinstance(handler, GameOverEventHandler):
+                        self.assertIs(handler.engine, engine)
+                        self.assertIs(engine.outcome, outcome)
+                        self.assertFalse(self.path.exists())
+                        title = "".join(chr(ch) for ch in console.ch[:, 0])
+                        controls = "".join(chr(ch) for ch in console.ch[:20, -1])
+                        self.assertIn(outcome.name.title(), title)
+                        self.assertIn("[Q/Esc] Main menu", controls)
+                        terminal_frames.append((engine.player.x, engine.player.y, engine.player.fighter.hp))
 
-                    with (
-                        patch("setup_game.new_game", side_effect=[engine, next_engine]) as create,
-                        patch.object(SDLGame, "draw", autospec=True, side_effect=record_frame),
-                        self.assertRaises(SystemExit) as exit_game,
-                    ):
-                        self.launch([
-                            key(KeySym.N), key(KeySym.RETURN), finish, key(KeySym.UP),
-                            key(dismiss), key(dismiss, repeat=True), key(KeySym.C), key(KeySym.SPACE), key(KeySym.N),
-                            key(KeySym.RETURN), key(KeySym.Q),
-                        ])
-                    self.assertIsNone(exit_game.exception.code)
-                    self.assertGreaterEqual(len(terminal_frames), 2)
-                    self.assertEqual(len(set(terminal_frames)), 1)
-                    self.assertEqual(create.call_args_list, [call(seed=42, decoration_variant=3, print_seed=True)] * 2)
-                    self.assertIs(load_game(self.path).outcome, RunOutcome.IN_PROGRESS)
+                with (
+                    patch("setup_game.new_game", side_effect=[engine, next_engine]) as create,
+                    patch.object(SDLGame, "draw", autospec=True, side_effect=record_frame),
+                    self.assertRaises(SystemExit) as exit_game,
+                ):
+                    self.launch([
+                        key(KeySym.N), key(KeySym.RETURN), finish, key(KeySym.UP),
+                        key(dismiss), key(dismiss, repeat=True), key(KeySym.C), key(KeySym.SPACE), key(KeySym.N),
+                        key(KeySym.RETURN), key(KeySym.Q),
+                    ])
+                self.assertIsNone(exit_game.exception.code)
+                self.assertGreaterEqual(len(terminal_frames), 2)
+                self.assertEqual(len(set(terminal_frames)), 1)
+                expected = call(seed=42, decoration_variant=3, print_seed=True, household_floor=None)
+                self.assertEqual(create.call_args_list, [expected, expected])
+                self.assertIs(load_game(self.path).outcome, RunOutcome.IN_PROGRESS)
 
     def test_window_close_exits_a_completed_game_without_a_save(self) -> None:
         for outcome in (RunOutcome.VICTORY, RunOutcome.DEFEAT):
@@ -226,18 +226,25 @@ class GameSessionTests(TestCase):
             self.launch([key(KeySym.N), key(KeySym.ESCAPE), Quit()])
         self.assertEqual(self.path.read_bytes(), previous)
 
-    def test_new_run_preserves_an_incompatible_save_on_quit_and_game_over(self) -> None:
-        data = _HEADER.pack(_MAGIC, SAVE_VERSION + 1)
-        self.path.write_bytes(data)
-        with patch("setup_game.new_game", return_value=small_run()), self.assertRaises(SystemExit) as exit_game:
-            self.launch([key(KeySym.N), key(KeySym.RETURN), key(KeySym.Q)])
-        self.assertIn("Game not saved", str(exit_game.exception))
-        self.assertEqual(self.path.read_bytes(), data)
+    def test_new_run_replaces_an_incompatible_save_on_quit(self) -> None:
+        self.path.write_bytes(_HEADER.pack(_MAGIC, SAVE_VERSION + 1))
+        with patch("setup_game.new_game", return_value=small_run()), self.assertRaises(SystemExit):
+            self.launch([key(KeySym.N), key(KeySym.RETURN), key(KeySym.PERIOD), key(KeySym.Q)])
+        self.assertEqual(load_game(self.path).time, 100)
 
-        engine = small_run()
-        engine.player.fighter.hp = 0
-        main.save_game(EventHandler(engine), str(self.path))
-        self.assertEqual(self.path.read_bytes(), data)
+    def test_selected_floor_uses_a_separate_developer_save(self) -> None:
+        small_run().save_as(self.path)
+        previous = self.path.read_bytes()
+        developer = self.path.with_name("developer.sav")
+        with (software_video(), patch("main.DEVELOPER_SAVE_FILENAME", str(developer)),
+              patch("main.SAVE_FILENAME", str(self.path)),
+              patch("setup_game.new_game", return_value=small_run()) as create,
+              patch("tcod.event.wait", side_effect=[[key(KeySym.N)], [key(KeySym.RETURN)], [key(KeySym.Q)]]),
+              self.assertRaises(SystemExit)):
+            main.main(seed=42, household_floor=8)
+        create.assert_called_once_with(seed=42, decoration_variant=0, print_seed=True, household_floor=8)
+        self.assertEqual(load_game(developer).game_world.seed, 42)
+        self.assertEqual(self.path.read_bytes(), previous)
 
     def test_controls_reference_can_be_viewed_without_starting_a_run(self) -> None:
         small_run().save_as(self.path)

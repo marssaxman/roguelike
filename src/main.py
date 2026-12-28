@@ -13,13 +13,12 @@ from art_pack import ArtPack, BUNDLED
 from display_preferences import DisplayPreferences, preferences_path
 from engine import RunOutcome
 from generation_seeds import nonnegative_int, parse_seed
+from maze.create import TOWER_STORIES
 from opening_screen import OpeningScreen
-from savegame import SAVE_FILENAME, SaveError, clear_save
+from savegame import SAVE_FILENAME, clear_save
 from sdl_game import SDLGame
 
-HOUSEHOLD_DEMO_SAVE_FILENAME = "household-demo.sav"
-HOSTILITY_DEMO_SAVE_FILENAME = "hostility-demo.sav"
-WITNESS_DEMO_SAVE_FILENAME = "witness-demo.sav"
+DEVELOPER_SAVE_FILENAME = "developer.sav"
 
 
 def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
@@ -33,9 +32,7 @@ def save_game(handler: input_handlers.BaseEventHandler, filename: str) -> None:
 
 
 def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtPack = BUNDLED,
-         household_demo: int | None = None, household_debug: bool = False,
-         household_floor: int | None = None, hostility_demo: int | None = None,
-         witness_demo: int | None = None) -> None:
+         household_debug: bool = False, household_floor: int | None = None) -> None:
     # SDL emits routine driver and application details during startup.
     lib.SDL_SetLogPriorities(lib.SDL_LOG_PRIORITY_WARN)
 
@@ -46,15 +43,9 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
     config_path = preferences_path()
     preferences = DisplayPreferences.load(config_path)
     tileset = graphics.build_ui_tileset()
-    if witness_demo is not None:
-        save_filename = WITNESS_DEMO_SAVE_FILENAME
-    elif hostility_demo is not None:
-        save_filename = HOSTILITY_DEMO_SAVE_FILENAME
-    else:
-        save_filename = HOUSEHOLD_DEMO_SAVE_FILENAME if household_demo is not None or household_floor is not None else SAVE_FILENAME
-    menu = setup_game.MainMenu(seed=seed, decoration_variant=decoration_variant, household_demo=household_demo,
-                               household_floor=household_floor, save_filename=save_filename, hostility_demo=hostility_demo,
-                               witness_demo=witness_demo)
+    save_filename = DEVELOPER_SAVE_FILENAME if household_floor is not None else SAVE_FILENAME
+    menu = setup_game.MainMenu(seed=seed, decoration_variant=decoration_variant,
+                               household_floor=household_floor, save_filename=save_filename)
     handler: input_handlers.BaseEventHandler = menu
 
     # create a terminal window to put the game interface in
@@ -119,14 +110,9 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                                 break
                             continue
                         if isinstance(handler, input_handlers.EventHandler):
-                            if hostility_demo is not None and isinstance(event, tcod.event.KeyDown) and event.sym == tcod.event.KeySym.F8:
-                                if not event.repeat:
-                                    from household.hostility_demo import toggle_archer
-                                    print(toggle_archer(handler.engine), flush=True)
-                                continue
                             if household_debug and isinstance(event, tcod.event.KeyDown) and event.sym == tcod.event.KeySym.F9:
                                 if not event.repeat:
-                                    from household.hostility_demo import describe_actor
+                                    from household.inspection import describe_actor
                                     for actor in handler.engine.game_map.actors:
                                         if actor.household_controller is not None or actor.security or actor.alarm is not None:
                                             print(describe_actor(actor), flush=True)
@@ -180,10 +166,7 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
         except exceptions.QuitWithoutSaving:
             raise
         except SystemExit:  # Save and quit.
-            try:
-                save_game(handler, save_filename)
-            except SaveError as exc:
-                raise SystemExit(f"Game not saved. {exc} Move {save_filename} aside to save again.") from None
+            save_game(handler, save_filename)
             raise
         except BaseException:  # Save on any other unexpected exception.
             try:
@@ -202,18 +185,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--seed", type=parse_seed, help="reuse a 32-bit tower seed for new games")
     parser.add_argument("--decoration-variant", type=nonnegative_int, default=0, help="vary a new tower's decoration")
-    household = parser.add_mutually_exclusive_group()
-    household.add_argument("--household-demo", type=int, choices=range(1, 11), metavar="FLOOR",
-                        help="start on a selected floor with a demonstration household")
-    household.add_argument("--hostility-demo", type=int, choices=range(1, 10), metavar="FLOOR",
-                           help="start with a neutral off-duty archer, F8 toggles hostility")
-    household.add_argument("--witness-demo", type=int, choices=range(1, 10), metavar="FLOOR",
-                           help="start a local witnessed aggression demonstration")
-    household.add_argument("--household-floor", type=int, choices=range(1, 11), metavar="FLOOR",
+    parser.add_argument("--household-floor", type=int, choices=range(1, TOWER_STORIES + 1), metavar="FLOOR",
                            help="start on a selected floor with its naturally generated population")
     parser.add_argument("--household-debug", action="store_true", help="F9 prints resident decisions to the terminal")
     args = parser.parse_args()
-    main(seed=args.seed, decoration_variant=args.decoration_variant, household_demo=args.household_demo,
-         household_floor=args.household_floor, hostility_demo=args.hostility_demo, witness_demo=args.witness_demo,
-         household_debug=args.household_debug or args.household_demo is not None or args.household_floor is not None
-         or args.hostility_demo is not None or args.witness_demo is not None)
+    main(seed=args.seed, decoration_variant=args.decoration_variant, household_floor=args.household_floor,
+         household_debug=args.household_debug or args.household_floor is not None)

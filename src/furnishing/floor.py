@@ -1,7 +1,6 @@
 """Physical floor generation using independent room-local random streams."""
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from time import perf_counter
 
 from floor_analysis import FloorAnalysis
 from furnishing.activities import ActivityVector
@@ -11,9 +10,6 @@ from furnishing.inventory import InventorySettings, furnish_room
 from furnishing.model import FurnishingFloor, Placement, Site, prepare_floor
 from furnishing.planning import allocate_activities
 from generation_seeds import GenerationSeeds, Stream
-
-
-FURNISHING_REVISION = 6
 
 
 @dataclass(frozen=True)
@@ -53,17 +49,10 @@ def physical_placement(item: Placement) -> Placement:
     return Placement(SizedOffering(item.offering.id,item.offering.kind,size_of(item.offering)),physical)
 
 
-def furnish_assigned_room(floor: FurnishingFloor, room_id: int, intended: ActivityVector, seed: int, *,
-                          timing: Callable[[float,float],None] | None = None) -> FurnishedRoom:
-    start = perf_counter() if timing else 0.
-    layout,terminal = furnish_room(floor,room_id,InventorySettings(intended,seed),
-                                   retain_decisions=False)
-    generated = perf_counter() if timing else 0.
-    room = FurnishedRoom(room_id,intended,seed,tuple(map(physical_placement,layout.placements)),
-                         layout.assemblies,terminal.reason)
-    if timing:
-        timing(generated-start,perf_counter()-generated)
-    return room
+def furnish_assigned_room(floor: FurnishingFloor, room_id: int, intended: ActivityVector, seed: int) -> FurnishedRoom:
+    layout, terminal = furnish_room(floor, room_id, InventorySettings(intended, seed), retain_decisions=False)
+    return FurnishedRoom(room_id, intended, seed, tuple(map(physical_placement, layout.placements)),
+                         layout.assemblies, terminal.reason)
 
 
 def furnish_floor(analysis: FloorAnalysis | FurnishingFloor, seeds: GenerationSeeds, floor: int, *,

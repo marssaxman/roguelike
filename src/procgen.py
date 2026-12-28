@@ -14,7 +14,7 @@ from furnishing import furnish_floor
 from household.environment import build_environment
 from household.security import add_station, security_prototype
 from maze import basemap
-from room_plans import RoomStyle
+from map_painter import RoomStyle
 
 if TYPE_CHECKING:
     from engine import Engine
@@ -223,7 +223,6 @@ def generate_dungeon(
     *,
     seeds: GenerationSeeds,
     exterior_door: basemap.Position | None = None,
-    household_demo: bool = False,
 ) -> GameMap:
     """Generate a new dungeon map."""
     analysis = analyze_floor(base_map, exterior_door=exterior_door)
@@ -237,9 +236,8 @@ def generate_dungeon(
     populate_rooms(
         dungeon, rooms, floor=floor, seeds=seeds, exterior_door=exterior_door, analysis=analysis,
     )
-    if base_map.exit is not None and not household_demo:
+    if base_map.exit is not None:
         add_station(dungeon, furnished, seeds.rng(Stream.SECURITY, floor=floor))
-    if base_map.exit is not None or household_demo:
         dungeon.household_environment = build_environment(dungeon, furnished)
 
     from doors import install_doors

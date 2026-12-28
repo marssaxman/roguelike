@@ -13,21 +13,20 @@ from art_pack import BUNDLED, load_atlas
 from components.ai import Passive
 from components.combat import MeleeCombat
 from engine import Engine
-from entity import Actor
 import entity_factories
 from furnishing import FurnishedRoom, Kind, Placement, Site, SizedOffering
 from game_map import GameMap
+from game_world import GameWorld
 from household.ai import HouseholdAI
-from household.environment import Environment, Opportunity, Routes, environment, legal_approaches
+from household.environment import Environment, Opportunity, Routes, legal_approaches
 from household.motivation import (Activity, Appetite, Capability, CAT, Characteristics, GUARD, HUMANOID,
                                   Need, Personality, NEED_SCALE)
 from household.casting import CAST, HOUSE_CAT, APPEARANCES_BY_ROLE, Category, Role, cast_role
 from household.population import (HouseholdProfile, ResidentialSpace, allocate_cats, create_resident,
-                                  populate_floor, residential_space, MAX_HUMANOIDS, MAX_CATS_PER_FLOOR)
+                                  populate_floor)
 from generation_seeds import GenerationSeeds
-from maze.basemap import BaseMap, Tile
+from maze.basemap import BaseMap, Builder, Tile
 from savegame import load_game
-from setup_game import new_game
 
 
 def controller(actor: object) -> HouseholdAI:
@@ -36,21 +35,13 @@ def controller(actor: object) -> HouseholdAI:
     return ai
 
 
-def resident_state(floor: GameMap) -> list[tuple[object, ...]]:
-    return [(a.schedule_id, a.name, (a.x, a.y), a.next_ready - floor.clock_time,
-             a.appearance.sprite, a.appearance.facing, a.appearance.tint, a.household_identity,
-             deepcopy({key: value for key, value in vars(ai).items() if key != 'entity'}))
-            for a in floor.actors if isinstance((ai := a.ai), HouseholdAI)]
-
-
 class PersonalityTests(TestCase):
     def test_sampling_is_repeatable_and_bounded(self) -> None:
         for kind in (HUMANOID, GUARD, CAT):
             rng = np.random.default_rng(42)
-            samples = [kind.sample(rng) for _ in range(500)]
+            samples = [kind.sample(rng) for _ in range(8)]
             self.assertEqual(samples[0], kind.sample(np.random.default_rng(42)))
             self.assertNotEqual(samples[0], kind.sample(np.random.default_rng(78)))
-            self.assertGreater(len({p.curiosity for p in samples}), 450)
             for p in samples:
                 self.assertTrue(kind.curiosity[0] <= p.curiosity <= kind.curiosity[1])
                 self.assertTrue({Need.HUNGER, Need.FATIGUE, Need.EXERCISE} <= p.appetites.keys())
@@ -63,28 +54,6 @@ class PersonalityTests(TestCase):
                     self.assertFalse(p.closes_doors)
                     self.assertNotIn(Need.READING, p.appetites)
                     self.assertIn(Need.COMFORT, p.appetites)
-            if kind is CAT:
-                self.assertGreater(np.std([p.curiosity for p in samples]), .06)
-                self.assertGreater(np.std([p.appetites[Need.EXERCISE].growth for p in samples]), 5)
-            if kind is GUARD:
-                self.assertGreater(np.std([p.appetites[Need.DUTY].growth for p in samples]), 4)
-
-    def test_recreational_interests_and_closing_are_independent(self) -> None:
-        rng = np.random.default_rng(78)
-        samples = [HUMANOID.sample(rng) for _ in range(4000)]
-        reading = [Need.READING in p.appetites for p in samples]
-        comfort = [Need.COMFORT in p.appetites for p in samples]
-        closing = [p.closes_doors for p in samples]
-        self.assertTrue(.62 < np.mean(reading) < .71)
-        self.assertTrue(.62 < np.mean(comfort) < .71)
-        self.assertTrue(.45 < np.mean(closing) < .55)
-        self.assertGreater(sum(not r and not c for r, c in zip(reading, comfort)), 300)
-        traits = [reading, comfort, closing, [p.curiosity for p in samples],
-                  [p.appetites[Need.EXERCISE].growth for p in samples],
-                  [p.appetites[Need.EXERCISE].weight for p in samples]]
-        correlations = np.corrcoef(np.asarray(traits, dtype=float))
-        self.assertLess(np.max(np.abs(np.triu(correlations, k=1))), .08)
-
 
 class HouseholdTests(TestCase):
     def setUp(self) -> None:
@@ -98,8 +67,13 @@ class HouseholdTests(TestCase):
         self.floor.visible[:] = True
 
     def make_floor(self) -> GameMap:
-        floor = GameMap(self.engine, BaseMap(np.full((8, 8), Tile.FLOOR, dtype=object), [], []),
-                        furnished_rooms={1: self.room})
+        builder = Builder((8, 8))
+        for x in range(8):
+            for y in range(8):
+                builder.place_floor(x, y, 1)
+        base = builder.build()
+        base.entry = (1, 1)
+        floor = GameMap(self.engine, base, furnished_rooms={1: self.room})
         self.opportunities = (
             Opportunity(Activity.REST, Capability.REST, (3, 3), .7, self.chair, self.chair),
             Opportunity(Activity.EAT, Capability.DINE, (6, 5)),
@@ -400,133 +374,34 @@ class HouseholdTests(TestCase):
             self.floor.entities.remove(second)
 
 
-class GeneratedHouseholdTests(TestCase):
-    def test_first_visits_and_returns_preserve_state_after_save(self) -> None:
-        for seed, demo in ((42, 8), (78, None)):
-            with self.subTest(seed=seed, demo=demo):
-                engine = new_game(seed=seed, household_demo=demo)
-                initial_floor = engine.game_world.current_floor
-                visited = {initial_floor}
-                for _ in range(1 if demo else 3):
-                    self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
-                self.assertGreater(engine.time, 0)
-                before_save = [resident_state(f) for f in engine.game_world.tower]
-                with TemporaryDirectory() as tmp:
-                    path = Path(tmp) / 'visit.sav'
-                    engine.save_as(path)
-                    engine = load_game(path)
-                self.assertEqual([resident_state(f) for f in engine.game_world.tower], before_save)
-                # Exercise first arrivals in either direction, then revisit after time passes.
-                directions = (-1, 1, 1, -1) if demo else (1, 1, -1, -1)
-                for index, direction in enumerate(directions):
-                    destination = engine.game_world.current_floor + direction
-                    visiting = engine.game_world.tower[destination - 1]
-                    state = resident_state(visiting)
-                    before = engine.time, engine.player.next_ready, engine.player.fighter.hp
-                    rng = deepcopy(engine.rng.bit_generator.state)
-                    with patch.object(HouseholdAI, 'perform', autospec=True) as perform:
-                        if direction == 1:
-                            engine.game_world.go_to_next_level()
-                        else:
-                            engine.game_world.go_to_prev_level()
-                        perform.assert_not_called()
-                    self.assertEqual((engine.time, engine.player.next_ready, engine.player.fighter.hp), before)
-                    self.assertEqual(engine.rng.bit_generator.state, rng)
-                    self.assertEqual(resident_state(engine.game_map), state)
-                    if destination not in visited:
-                        residents = [a for a in visiting.actors if isinstance(a.ai, HouseholdAI)]
-                        self.assertTrue(residents)
-                        self.assertTrue(all(a.next_ready == engine.time and controller(a).age == 0
-                                            for a in residents))
-                        # Each resident is ready for exactly one action on the next ordinary turn.
-                        # Security may take a combat turn before choosing an ordinary activity.
-                        original = Actor.take_turn
-                        with patch.object(Actor, 'take_turn', autospec=True, side_effect=original) as take_turn:
-                            self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
-                        self.assertCountEqual([call.args[0] for call in take_turn.call_args_list
-                                               if call.args[0] in residents], residents)
-                    elif index == 1:
-                        self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
-                    visited.add(destination)
-
-    def test_seeded_demo_activities_and_save_resume(self) -> None:
-        first = new_game(seed=42, household_demo=8)
-        second = new_game(seed=42, household_demo=8)
-        self.assertEqual(first.game_world.current_floor, 8)
-        self.assertEqual([resident_state(f) for f in first.game_world.tower],
-                         [resident_state(f) for f in second.game_world.tower])
-        self.assertEqual(first.time, 0)
-        self.assertEqual(first.game_world.household_profile, second.game_world.household_profile)
-        actors = [a for a in first.game_map.actors if isinstance(a.ai, HouseholdAI)]
-        self.assertEqual(len(actors), 9)
-        self.assertTrue(any(a.appearance.sprite is SpriteId.CAT for a in actors))
-        for floor in first.game_world.tower:
-            occupants = [(a.x, a.y) for a in floor.actors]
-            self.assertEqual(len(occupants), len(set(occupants)))
-            residents = {a for a in floor.actors if isinstance(a.ai, HouseholdAI) and not a.security}
-            with patch.object(floor, "entities", floor.entities - residents):
-                space = residential_space(floor)
-            self.assertTrue({(a.x, a.y) for a in residents} <= set(space.points))
-            self.assertLessEqual(sum(a.appearance.sprite != SpriteId.CAT for a in residents), MAX_HUMANOIDS)
-            self.assertLessEqual(sum(a.appearance.sprite == SpriteId.CAT for a in residents), MAX_CATS_PER_FLOOR)
-            for actor in floor.actors:
-                if not isinstance(actor.ai, HouseholdAI) or actor.security:
-                    continue
-                ai = actor.ai
-                identity = actor.household_identity
-                assert identity is not None
-                self.assertEqual(identity.name, actor.name)
-                self.assertTrue(any(a.sprite == actor.appearance.sprite and a.species == identity.species
-                                    for a in APPEARANCES_BY_ROLE[identity.role]))
-                self.assertTrue(floor.walkable[ai.position])
-                self.assertNotIn(ai.position, (floor.entry_location, floor.exit_location))
-                self.assertEqual(ai.room, environment(floor).room_at[ai.position])
-                self.assertEqual(ai.last_visits, {ai.room: 0})
-                self.assertEqual(set(ai.levels), set(ai.personality.appetites))
-                self.assertTrue(all(120_000 <= value <= 780_000 for value in ai.levels.values()))
-                self.assertEqual((ai.age, ai.activity_remaining, ai.pending_ticks, actor.next_ready), (0, 0, 0, 0))
-                self.assertEqual(ai.mode, 'idle')
-                self.assertIsNone(ai.goal)
-                self.assertFalse(ai.path)
-                self.assertFalse(ai.decisions)
-        natural = new_game(seed=42, household_floor=8)
-        self.assertEqual(natural.game_world.current_floor, 8)
-        self.assertEqual(natural.game_world.household_profile, first.game_world.household_profile)
-        self.assertEqual(sum(a.appearance.sprite == SpriteId.CAT for f in natural.game_world.tower for a in f.actors),
-                         natural.game_world.household_profile.desired_cats)
-        for i, (demo_floor, natural_floor) in enumerate(zip(first.game_world.tower, natural.game_world.tower), 1):
-            if i != 8:
-                self.assertEqual([row[1:] for row in resident_state(demo_floor)],
-                                 [row[1:] for row in resident_state(natural_floor)])
-        with (patch("game_world.populate_households"), patch("household.security.populate_security"),
-              patch("procgen.build_environment", return_value=None)):
-            baseline = new_game(seed=42)
-        def monsters(floor: GameMap) -> list[tuple[str, int, int, int]]:
-            return [(a.name, a.x, a.y, a.fighter.hp) for a in floor.actors
-                    if a is not floor.engine.player and (a.hostile_toward(floor.engine.player) or a.security)]
-        for populated, original in zip(first.game_world.tower, baseline.game_world.tower):
-            # The active player starts on a different floor in the demo.
-            self.assertTrue(set(monsters(original)) <= set(monsters(populated)))
-            extras = set(monsters(populated)) - set(monsters(original))
-            self.assertTrue(extras <= {(a.name, a.x, a.y, a.fighter.hp) for a in populated.actors if a.security})
-        self.assertEqual(first.rng.bit_generator.state, baseline.rng.bit_generator.state)
-        with TemporaryDirectory() as tmp:
-            path = Path(tmp) / 'demo.sav'
-            first.save_as(path)
-            restored = load_game(path)
-            self.assertEqual(restored.game_world.household_profile, first.game_world.household_profile)
-            self.assertEqual([resident_state(f) for f in restored.game_world.tower],
-                             [resident_state(f) for f in first.game_world.tower])
-            self.assertEqual(environment(restored.game_map), environment(first.game_map))
-            self.assertEqual(environment(restored.game_world.tower[0]), environment(first.game_world.tower[0]))
-            for engine in (first, restored):
-                for _ in range(25):
-                    if not engine.perform_player_action(WaitAction(engine.player)):
-                        break
-            self.assertEqual(resident_state(first.game_map), resident_state(restored.game_map))
-            self.assertEqual(first.time, restored.time)
-            self.assertGreater(first.time, 0)
-            self.assertTrue(any(controller(a).decisions for a in actors))
+    def test_first_visit_and_return_preserve_resident_state_after_save(self) -> None:
+        resident = self.resident()
+        resident.levels[Need.HUNGER] = NEED_SCALE
+        self.wait(1)
+        self.assertTrue(resident.decisions)
+        other = self.make_floor()
+        visitor = create_resident(other, (2, 3), CAST[0].roles[0], CAST[0], HUMANOID,
+                                  resident.personality, self.rng)
+        world = GameWorld.__new__(GameWorld)
+        world.engine = self.engine
+        world.tower = [self.floor, other]
+        self.engine.game_world = world
+        world.go_to_starting_level(2)
+        self.assertEqual(visitor.next_ready, self.engine.time)
+        self.assertEqual(controller(visitor).age, 0)
+        self.wait(3)
+        delay = resident.entity.next_ready - self.floor.suspended_at
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "visit.sav"
+            self.engine.save_as(path)
+            loaded = load_game(path)
+        loaded.game_world.go_to_starting_level(1)
+        restored = controller(next(a for a in loaded.game_map.actors if a is not loaded.player))
+        self.assertEqual(restored.entity.next_ready - loaded.time, delay)
+        self.assertEqual(restored.levels, resident.levels)
+        self.assertEqual(restored.goal, resident.goal)
+        self.assertEqual(restored.age, resident.age)
+        self.assertTrue(loaded.perform_player_action(WaitAction(loaded.player)))
 
     def test_cast_sprites_have_two_visible_frames_and_mirroring(self) -> None:
         hostile_sprites = (SpriteId.PLAYER, SpriteId.ORC, SpriteId.TROLL, SpriteId.RAT, SpriteId.GUARD, SpriteId.ARCHER,

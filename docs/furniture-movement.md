@@ -1,10 +1,6 @@
 # Furniture movement and recovery
 
-Milestone B integrates deliberate physical furniture occupancy and time-based
-recovery into the production game clock. Household Lab at 00624b0 and 5781543
-supplied the chair approach rules and compact seated and reclining sprites.
-Production uses the existing map, furnishing records, actors, actions and
-scheduler.
+An actor occupies its actual tile, including when sitting or lying on furniture. The [game clock](game-clock.md) charges time for climbing and credits recovery for uninterrupted safe waiting.
 
 ## Controls
 
@@ -150,7 +146,7 @@ An injured player stops on reaching full HP. A healthy player can still wait
 for an event. Both modes stop after at most 40,000 ticks (400 ordinary waits)
 without further input. A fresh command can continue resting if desired.
 
-## Rendering, saves and future inhabitants
+## Rendering and saves
 
 Furniture draws in the existing furniture layer before actors. Compact
 seating sprites and oriented reclining bed sprites draw within the occupied
@@ -160,66 +156,6 @@ Furniture remains identifiable around the actor. Camera, mouse picking,
 inspection names, spell selection and combat markers use the authoritative
 tile. The visuals scale with the existing map zoom and art atlas.
 
-The save retains physical occupancy in actor coordinates and saves
-rest_ticks with the actor. The reader validates static occupancy, including
-eligible furniture, and nonnegative integer recovery time. Derived furniture
-indices and visibility are rebuilt on load. The rest handler and interruption
-latches are transient.
-Continue opens normal gameplay, retaining partial safe waiting time until an
-action or event interrupts it. Stair travel uses existing floor activation
-and suspension rules and clears recovery progress when relocating.
+The save retains actor coordinates and partial `rest_ticks`. Loading rebuilds furniture indices and visibility. Continue opens normal gameplay with the earned recovery time intact. The rest handler and interruption latches are transient.
 
-Future HouseholdAI inhabitants can query the existing placements and shared
-physical profiles, use the same movement actions, and call
-`recover_from_wait(actor, elapsed)` to recover during their own activity at
-their real position. Their AI can choose when to sit, rest, sleep or leave.
-Future ownership and unauthorized use, furniture displacement, crawling
-under furniture, concealment and sound belong to their respective backlog
-tasks.
-
-## Playtesting
-
-The following routes use the default decoration variant and ordinary
-cardinal steps except where Shift is specified. They were checked on actual
-generated ground floors through the SDL software launcher with the original
-population present. F10 zooms in for the views.
-
-**Seed 14, floor 1** — `./run.sh --seed 14`, N, Enter.
-
-- Starting at (35, 1), Shift-Left occupies the single bed at (34, 1).
-  Shift-period rests there even at full health. Press Space to cancel,
-  then Right to dismount.
-- From the entrance, Down twice, Left twice, Shift-Up occupies the chair
-  at (33, 2). Down dismounts.
-- From (33, 3), Right, Down twice, Right, Down three times, Left reaches
-  the east side of the long table at (34, 8). Shift-Left climbs onto it
-  at (33, 8). Left dismounts at (32, 8), crossing the table in 400 ticks.
-  Try ordinary movement onto the table first to see it block. Shift-Up
-  or Shift-Down from the table moves along its length.
-
-[Bed rest](screenshots/furniture-movement/bed.png) ·
-[Chair occupancy](screenshots/furniture-movement/chair.png) ·
-[Table crossing](screenshots/furniture-movement/table.png)
-
-**Seed 46, floor 1** — `./run.sh --seed 46`, N, Enter.
-
-- From (10, 1), Left three, Down twice, Left, Down twice, Right, Down
-  three, Right twice, Up, Right five, then Shift-Right reaches the settee
-  at (15, 7). Shift-keypad 5 or Shift-period rests. Cancel with Space,
-  then Q saves while still on the settee. Continue and Left dismounts.
-
-[Settee rest](screenshots/furniture-movement/couch.png)
-
-In scripted launcher smoke testing, seed 14 crossed the worktable and saved
-at tick 2,475. Continue followed by a single wait saved at tick 2,575.
-Seed 46 saved on the settee at tick 2,400 and Continue plus dismount saved
-at tick 2,550. Both routes retained full starting health. Recovery, danger
-interruption and multi-tile combat are exercised independently in controlled
-fixtures. In a separate seed-14 production-floor check with a controlled
-5 HP injury on the bed and all generated residents still active, 1,200 ticks
-of safe waiting were saved at tick 1,400 and restored. Continued rest healed
-the fifth HP and stopped at tick 5,500, exactly 5,300 ticks after beginning
-recovery. The full test suite passed 155 tests, and the standard type check
-passed all 98 source files. See `tests/test_furniture_movement.py`,
-`tests/test_game_session.py`, `tests/test_sdl_game.py` and the clock and save
-regressions.
+[Bed rest](screenshots/furniture-movement/bed.png) · [Chair occupancy](screenshots/furniture-movement/chair.png) · [Table crossing](screenshots/furniture-movement/table.png) · [Settee rest](screenshots/furniture-movement/couch.png)

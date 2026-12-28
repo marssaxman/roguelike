@@ -160,11 +160,10 @@ class FurnitureMovementTests(TestCase):
         self.assertEqual(engine.time, 525)
         self.assertEqual((engine.player.x, engine.player.y), (4, 3))
         engine.player.place(2, 5)
-        cupboard = entity_factories.pantry_cupboard.spawn(engine.game_map, 3, 5)
+        entity_factories.door_outside.spawn(engine.game_map, 3, 5)
         self.assertTrue(self.bump(engine, 1, 0, careful=True))
         self.assertEqual(engine.time, 625)
         self.assertEqual((engine.player.x, engine.player.y), (2, 5))
-        self.assertIsNotNone(cupboard.mechanism)
 
     def test_pursuit_approaches_bed_from_floor(self) -> None:
         bed = piece(Kind.BED, (4, 4), BedPose(2, 3, "north"), (2, 3))

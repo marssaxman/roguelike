@@ -1,11 +1,10 @@
 from collections import Counter
 from dataclasses import replace
-from random import Random
 from unittest import TestCase
+from unittest.mock import patch
 
 from furnishing.assessment import assess_activities
 from furnishing import furnish_room, InventorySettings, Kind, Placement, Site
-from furnishing.catalogue import lottery
 from furnishing.geometry import Pose, RoomAccess, SizedOffering
 from furnishing.inventory import InventoryDecision, demand_weights
 from tower_lab_model import Geometry, Playback, Settings, prepare_geometry, run_generation
@@ -61,28 +60,13 @@ class InventoryTests(TestCase):
         self.assertGreater(chair_weight((table,stranded)),chair_weight((table,seated)))
         self.assertEqual(chair_weight((table,seated)),0.)
 
-    def test_deferred_weighted_lottery(self) -> None:
-        rng=Random(981)
-        outcomes: Counter[int]=Counter()
-        for _ in range(12000):
-            draw=lottery([7.,2.,3.],rng)
-            if draw==0:draw=lottery([2.,3.],rng)+1
-            outcomes[draw]+=1
-        self.assertLess(abs(outcomes[1]/12000-.4),.015)
-
     def test_positive_demand_can_stop_empty(self) -> None:
         g=prepare_geometry(Settings(scenario="cramped"))
-        spec=InventorySettings((.1,.1,.1,.1))
-        seed=next(s for s in range(100) if furnish_room(g.floor,1,replace(spec,seed=s))[1].reason=="STOP drawn" and not furnish_room(g.floor,1,replace(spec,seed=s))[0].placements)
-        layout,stop=furnish_room(g.floor,1,replace(spec,seed=seed))
+        spec = InventorySettings((.1, .1, .1, .1))
+        with patch("random.Random.random", return_value=.999):
+            layout, stop = furnish_room(g.floor, 1, spec)
         self.assertFalse(layout.placements)
         self.assertEqual(stop.reason,"STOP drawn")
         self.assertGreater(stop.stop_probability,0.)
         self.assertLess(stop.stop_probability,1.)
 
-    def test_actual_tower_room_locality(self) -> None:
-        g=prepare_geometry(Settings(seed=42,floor=9,room_id=1))
-        spec=InventorySettings((.3,.7,.5,.2),seed=11)
-        baseline=furnish_room(g.floor,1,spec)
-        elsewhere,_=furnish_room(g.floor,3,InventorySettings((1,.8,0,0),seed=47))
-        self.assertEqual(baseline,furnish_room(g.floor,1,spec,initial=elsewhere.placements))

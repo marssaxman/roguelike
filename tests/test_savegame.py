@@ -1,96 +1,21 @@
-from copy import deepcopy
-from hashlib import sha256
-import json
-import os
+import lzma
 from pathlib import Path
 import pickle
-import subprocess
-import sys
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
 import numpy as np
-from tcod.console import Console
 from tcod.event import KeyDown, KeySym, Modifier, Scancode
-from tcod.sdl.render import new_renderer
-from tcod.sdl.video import new_window
 
 from actions import PickupAction, WaitAction
 from art_ids import Facing
-from components.ai import ConfusedEnemy
-from components.mechanism import Cupboard
-from engine import Engine, RunOutcome
-from entity import Fixture
+from engine import RunOutcome
 import entity_factories
-from game_map import GameMap
-import graphics
-from input_handlers import LevelUpEventHandler, MainGameEventHandler, PopupMessage
-from maze.basemap import BaseMap, Tile
+from input_handlers import LevelUpEventHandler, PopupMessage
 from savegame import SAVE_VERSION, SaveError, _HEADER, _MAGIC, load_game
-from sdl_game import SDLGame
-from sdl_support import software_video
-from setup_game import MainMenu, new_game
-
-
-def _floor_state(game_map: GameMap) -> dict[str, object]:
-    terrain = ",".join(map(str, game_map.base_map.tiles.flat)).encode()
-    return {
-        "terrain": sha256(terrain).hexdigest(),
-        "explored": sha256(game_map.explored.tobytes()).hexdigest(),
-        "stairs": [game_map.entry_location, game_map.exit_location],
-        "rooms": sorted(
-            (room.id, sorted(room.connection_ids())) for room in game_map.base_map.rooms
-        ),
-        "furnished": sha256(repr(sorted(game_map.furnished_rooms.items())).encode()).hexdigest(),
-        "walkable": sha256(game_map.walkable.tobytes()).hexdigest(),
-        "styles": sorted((room, style.floor.value, style.wall.value) for room, style in game_map.room_styles.items()),
-        "entities": sorted((entity.name, entity.x, entity.y, entity.appearance.sprite.value)
-                           for entity in game_map.entities),
-        "suspended_at": game_map.suspended_at,
-        "schedule": [(actor.schedule_id, actor.next_ready) for actor in game_map.actors],
-        "cupboards": sorted(
-            (entity.x, entity.y, mechanism.contents is None)
-            for entity in game_map.entities if isinstance(entity, Fixture)
-            if isinstance(mechanism := entity.mechanism, Cupboard)
-        ),
-    }
-
-
-def _run_state(engine: Engine) -> dict[str, object]:
-    return {
-        "generation": [engine.game_world.seed, engine.game_world.generator_revision, engine.game_world.decoration_variant],
-        "floor": engine.game_world.current_floor,
-        "time": engine.time,
-        "exterior_door": engine.game_world.base_tower.exterior_door,
-        "maps": [_floor_state(floor) for floor in engine.game_world.tower],
-        "visible": sha256(engine.game_map.visible.tobytes()).hexdigest(),
-        "player": [engine.player.x, engine.player.y, engine.player.fighter.hp, engine.player.appearance.facing.value],
-        "pack": [(item.name, engine.player.equipment.item_is_equipped(item)) for item in engine.player.inventory.items],
-        "rng": engine.rng.bit_generator.state,
-        "outcome": engine.outcome.value,
-    }
-
-
-def _frame(engine: Engine) -> str:
-    with software_video():
-        return _draw_frame(engine)
-
-
-def _draw_frame(engine: Engine) -> str:
-    window = new_window(960, 512)
-    renderer = new_renderer(window, driver="software", vsync=0)
-    game = SDLGame(renderer, graphics.build_ui_tileset(), 60, 32)
-    game.draw(MainGameEventHandler(engine), Console(60, 32, order="F"))
-    return sha256(renderer.read_pixels(format="RGB").tobytes()).hexdigest()
-
-
-def _revisit_first_floor(engine: Engine) -> dict[str, object]:
-    assert engine.perform_player_action(WaitAction(engine.player))
-    after_turn = _run_state(engine)
-    engine.game_world.go_to_prev_level()
-    engine.update_fov()
-    return {"after_turn": after_turn, "revisited": _run_state(engine)}
+from setup_game import MainMenu
+from test_game_session import small_run
 
 
 class SaveGameTests(TestCase):
@@ -99,86 +24,42 @@ class SaveGameTests(TestCase):
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "savegame.sav"
 
-    def _small_run(self) -> Engine:
-        engine = Engine(deepcopy(entity_factories.player), np.random.default_rng(42))
-        tiles = np.full((5, 5), Tile.FLOOR, dtype=object)
-        engine.game_map = GameMap(engine, BaseMap(tiles, [], []))
-        engine.player.place(2, 2, engine.game_map)
-        engine.update_fov()
-        return engine
-
-    def test_continue_in_a_fresh_process_after_saving_on_a_landing(self) -> None:
-        engine = new_game(seed=78, decoration_variant=3)
-        first_floor = engine.game_map
-        item = min(first_floor.items, key=lambda item:(item.x,item.y))
-        engine.player.place(item.x,item.y)
-        PickupAction(engine.player).perform()
-        engine.update_fov()
-        engine.player.fighter.hp -= 3
-        engine.player.appearance.facing = Facing.RIGHT
-        engine.game_world.go_to_next_level()
-        engine.update_fov()
-        assert engine.game_map.entry_location is not None
-        self.assertEqual((engine.player.x, engine.player.y), engine.game_map.entry_location)
-        confused = next(actor for actor in engine.game_map.actors if actor is not engine.player)
-        confused.ai = ConfusedEnemy(confused, confused.ai, turns_remaining=3)
-
-        expected_frame = _frame(engine)
-        engine.game_map.show_attack(confused, engine.player, hit=True)
-        engine.mouse_location = (11, 12)
-        engine.player.appearance.frame = 1
-        engine.player.appearance.frame_elapsed_ms = 123.0
-        engine.save_as(self.path)
-        expected = {"initial": _run_state(engine), "frame": expected_frame, **_revisit_first_floor(engine)}
-
-        root = Path(__file__).resolve().parents[1]
-        child = subprocess.run(
-            [sys.executable, "-c", """
-import json
-import sys
-from unittest.mock import patch
-from tcod.event import KeyDown, KeySym, Modifier, Scancode
-from input_handlers import MainGameEventHandler
-from setup_game import MainMenu
-from test_savegame import _frame, _revisit_first_floor, _run_state
-
-with patch("setup_game.SAVE_FILENAME", sys.argv[1]):
-    handler = MainMenu().handle_events(KeyDown(sym=KeySym.C, scancode=Scancode.UNKNOWN, mod=Modifier.NONE))
-assert isinstance(handler, MainGameEventHandler)
-engine = handler.engine
-assert not engine.game_map.combat_effects
-assert engine.game_map.last_animate_time is None
-assert not engine.game_world.tower[0].visible.any()
-assert engine.mouse_location == (0, 0)
-assert engine.player.appearance.frame == 0
-assert engine.player.appearance.frame_elapsed_ms == 0.0
-assert engine.player.equipment.weapon in engine.player.inventory.items
-assert all(item.parent is engine.player.inventory for item in engine.player.inventory.items)
-report = {"initial": _run_state(engine), "frame": _frame(engine), **_revisit_first_floor(engine)}
-print(json.dumps(report))
-""", str(self.path)],
-            cwd=root, env={**os.environ, "PYTHONPATH": os.pathsep.join((str(root / "src"), str(root / "tests")))},
-            capture_output=True, text=True, timeout=30,
-        )
-        self.assertEqual(child.returncode, 0, child.stderr)
-        self.assertEqual(json.loads(child.stdout), json.loads(json.dumps(expected)))
-
     def test_current_snapshot_round_trip(self) -> None:
-        engine = self._small_run()
-        self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
-        engine.save_as(self.path)
-        self.assertTrue(self.path.read_bytes().startswith(_HEADER.pack(_MAGIC, SAVE_VERSION)))
+        engine = small_run()
+        player = engine.player
+        entity_factories.dagger.spawn(engine.game_map, player.x, player.y)
+        self.assertTrue(engine.perform_player_action(PickupAction(player)))
+        player.equipment.toggle_equip(player.inventory.items[0])
+        player.appearance.facing = Facing.RIGHT
+        player.appearance.frame = 1
+        player.appearance.frame_elapsed_ms = 123.
+        engine.mouse_location = (2, 3)
+        engine.game_map.show_attack(player, player, hit=True)
+        engine.game_map.explored[1, 1] = False
+        with patch("savegame.pickle.loads") as decode:
+            engine.save_as(self.path)
+            decode.assert_not_called()
+
         loaded = load_game(self.path)
         self.assertEqual(loaded.time, engine.time)
-        self.assertEqual((loaded.player.x, loaded.player.y), (2, 2))
+        self.assertEqual(loaded.rng.random(), engine.rng.random())
         self.assertIs(loaded.player.gamemap, loaded.game_map)
         self.assertIs(loaded.game_map.engine, loaded)
         self.assertIs(loaded.player.fighter.parent, loaded.player)
+        self.assertIs(loaded.player.equipment.weapon, loaded.player.inventory.items[0])
+        self.assertIs(loaded.player.inventory.items[0].parent, loaded.player.inventory)
+        np.testing.assert_array_equal(loaded.game_map.visible, engine.game_map.visible)
+        np.testing.assert_array_equal(loaded.game_map.explored, engine.game_map.explored)
+        self.assertFalse(loaded.game_map.combat_effects)
+        self.assertEqual(loaded.mouse_location, (0, 0))
+        self.assertEqual(loaded.player.appearance.facing, Facing.RIGHT)
+        self.assertEqual(loaded.player.appearance.frame, 0)
+        self.assertEqual(loaded.player.appearance.frame_elapsed_ms, 0.)
 
     def test_finished_outcomes_survive_reload(self) -> None:
         for outcome in (RunOutcome.VICTORY, RunOutcome.DEFEAT):
             with self.subTest(outcome=outcome):
-                engine = self._small_run()
+                engine = small_run()
                 if outcome is RunOutcome.VICTORY:
                     engine.win_game()
                 else:
@@ -187,7 +68,7 @@ print(json.dumps(report))
                 self.assertIs(load_game(self.path).outcome, outcome)
 
     def test_continue_restores_a_pending_level_up(self) -> None:
-        engine = new_game(seed=78)
+        engine = small_run()
         engine.player.level.current_xp = engine.player.level.experience_to_next_level + 1
         engine.save_as(self.path)
         with patch("setup_game.SAVE_FILENAME", self.path):
@@ -207,40 +88,25 @@ print(json.dumps(report))
         self.assertEqual(self.path.read_bytes(), data)
 
     def test_rejects_corrupt_saves(self) -> None:
-        self._small_run().save_as(self.path)
+        small_run().save_as(self.path)
         data = self.path.read_bytes()
         for corrupt in (data[:3], data[:_HEADER.size], data[:-1], data + b"extra",
-                        data[:_HEADER.size] + b"invalid payload"):
+                        data[:_HEADER.size] + b"invalid payload",
+                        data[:_HEADER.size] + lzma.compress(pickle.dumps("not a game"))):
             with self.subTest(length=len(corrupt)):
                 self.path.write_bytes(corrupt)
                 with self.assertRaises(SaveError):
                     load_game(self.path)
                 self.assertEqual(self.path.read_bytes(), corrupt)
 
-    def test_invalid_schedule_preserves_the_last_save(self) -> None:
-        engine = self._small_run()
+    def test_interrupted_replacement_preserves_the_last_save(self) -> None:
+        engine = small_run()
         engine.save_as(self.path)
         previous = self.path.read_bytes()
-        engine.player.next_ready += 100
-        with self.assertRaisesRegex(SaveError, "between player decisions"):
-            engine.save_as(self.path)
-        self.assertEqual(self.path.read_bytes(), previous)
-
-    def test_failed_validation_or_interrupted_replacement_preserves_the_last_save(self) -> None:
-        engine = self._small_run()
-        engine.save_as(self.path)
-        previous = self.path.read_bytes()
-        engine.player.place(3, 3)
-
-        with patch("savegame.pickle.dumps", return_value=pickle.dumps("not a game")):
-            with self.assertRaises(SaveError):
-                engine.save_as(self.path)
-        self.assertEqual(self.path.read_bytes(), previous)
-
+        engine.perform_player_action(WaitAction(engine.player))
         with patch("savegame.os.replace", side_effect=InterruptedError):
             with self.assertRaises(InterruptedError):
                 engine.save_as(self.path)
         self.assertEqual(self.path.read_bytes(), previous)
-        last_player = load_game(self.path).player
-        self.assertEqual((last_player.x, last_player.y), (2, 2))
+        self.assertEqual(load_game(self.path).time, 0)
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])

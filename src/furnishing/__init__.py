@@ -11,10 +11,10 @@ from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Site, p
 from furnishing.geometry import BedPose, Pose, RectSite, SizedOffering, occupied_tiles, interaction_tiles
 from furnishing.assemblies import AssemblyKind
 from furnishing.planning import allocate_activities, analyze_exposure, RoomGraph, RoomExposure
-from furnishing.floor import FURNISHING_REVISION, FurnishedFloor, FurnishedRoom, FurnitureAssembly, furnish_floor, furnish_assigned_room, room_seed
+from furnishing.floor import FurnishedFloor, FurnishedRoom, FurnitureAssembly, furnish_floor, furnish_assigned_room, room_seed
 
 __all__ = [
-    "FURNISHING_REVISION", "ActivityVector", "FurnishingFloor", "InventoryDecision", "InventorySettings",
+    "ActivityVector", "FurnishingFloor", "InventoryDecision", "InventorySettings",
     "Kind", "Layout", "Offering", "Placement", "Site", "Pose", "RectSite", "SizedOffering",
     "AssemblyKind", "occupied_tiles", "interaction_tiles",
     "furnish_room", "prepare_floor", "BedPose", "ActivityDemand",

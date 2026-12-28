@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy
 import math
 from enum import Enum
-from typing import Optional, Tuple, TypeVar, TYPE_CHECKING, Union, Type
+from typing import Optional, TypeVar, TYPE_CHECKING, Union, Type
 
 import color
 from render_order import RenderOrder

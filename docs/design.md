@@ -32,18 +32,18 @@ stay recognizable while its arrangement, approaches and occupants vary.
 When an arrangement repeats too often or the results feel incoherent, tune
 the process. Keep memorable seeds as examples to study and replay.
 
-The Lair of Bob is the story exception. Its antechamber, ritual chamber and
+For the Lair of Bob, imagine a story exception. Its antechamber, ritual chamber and
 treasure room have a deliberate sequence. The generator can still vary
 their geometry and details within that structure.
 
 ## What we have
 
-The prototype builds a connected ten-story pyramid, remembers explored
+The game builds a connected ten-story pyramid, remembers explored
 terrain, supports turn-based movement and combat, equipment, consumables,
 leveling and two-way stairs. The summit has three rooms. The player can
 take the amulet, currently named “Bob's life savings”, and win by carrying
-it through the exterior door. Bob speaks at the start. His in-person
-appearance, the household and the alarm are planned.
+it through the exterior door. Bob speaks at the start. Residents pursue their own needs,
+operate doors and warn each other about attacks. Bob himself has yet to appear.
 
 Keep the short, argumentative voice of the menu and messages. Let Bob reveal
 a rule or hint at a consequence while he's complaining. Give the player the
@@ -78,9 +78,9 @@ eavesdrop, steal, wait, sneak, fight or find another way. Each interesting
 room needs a readable cue and a reason to care. A quiet pantry with a single
 ration can matter more than a crowded hall.
 
-The [castle planner](castle.md) supplies the room's identity, connections,
-style, furnishings and possible occupants. Start with the kitchen. An ordinary
-room should be able to produce different stories by changing one thing,
+The [furnishing engine](furnishing-engine.md) distributes activities and
+places objects. The [household](living-household.md) responds to what it finds.
+An ordinary room should be able to produce different stories by changing one thing,
 such as who's on duty or whether the pantry has already been raided.
 
 ### Residents
@@ -123,7 +123,7 @@ these shared rules rather than requiring a separate script for every story.
   display. Recheck sight when someone moves or a door changes. Invalid
   input and UI navigation cost no time.
 - Give each observer its own evidence. A door can stop sight and muffle
-  sound. A low table can conceal a crouching burglar while leaving footsteps
+  sound. A future low table could conceal a crouching burglar while leaving footsteps
   audible. Show the player what caused suspicion.
 - Shift + move now provides careful movement and access to low furniture,
   and Shift + wait performs interruptible resting. See
@@ -165,7 +165,7 @@ retaliation, equipment breakpoints, recovery and experience together.
 Try one-time experience for discoveries, important thefts and reaching
 objectives. Record the identity of the achievement so dropping and taking an
 item repeatedly cannot pay twice. Compare successful evasion with clearing
-the same floor. See the [baseline and trial notes](playtesting.md).
+the same floor. See the [playtest notes](playtesting.md).
 
 ## The owner and his life savings
 
@@ -199,8 +199,7 @@ A new player can learn the objective and controls, recognize rooms and
 danger, make an informed choice between routes, reach Bob, and attempt the
 escape. A run can be interrupted and resumed in another process. Two
 different approaches can reach the ending. The bundled graphics support the
-whole game. The [implementation backlog](development.md#backlog)
-includes the playtests for each milestone.
+whole game. The [development guide](development.md) covers inspection and testing.
 
 ## Ideas to revisit after the first complete game
 

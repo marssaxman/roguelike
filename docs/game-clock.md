@@ -1,30 +1,17 @@
 # Game clock
 
-The production clock replaces the round loop on `game-clock`, based on
-`main` at `ae754e8`. The first milestone keeps the current playable
-game's timing and balance. Household Lab's `Simulation.step` and
-`_schedule` (see `household-lab:src/household/simulation.py`) supplied
-the integer readiness and act-now, recover-afterward model. Production
-uses the existing Actor, Action, GameMap and Engine.
+Actions take effect at the actor's current tick. Their cost is the time until that actor can act again. The player acts first at a tie.
 
-## Legacy behavior
+## Action costs
 
-Before this change, the input handler submitted an Action to the engine.
-A successful action applied its effects, refreshed the player's FOV on
-the current floor, and took a snapshot of living non-player actors sorted
-by (x, y). Each actor's current AI ran once in that order. Impossible
-AI actions were ignored. Actors killed before their slot were skipped.
-The player acted first, including on the first turn after starting or
-continuing a run. Victory or defeat terminated the round.
-
-| Existing operation | Cost in the new clock |
+| Operation | Base cost |
 | --- | --- |
 | Wait (period, keypad 5, Clear), cardinal or diagonal movement | 100 ticks |
 | Bump attack, including zero-damage melee, successful fixture operation | 100 |
-| Bump into a wall, furniture or map boundary | Free; an attempted facing change may still occur |
+| Blocked bump into a wall, furniture or map boundary | Free; an attempted facing change may still occur |
 | Pickup, equip/unequip, drop (including automatic unequip) | 100 on success |
-| Missing pickup, full pack, empty cupboard, blocked fixture | Free |
-| Successful healing or ration use, Death Scroll, confirmed valid fireball or confusion spell | 100 |
+| Missing pickup, full pack, blocked fixture | Free |
+| Successful healing, Death Scroll, confirmed valid fireball or confusion spell | 100 |
 | Full-health potion, invalid scroll target, no target in range or radius | Free |
 | Selecting/cancelling a spell target, examining the map, browsing inventory, history, character info | Free |
 | Level-up attribute selection | Free; the popup appears after the preceding action's simulation finishes |
@@ -71,8 +58,6 @@ The active floor's small actor population permits selecting the minimum
 readiness by scanning its living actors, then processing an equal-time
 snapshot. This keeps readiness authoritative on the Actor and avoids
 heap invalidation on death, spawning, AI changes or map transitions.
-The scan can later be replaced by a derived priority index if profiling
-justifies it. The ordering contract is independent of the index.
 
 ## Simultaneous readiness
 
@@ -91,9 +76,7 @@ justifies it. The ordering contract is independent of the index.
 - Dead or removed actors skip their slot. Replacing the AI does not
   replace the actor or change its pending readiness.
 - Living-actor iteration is spatial/ID ordered throughout the game.
-  This also resolves previously unordered equal-distance Death Scroll
-  target ties and fireball message ordering. These ties had no stable
-  legacy order across processes. Damage and target eligibility are preserved.
+  This resolves equal-distance Death Scroll targets and fireball message order.
 
 ## Writing an action or AI
 
@@ -166,51 +149,4 @@ identity to allocate, floor suspension timestamps, and existing RNG and
 world state. Equal-time snapshots are derived from saved positions and
 readiness when simulation resumes. Ordinary saves occur at player
 decision boundaries, where no non-player batch is partially processed.
-Terminal snapshots retain the exact terminal tick. The validated writer
-rejects unfinished in-progress turns, preserving the previous save if
-an unexpected exception interrupts recovery. See the
-[current save format](graphics.md#what-persists).
-
-## Verification and extension
-
-`tests/test_turn_resolution.py` characterizes the old spatial ordering,
-locked-door cost, invalid actions, spell and bow feedback, visibility,
-stairs, and terminal outcomes. `tests/test_game_clock.py` exercises
-mixed 50/70/100/130/200-tick schedules, a 182,000-tick exact action trace,
-long and short player actions, creation/removal, AI replacement,
-suspended floors and deterministic resumed scheduling.
-SDL regressions exercise time-free navigation, rendering and zoom.
-
-A before/after comparison on actual production castles with seeds 42
-and 78 ran 90 commands each, including waits every seventh command,
-pickups every eleventh otherwise, and eight-direction bumps chosen by
-Python's random.Random(seed) from offsets ordered by dx then dy.
-Command counting starts at zero.
-Both traces matched byte for byte (63 and 67 successful actions,
-respectively), comparing success, player health/position/XP, floor,
-actor health/position/AI/path/bow state, inventory, messages, outcome
-and simulation RNG. An actual v2 snapshot from the baseline also loaded
-and advanced on the new implementation.
-
-The scripted SDL launcher smoke used a real seed-42 New Game, opening
-preview, wait, inventory, look, zoom and Q. Loading the resulting save
-reported tick 100. Continue, wait and Q produced tick 200. The software
-video driver was used because the interactive display was unavailable.
-
-For manual checking, run `./run.sh --seed 42`, start a new game, move,
-wait, try a wall or blocked furniture, open and close the inventory and
-look around. Observe that only successful actions allow enemies to
-respond. Use a potion at full health and try leaving without the amulet.
-Travel up and back down and verify the destination gets its usual
-response each time. Save with Q, Continue and repeat. The test-only
-variable durations are exercised via
-`PYTHONPATH=src:tests venv/bin/python -m unittest test_game_clock`.
-To inspect the clock in a saved run, use
-`PYTHONPATH=src venv/bin/python -c 'from savegame import load_game; print(load_game("savegame.sav").time)'`.
-
-[Furniture movement and recovery](furniture-movement.md) uses these interfaces
-for careful movement, physical occupancy and extended resting (rog-sn0e and
-rog-4zf9). The existing WaitAction duration remains 100 ticks. Safe waiting
-can now accrue recovery based on elapsed simulation time and occupied furniture.
-Peaceful encounters and HouseholdAI remain tracked in rog-0plk and rog-3j1e.
-The discoverable Controls reference is rog-wnng.
+See [save handling](graphics.md#what-persists) for the persisted and derived state.

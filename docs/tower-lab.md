@@ -87,11 +87,7 @@ finishes. A decision beyond the last acquisition shows the terminal layout.
 
 The engine's optional observers and cancellation checkpoint support the
 lab. Observation snapshots exist in the viewer and are unnecessary for
-standalone generation. The selected algorithm keeps actual acquisition events and evaluates fresh catalogue probes from the committed prefix.
+standalone generation. The viewer evaluates fresh catalogue probes from the committed prefix.
 Tests exercise replay, catalogue inspection, activity evaluation,
 cancellation, viewport navigation, and SDL software rendering.
 
-The experimental conditions, blind reviews and case-ID replay machinery
-are retained at the local Git tag `local-furnishing-research`. Its
-[archived Tower Lab guide](https://github.com/marssaxman/roguelike/blob/fe16e1ea5fe1793ee8b656e9836c46cdcfa5014b/docs/tower-lab.md)
-documents the historical interface.

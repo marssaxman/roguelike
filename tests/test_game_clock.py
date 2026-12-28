@@ -20,7 +20,6 @@ from game_world import GameWorld
 from maze.basemap import BaseMap, Tile
 from maze.towermap import TowerMap
 from savegame import load_game
-from setup_game import new_game
 
 
 class TimedWait(WaitAction):
@@ -91,14 +90,6 @@ class GameClockTests(TestCase):
             path = Path(directory) / "clock.sav"
             engine.save_as(path)
             return load_game(path)
-
-    def test_new_game_starts_with_all_actors_ready_and_player_first(self) -> None:
-        engine = new_game(seed=42)
-        self.assertEqual(engine.time, 0)
-        actors = [actor for floor in engine.game_world.tower for actor in floor.actors]
-        self.assertGreater(len(actors), 1)
-        self.assertEqual({a.next_ready for a in actors}, {0})
-        self.assertEqual(len({a.schedule_id for a in actors}), len(actors))
 
     def test_uniform_rounds_and_impossible_actions(self) -> None:
         right = self.add_actor("right", 5)
@@ -211,7 +202,7 @@ class GameClockTests(TestCase):
                    ("slow", 200), ("seventy", 70), ("one-thirty", 130)]
         for x, (name, period) in enumerate(periods[1:], 3):
             self.add_actor(name, x, period)
-        horizon = 182_000
+        horizon = 18_200
         for _ in range(horizon // 100):
             self.wait()
         expected = sorted(

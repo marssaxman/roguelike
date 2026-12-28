@@ -1,13 +1,20 @@
 # Tower of Bob
 
+## Proportionate architecture
+
+Tower of Bob is an unreleased personal game for Mars and Malcolm. Optimize for enjoyable gameplay, intelligible code, rapid experimentation and ease of modification. Keep the architecture simple and coherent. Build for actual needs and leave future possibilities open.
+
+## Experimental code has a finite lifetime
+
+Once an experiment has been evaluated and its chosen implementation integrated, remove superseded code, temporary adapters, comparison harnesses and historical equivalence fixtures. Git history is our archive. Replace obsolete implementations outright. Add compatibility layers, rollback paths, transition machinery or alternative production paths only on request.
+
 ## Save compatibility
 
-Tower of Bob is unreleased and has no external users. Development saves are disposable.
+Development saves are disposable. Support the current format and bump its version for incompatible changes. Skip migrations and historical formats. Failed loads must leave the file intact. A subsequent new game may replace it atomically.
 
-- Support saving and loading the current game version. Breaking format changes are acceptable.
-- Skip historical migrations, compatibility aliases, legacy deserialization and tests of historical formats.
-- Reject incompatible saves gracefully and leave the files intact.
-- Reconsider backward compatibility before the first public release.
+## Tests verify enduring behavior
+
+Test game rules, algorithmic invariants and concrete regressions. Prefer small constructed scenes to complete castles. Avoid golden fingerprints that couple unrelated systems or break after intentional changes. Keep comparative experiments, seed sweeps, historical equivalence checks and statistical audits separate from routine tests.
 
 ## Documentation discipline
 

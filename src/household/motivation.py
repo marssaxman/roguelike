@@ -1,4 +1,4 @@
-"""Declarative needs and the no-habituation utility model from Household Lab."""
+"""Declarative needs and activity utility."""
 from dataclasses import dataclass
 from enum import Enum
 from math import expm1

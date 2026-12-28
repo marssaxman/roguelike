@@ -1,10 +1,6 @@
 # A household worth burgling
 
-The first peaceful production residents and their motivation model are described
-in [Living household](living-household.md). The proposal below remains the
-longer-term burglary and household design.
-
-*Proposed first playable household for Tower of Bob. Companion to [game design](design.md), [emergence](emergence.md) and [activities and furnishings](activity-furnishing.md). The counts and prices below are playtest choices. This is a scope proposal, not a backlog of prerequisites.*
+The [living household](living-household.md) already eats, rests, explores and responds to danger. This proposal asks what would happen if food and valuables could change hands.
 
 You’re halfway down the tower with Bob’s life savings in your pack. You left a silver serving tray near the kitchen on the way up. The guard who used to stand outside has gone in for supper. The door is open. Do you shut it, fetch the tray and risk meeting the guard on the way back? What are you going to put down?
 
@@ -12,7 +8,7 @@ You’re halfway down the tower with Bob’s life savings in your pack. You left
 
 ## Keep Malcolm’s game intact
 
-Keep the ten stories, the return journey, Bob’s objections and the existing victory check. The prototype’s Amulet of Yendor represents Bob’s life savings. Carry it out through the front door to win. This leaves Malcolm free to decide what Bob’s finances actually consist of. Optional loot can never substitute for the objective.
+Keep the ten stories, the return journey, Bob’s objections and the existing victory check. The Amulet of Yendor represents Bob’s life savings. Carry it out through the front door to win. This leaves Malcolm free to decide what Bob’s finances actually consist of. Optional loot can never substitute for the objective.
 
 A successful escape with nothing extra is a full victory worth zero bonus points. A player who wants more can take risks on either leg of the trip. Leave the player free to drop valuables, remember promising rooms and recover a cache on the descent.
 
@@ -45,8 +41,6 @@ A **motivation** belongs to an inhabitant. An **activity** is what they choose t
 | Fatigue | Doze in a chair or sleep in a bed | Exploit a longer quiet interval or risk waking someone |
 | Boredom | Read a book or seek the company of another idle resident | Predict where people gather and when a passage clears |
 
-**Implement hunger, duty and visual suspicion first.** Safety is the next addition if being seen by the cook has no interesting consequence. Fatigue and boredom can wait for playtests to show that routines need more variation. A motivation can be a simple state or a timer. There is no requirement for six continuously simulated meters.
-
 ### Two jobs and a couple of later variations
 
 - **Guard.** Patrol or stand watch. Respond to a visible intruder, search briefly after losing sight and return to a post. Let a strong competing need occasionally interrupt a quiet shift.
@@ -72,9 +66,9 @@ For a few residents, direct path queries may suffice. If many share a goal, seed
 
 A global field can leak knowledge. Decide what an inhabitant knows before using it. A guard may know the route to the pantry and expect supper at the usual table. A ration hidden behind a closed door should not summon the guard by magic. For the first trial, use familiar destinations and visible loose food. Search from remembered sightings. Save smell, gossip, reservations and blended motivations for a demonstrated need.
 
-## The furnishing catalog
+## Possessions and opportunities
 
-The [local furnishing engine](local-furnishing.md) implements six physical kinds. Use those as a vocabulary for the first household and introduce only a bed and hearth when the corresponding behavior earns its place. A lab placement becomes gameplay infrastructure when an actor can actually use it.
+The [local furnishing engine](local-furnishing.md) already supplies tables, beds, storage and other physical objects. Here are some ways to give those furnishings contents and uses.
 
 | Kind | Variants or contexts | Opportunities and contents |
 | --- | --- | --- |
@@ -84,7 +78,7 @@ The [local furnishing engine](local-furnishing.md) implements six physical kinds
 | Range | Kitchen stove, grand tiled range | Prepare food, eventually warm oneself. A place to find copperware |
 | Bookcase | Short bookstand, long wall of books | Retrieve a book, read, find a valuable manuscript |
 | Desk | Plain writing table, carved bureau | Write from a usable seat, store a ring or a purse |
-| Bed, later | Narrow cot, extravagant bedstead | Sleep, leave jewelry nearby |
+| Bed | Narrow cot, extravagant bedstead | Sleep, leave jewelry nearby |
 | Hearth, later | Modest fireplace, enormous carved mantel | Warm oneself, gather, display a clock or candlesticks |
 
 Use simple labels or, eventually, the room painting pass for variations that share geometry and behavior. Treat a rug as a floor finish. Let ordinary and extravagant rooms use the same mechanics. A servants’ table can be longer than Bob’s.
@@ -99,7 +93,7 @@ These are reasons to favor things, not room checklists. A single object can supp
 | Serving and eating | Table, chairs | Cupboard, nearby preparation | Actual seats and food currently available, counted separately |
 | Reading | Bookcase | Chair, desk | Accessible books and places to sit |
 | Writing | Desk | Chair, bookcase | Desk with an available working seat |
-| Resting | Chair, later bed | Later hearth | Available rest positions in quiet places |
+| Resting | Chair, bed | Later hearth | Available rest positions in quiet places |
 | Keeping watch | Clear approach and sightline | Door, optional stool | What can be seen from a reachable post |
 
 Reading and writing can make rooms and loot placements recognizable before a clerk exists. Avoid generating furniture solely to give every motivation a row. Investigation depends on events, and watchfulness may be best served by leaving a space empty.

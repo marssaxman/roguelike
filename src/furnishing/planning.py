@@ -91,8 +91,7 @@ def analyze_exposure(graph: RoomGraph) -> RoomExposure:
         through = np.where(on_path, paths[:,vertex,None]*paths[vertex,None,:]/paths, 0)
         through[vertex,:] = 0
         through[:,vertex] = 0
-        # Match the historical strided tensor reduction's ordered addition.
-        background[vertex] = np.cumsum(through.ravel())[-1]/max(1,n*(n-1))
+        background[vertex] = through.sum() / max(1, n * (n - 1))
         journey[vertex] = through[a,b]
     journey[a] = journey[b] = 1
     return RoomExposure(rooms,np.array([graph.areas[r] for r in rooms],dtype=float),adjacency,

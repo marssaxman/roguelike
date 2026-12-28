@@ -22,8 +22,7 @@ from household.environment import Environment, Opportunity, Routes
 from household.motivation import Activity, Capability, HUMANOID, Need
 from maze.basemap import BaseMap, Tile
 from perception import can_see
-from savegame import SaveError, load_game
-from setup_game import new_game
+from savegame import load_game
 
 
 class DoorTests(TestCase):
@@ -246,38 +245,6 @@ class DoorTests(TestCase):
         self.assertTrue(loaded.game_map.transparent[5, 3])
         self.assertEqual((loaded.player.x, loaded.player.y), (5, 3))
 
-    def test_rejects_occupied_closed_door(self) -> None:
-        self.player.place(5, 3)
-        with TemporaryDirectory() as directory:
-            with self.assertRaisesRegex(SaveError, "closed doorway"):
-                self.engine.save_as(Path(directory) / "door.sav")
-
-    def test_generated_doors_and_suspension(self) -> None:
-        engine = new_game(seed=42)
-        for floor in engine.game_world.tower:
-            positions = {tuple(map(int, p)) for p in np.argwhere(floor.base_map.tiles == Tile.DOOR)}
-            self.assertEqual(set(floor.door_at), positions)
-            for point, door in floor.door_at.items():
-                self.assertFalse(door.is_open)
-                self.assertIsNone(floor.get_actor_at_location(*point))
-                self.assertNotIn(point, floor.furniture_at)
-        floor = engine.game_map
-        door = next(iter(floor.door_at.values()))
-        door.set_open(True)
-        engine.game_world.go_to_next_level()
-        self.assertTrue(engine.perform_player_action(WaitAction(engine.player)))
-        self.assertTrue(door.is_open)
-        with TemporaryDirectory() as directory:
-            path = Path(directory) / "tower.sav"
-            engine.save_as(path)
-            engine = load_game(path)
-        floor = engine.game_world.tower[0]
-        door = floor.door_at[door.position]
-        self.assertTrue(door.is_open)
-        engine.game_world.go_to_prev_level()
-        self.assertTrue(door.is_open)
-        self.assertTrue(floor.transparent[door.position])
-
     def test_unseen_change_preserves_last_observed_art_and_route(self) -> None:
         from household.environment import environment
         self.door.operate(self.player)
@@ -321,27 +288,6 @@ class DoorTests(TestCase):
         self.assertEqual(BumpAction(self.player, -1, 0, careful=True).execute(), 200)
         self.assertEqual(BumpAction(self.player, 1, 0, careful=True).execute(), 300)
         self.assertFalse(self.door.is_open)
-
-    def test_burglar_in_bedroom_resident_opens_door_in_ordinary_play(self) -> None:
-        engine = new_game(seed=42)
-        player, floor = engine.player, engine.game_map
-        for dx, dy, careful in ((1, 1, False), (1, 1, False), (1, 1, True), (-1, 1, True)):
-            self.assertTrue(engine.perform_player_action(BumpAction(player, dx, dy, careful=careful)))
-        door = floor.door_at[46, 4]
-        self.assertEqual((player.x, player.y), (45, 5))
-        self.assertFalse(door.is_open)
-        for _ in range(20):
-            self.assertTrue(engine.perform_player_action(WaitAction(player)))
-            if door.is_open:
-                break
-        self.assertTrue(door.is_open)
-        self.assertEqual(player.fighter.hp, 30)
-        # The guard opens the door on the way to rest, before seeing the burglar.
-        guard = floor.get_actor_at_location(45, 3)
-        assert guard is not None and guard.household_controller is not None and guard.combat is not None
-        self.assertEqual(guard.name, "Guard")
-        self.assertEqual(guard.household_controller.mode, "walking")
-        self.assertIsNone(guard.combat.target)
 
     def test_save_during_household_opening_retains_pending_waypoint(self) -> None:
         self.player.place(1, 1)

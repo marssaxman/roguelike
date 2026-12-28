@@ -8,7 +8,7 @@ from tcod import ffi, lib
 from tcod.sdl.render import BlendMode, Renderer, Texture
 
 from furnishing.model import Kind
-from furnishing.geometry import Pose, RectSite, occupied_tiles, interaction_tiles, required_tiles
+from furnishing.geometry import Pose, RectSite, interaction_tiles, required_tiles
 from maze.basemap import Position, Tile
 from tower_lab_model import Feasibility, Layer, Playback, Viewport
 

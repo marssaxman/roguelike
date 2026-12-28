@@ -4,7 +4,6 @@ from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from dataclasses import replace
 from unittest.mock import patch
 
 import numpy as np
@@ -16,12 +15,14 @@ from entity import Actor
 import entity_factories
 from exceptions import Impossible
 from floor_analysis import analyze_floor, SIDES
-from furnishing import FurnishedRoom, Kind, Placement, Pose, RectSite, Site, SizedOffering, furnish_floor, occupied_tiles
+from furnishing import FurnishedRoom, Kind, Placement, Pose, RectSite, Site, SizedOffering, occupied_tiles
 from game_map import GameMap
-from generation_seeds import GenerationSeeds
 from maze.basemap import BaseMap, Position, Tile
 from savegame import load_game, write_save
 from setup_game import new_game
+from household.environment import environment
+from household.motivation import Activity, GUARD
+from furniture_movement import occupiable
 
 
 def cardinal_path(game_map: GameMap, start: Position, goal: Position) -> list[Position]:
@@ -48,46 +49,48 @@ def cardinal_path(game_map: GameMap, start: Position, goal: Position) -> list[Po
 
 
 class GameFurnitureTests(TestCase):
-    def test_default_world_matches_direct_furnishing_and_population(self) -> None:
-        engine = new_game(seed=42)
+    def test_generated_population_and_fixtures(self) -> None:
+        engine = new_game(seed=42, household_floor=8)
         world = engine.game_world
-        self.assertEqual(world.generator_revision, 13)
-        self.assertEqual(len(world.tower), 10)
-        populated_furnished_rooms = 0
-        for level, game_map in enumerate(world.tower, 1):
-            analysis = analyze_floor(game_map.base_map,
-                                     exterior_door=world.base_tower.exterior_door if level == 1 else None)
-            expected = furnish_floor(analysis, GenerationSeeds(42), level)
-            ordinary = {room_id: replace(room, placements=tuple(p for p in room.placements
-                                                                 if p.offering.kind is not Kind.GUARD_STATION))
-                        for room_id, room in game_map.furnished_rooms.items()}
-            self.assertEqual(ordinary, expected.rooms)
-            stations = [p for p in game_map.furniture_by_id.values() if p.offering.kind is Kind.GUARD_STATION]
-            placements = (*expected.placements, *stations)
-            self.assertEqual(set(game_map.furniture_at), {point for p in placements for point in occupied_tiles(p.site)})
-            self.assertEqual(len(game_map.furniture_by_id), len(placements))
-            for point, item in game_map.furniture_at.items():
-                self.assertIs(item, game_map.furniture_by_id[(item.site.room_id, item.offering.id)])
-                self.assertFalse(game_map.walkable[point])
-                self.assertTrue(game_map.terrain_walkable[point])
-                self.assertTrue(game_map.transparent[point])
-            for actor in game_map.actors:
-                if actor.household_controller is not None:
-                    from furniture_movement import occupiable
-                    self.assertTrue(occupiable(game_map, (actor.x, actor.y)))
-                    self.assertNotIn((actor.x, actor.y), (game_map.entry_location, game_map.exit_location))
-                    continue
-                self.assertTrue(game_map.walkable[actor.x, actor.y])
+        self.assertIs(engine.game_map, world.tower[7])
+        self.assertEqual((engine.player.x, engine.player.y), engine.game_map.entry_location)
+        self.assertEqual(engine.time, 0)
+        actors = [actor for floor in world.tower for actor in floor.actors]
+        self.assertEqual({a.next_ready for a in actors}, {0})
+        self.assertEqual(len({a.schedule_id for a in actors}), len(actors))
+        self.assertTrue(any(a.household_identity for a in actors))
+        for level, floor in enumerate(world.tower, 1):
+            self.assertIs(floor.base_map, world.base_tower.levels[level - 1])
+            doors = {tuple(map(int, p)) for p in np.argwhere(floor.base_map.tiles == Tile.DOOR)}
+            self.assertEqual(set(floor.door_at), doors)
+            self.assertTrue(all(not door.is_open for door in floor.door_at.values()))
+            self.assertTrue(doors.isdisjoint(floor.furniture_at))
+            self.assertTrue(all(floor.get_actor_at_location(*p) is None for p in doors))
+            for actor in floor.actors:
+                self.assertTrue(occupiable(floor, (actor.x, actor.y)))
                 if actor is not engine.player:
-                    rid = next(rid for rid, r in analysis.rooms.items() if (actor.x,actor.y) in r.tiles)
-                    populated_furnished_rooms += bool(game_map.furnished_rooms[rid].placements)
-                    if level == 1:
-                        self.assertNotEqual(rid, analysis.arrival_room)
-            if level == 10:
-                amulets = [item for item in game_map.items if item.appearance.sprite is SpriteId.AMULET]
-                self.assertEqual(len(amulets), 1)
-                self.assertIn((amulets[0].x,amulets[0].y), analysis.rooms[analysis.destination_room].tiles)
-        self.assertGreater(populated_furnished_rooms, 0)
+                    self.assertNotIn((actor.x, actor.y), (floor.entry_location, floor.exit_location))
+                if actor.security:
+                    assert actor.household_controller is not None
+                    self.assertEqual(actor.household_controller.characteristics, GUARD)
+                    self.assertTrue(actor.can_report and actor.protected)
+            if floor.exit_location is not None:
+                station, = (item for item in floor.furniture_by_id.values()
+                            if item.offering.kind is Kind.GUARD_STATION)
+                self.assertTrue(floor.walkable[station.site.working_face])
+                self.assertTrue(any(op.activity is Activity.WATCH and op.furnishing is station
+                                    for op in environment(floor).opportunities))
+                self.assertEqual(sum(a.security and not a.hostile_toward(engine.player) for a in floor.actors), 1)
+
+        ground = world.tower[0]
+        entrance, = (e for e in ground.entities if e.appearance.sprite is SpriteId.ENTRANCE)
+        self.assertEqual((entrance.x, entrance.y), world.base_tower.exterior_door)
+        self.assertIs(ground.base_map.tiles[entrance.x, entrance.y], Tile.WALL)
+        self.assertNotEqual(ground.entry_location, world.base_tower.exterior_door)
+        summit = world.tower[-1]
+        analysis = analyze_floor(summit.base_map)
+        savings, = (item for item in summit.items if item.appearance.sprite is SpriteId.AMULET)
+        self.assertIn((savings.x, savings.y), analysis.rooms[analysis.destination_room].tiles)
 
     def test_multi_cell_collision_navigation_and_fov(self) -> None:
         engine = Engine(deepcopy(entity_factories.player), np.random.default_rng(42))
@@ -152,16 +155,17 @@ class GameFurnitureTests(TestCase):
         walk((savings.x,savings.y))
         self.assertTrue(engine.perform_player_action(PickupAction(engine.player)))
         self.assertIn(savings,engine.player.inventory.items)
-        previous = [f.furnished_rooms for f in engine.game_world.tower]
-        explored = [f.explored.copy() for f in engine.game_world.tower]
+        door = next(iter(engine.game_world.tower[0].door_at.values()))
+        door.set_open(True)
+        explored = engine.game_map.explored.copy()
         with TemporaryDirectory() as tmp:
             path = Path(tmp)/"roundtrip.sav"
             write_save(engine,path)
             engine = load_game(path)
-        self.assertEqual(previous,[f.furnished_rooms for f in engine.game_world.tower])
-        for game_map,seen in zip(engine.game_world.tower,explored):
-            np.testing.assert_array_equal(game_map.explored,seen)
-            self.assertTrue(all(not game_map.walkable[p] for p in game_map.furniture_at))
+        self.assertTrue(engine.game_world.tower[0].door_at[door.position].is_open)
+        np.testing.assert_array_equal(engine.game_map.explored, explored)
+        self.assertTrue(engine.game_map.furniture_at)
+        self.assertTrue(all(not engine.game_map.walkable[p] for p in engine.game_map.furniture_at))
         for level in range(10,1,-1):
             assert engine.game_map.entry_location is not None
             walk(engine.game_map.entry_location)

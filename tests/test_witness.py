@@ -6,11 +6,9 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import numpy as np
-from tcod.event import KeyDown, KeySym, Modifier, Scancode
 
-from actions import BumpAction, ItemAction, MeleeAction, MovementAction, WaitAction
-from art_ids import SpriteId
-from components.combat import MeleeCombat, RangedCombat
+from actions import BumpAction, ItemAction, MeleeAction, WaitAction
+from components.combat import RangedCombat
 from engine import Engine
 from entity import Actor
 import entity_factories
@@ -18,29 +16,33 @@ from exceptions import Impossible
 from furnishing import FurnishedRoom, Kind, Placement, Site, SizedOffering
 from game_map import GameMap
 from graphics import AlarmEffect
-from household.ai import HouseholdAI
 from household.alarm import ALARM_TICKS, Alarm, WarnAction, hearing_cells, learn, useful, warning_action
 from household.casting import CAST, HOUSE_CAT
-from household.environment import Environment, Opportunity, Routes, environment
-from household.motivation import Activity, Capability, CAT, GUARD, HUMANOID, NEED_SCALE, Need
-from household.population import create_resident, reachable_count
+from household.environment import Environment, Opportunity
+from household.motivation import Activity, Capability, CAT, HUMANOID, NEED_SCALE, Need
+from household.population import create_resident
 from household.security import configure_guard
-from input_handlers import MainGameEventHandler
-from maze.basemap import BaseMap, Tile
+from maze.basemap import BaseMap, Builder, Tile
 from perception import can_see
 from savegame import load_game
-from setup_game import new_game
 
 
 class WitnessTests(TestCase):
     def setUp(self) -> None:
         self.engine = Engine(deepcopy(entity_factories.player), np.random.default_rng(42))
         self.player = self.engine.player
-        tiles = np.full((19, 11), Tile.FLOOR, dtype=object)
-        tiles[8, :8] = Tile.WALL
+        builder = Builder((19, 11))
+        for x in range(19):
+            for y in range(11):
+                if x == 8 and y < 8:
+                    builder.place_pillar(x, y)
+                else:
+                    builder.place_floor(x, y, 1)
+        base = builder.build()
+        base.entry = (1, 1)
         station = Placement(SizedOffering(1, Kind.GUARD_STATION), Site(1, (14, 3), (13, 3)))
         room = FurnishedRoom(1, (0.,)*8, 42, (station,), (), None)
-        self.floor = GameMap(self.engine, BaseMap(tiles, [], []), furnished_rooms={1: room})
+        self.floor = GameMap(self.engine, base, furnished_rooms={1: room})
         self.engine.activate_floor(self.floor)
         self.player.place(2, 3, self.floor)
         self.engine.update_fov()
@@ -460,188 +462,41 @@ class WitnessTests(TestCase):
         self.assertFalse(loaded.game_map.alarm_effects)
 
 
-class WitnessDemoTests(TestCase):
-    def test_ordinary_orc_encounter_on_seed_12_ground_floor(self) -> None:
-        engine = new_game(seed=12)
-        player, floor = engine.player, engine.game_map
-        handler = MainGameEventHandler(engine)
-
-        def press(key: KeySym) -> None:
-            handler.handle_events(KeyDown(sym=key, scancode=Scancode.UNKNOWN, mod=Modifier.NONE))
-
-        with patch("game_map.time.monotonic", return_value=100.) as clock:
-            for key in (*([KeySym.RIGHT] * 3), *([KeySym.PAGEUP] * 3), KeySym.UP, KeySym.HOME, KeySym.HOME):
-                press(key)
-            self.assertEqual((player.x, player.y, player.fighter.hp), (9, 41, 30))
-            self.assertFalse(floor.alarm_effects)
-            orc = floor.get_actor_at_location(9, 40)
-            assert orc is not None
-            self.assertEqual(orc.name, "Orc")
-            chamberlain = next(a for a in floor.actors if a.name == "Chamberlain")
-            newlywed = next(a for a in floor.actors if a.name == "Newlywed")
-            valet = next(a for a in floor.actors if a.name == "Valet")
-            press(KeySym.UP)
-            self.assertEqual(engine.time, 1000)
-            self.assertIsNotNone(chamberlain.alarm)
-            self.assertIn((chamberlain, AlarmEffect.REACTION), floor.alarm_effects)
-            self.assertIn((newlywed, AlarmEffect.REACTION), floor.alarm_effects)
-            self.assertIsNotNone(orc.alarm)
-            self.assertIsNone(valet.alarm)
-            clock.return_value = 101.
-            floor.prune_alarm_effects(101.)
-            press(KeySym.UP)
-            self.assertNotIn((chamberlain, AlarmEffect.REACTION), floor.alarm_effects)
-            clock.return_value = 102.
-            floor.prune_alarm_effects(102.)
-            press(KeySym.UP)
-            self.assertFalse(orc.is_alive)
-            self.assertEqual(player.fighter.hp, 28)
-            assert chamberlain.household_controller is not None
-            self.assertEqual(chamberlain.household_controller.mode, "fleeing")
-            self.assertIn((newlywed, AlarmEffect.WARNING), floor.alarm_effects)
-            self.assertEqual(valet.alarm, newlywed.alarm)
-            self.assertFalse(floor.player_sees(valet))
-
-    def test_generated_demo_warns_guard_and_acquires_player(self) -> None:
-        engine = new_game(seed=42, witness_demo=8)
-        floor = engine.game_map
-        player = engine.player
-        guard = next(a for a in floor.actors if a.security)
-        self.assertIsInstance(guard.combat, MeleeCombat)
-        witness = next(a for a in floor.actors if not a.security and a is not player and (a.x, a.y) == (26, 8))
-        self.assertFalse(can_see(guard, player))
-        self.assertNotIn((player.x, player.y), hearing_cells(floor, (guard.x, guard.y)))
-        for _ in range(2):
-            self.assertTrue(engine.perform_player_action(WaitAction(player)))
-        handler = MainGameEventHandler(engine)
-        handler.handle_events(KeyDown(sym=KeySym.UP, scancode=Scancode.UP, mod=Modifier.CTRL))
-        self.assertEqual(engine.time, 300)
+    def test_witness_carries_warning_to_guard_and_investigation_survives_save(self) -> None:
+        self.player.fighter.base_power = 20
+        victim = self.resident((3, 3))
+        witness = self.resident((6, 7))
+        guard = self.guard((10, 7))
+        self.assertFalse(can_see(guard, self.player))
+        self.assertTrue(self.engine.perform_player_action(MeleeAction(self.player, 1, 0)))
+        self.assertFalse(victim.is_alive)
         self.assertIsNotNone(witness.alarm)
-        self.assertIn((witness, AlarmEffect.REACTION), floor.alarm_effects)
-        self.assertIn((27, 8), {key[:2] for key in floor.combat_effects})
-        self.assertEqual(len(floor.alarm_effects), 1)
-        victim = floor.get_actor_at_location(27, 8)
-        assert victim is not None
-        self.assertIsNotNone(victim.alarm)
         self.assertIsNone(guard.alarm)
-        self.assertFalse(guard.hostile_toward(player))
-        assert guard.combat is not None
-        self.assertTrue(engine.perform_player_action(WaitAction(player)))
-        assert witness.household_controller is not None
-        self.assertEqual(witness.household_controller.mode, "fleeing")
-        self.assertIs(witness.household_controller.goal.activity if witness.household_controller.goal else None,
-                      Activity.FLEE)
-        self.assertEqual(witness.next_ready, 450)
-        self.assertNotEqual((witness.x, witness.y), (26, 8))
-        for _ in range(35):
-            if guard.combat.investigation is not None:
+        self.assertNotEqual((witness.x, witness.y), (6, 7))
+
+        for _ in range(10):
+            if guard.alarm is not None:
                 break
-            self.assertTrue(engine.perform_player_action(WaitAction(player)))
-        self.assertIsNotNone(guard.combat.investigation)
-        self.assertTrue(guard.hostile_toward(player))
-        self.assertEqual(guard.alarm, witness.alarm)
+            self.wait()
+        self.assertIs(guard.alarm, witness.alarm)
+        self.assertIsNotNone(guard.alarm)
+        self.assertTrue(guard.hostile_toward(self.player))
+        assert guard.combat is not None and witness.household_controller is not None
+        self.assertEqual(witness.household_controller.mode, "warning")
+        self.assertIs(guard.combat.investigation, guard.alarm)
+        self.assertIsNone(guard.combat.target)
+
         with TemporaryDirectory() as directory:
             path = Path(directory) / "investigation.sav"
-            engine.save_as(path)
-            restored = load_game(path)
-        loaded_guard = next(a for a in restored.game_map.actors if a.security)
-        assert loaded_guard.combat is not None and loaded_guard.alarm is not None
-        self.assertEqual(loaded_guard.combat.path, guard.combat.path)
-        self.assertIs(loaded_guard.alarm.culprit, restored.player)
-        self.assertEqual(loaded_guard.combat.investigation, loaded_guard.alarm)
-        for _ in range(35):
-            if loaded_guard.combat.target is restored.player:
+            self.engine.save_as(path)
+            loaded = load_game(path)
+        restored = next(a for a in loaded.game_map.actors if a.security)
+        assert restored.combat is not None and restored.alarm is not None
+        self.assertIs(restored.alarm.culprit, loaded.player)
+        self.assertIs(restored.combat.investigation, restored.alarm)
+        self.assertEqual(restored.combat.path, guard.combat.path)
+        for _ in range(15):
+            if restored.combat.target is loaded.player:
                 break
-            self.assertTrue(restored.perform_player_action(WaitAction(restored.player)))
-        self.assertIs(loaded_guard.combat.target, restored.player)
-        hp = restored.player.fighter.hp
-        for _ in range(6):
-            if restored.player.fighter.hp < hp:
-                break
-            self.assertTrue(restored.perform_player_action(WaitAction(restored.player)))
-        self.assertEqual(restored.player.fighter.hp, hp - 2)
-        self.assertEqual(loaded_guard.distance(restored.player.x, restored.player.y), 1)
-
-    def test_actual_escape_leaves_guard_searching_the_wrong_room(self) -> None:
-        engine = new_game(seed=42, witness_demo=8)
-        floor, player = engine.game_map, engine.player
-        guard = next(actor for actor in floor.actors if actor.security)
-        for _ in range(2):
-            self.assertTrue(engine.perform_player_action(WaitAction(player)))
-        self.assertTrue(engine.perform_player_action(MeleeAction(player, 0, -1)))
-        # Let the guest leave the chair before taking the escape route.
-        self.assertTrue(engine.perform_player_action(WaitAction(player)))
-        assert guard.combat is not None
-        investigated = False
-        saved_warning = False
-        for _ in range(90):
-            if (player.x, player.y) != (24, 17):
-                routes = Routes(player)
-                route = routes.approach((24, 17))
-                path = routes.path((24, 17), route[1]) if route is not None else []
-                if path:
-                    x, y = path[0]
-                    self.assertTrue(engine.perform_player_action(MovementAction(
-                        player, x-player.x, y-player.y, careful=(x, y) in floor.furniture_at
-                        or (x, y) == (26, 20) or (player.x, player.y) == (26, 20))))
-                else:
-                    self.assertTrue(engine.perform_player_action(WaitAction(player)))
-            else:
-                self.assertTrue(engine.perform_player_action(WaitAction(player)))
-            investigated |= guard.combat.investigation is not None
-            self.assertIsNot(guard.combat.target, player)
-            if not saved_warning:
-                speaker = next((a for a in floor.actors if a.household_controller is not None
-                                and a.household_controller.mode == "warning"), None)
-                if speaker is not None:
-                    with TemporaryDirectory() as directory:
-                        save_path = Path(directory) / "warning.sav"
-                        engine.save_as(save_path)
-                        loaded = load_game(save_path)
-                    resumed = next(a for a in loaded.game_map.actors if a.schedule_id == speaker.schedule_id)
-                    assert resumed.household_controller is not None and resumed.alarm is not None
-                    self.assertEqual(resumed.household_controller.mode, "warning")
-                    self.assertEqual(resumed.next_ready, speaker.next_ready)
-                    self.assertIs(resumed.alarm.culprit, loaded.player)
-                    saved_warning = True
-        self.assertTrue(investigated)
-        self.assertTrue(saved_warning)
-        self.assertIsNone(guard.combat.investigation)
-        self.assertTrue(guard.hostile_toward(player))
-        self.assertEqual(player.fighter.hp, 30)
-        assert guard.alarm is not None and guard.household_controller is not None
-        self.assertEqual(guard.alarm.intensity(floor.local_time), 0.)
-        self.assertNotIn(guard.household_controller.mode, ("investigating", "fighting"))
-
-    def test_guard_station_generation_and_accessibility(self) -> None:
-        for seed, security_count in ((42, 167), (78, 98)):
-            engine = new_game(seed=seed)
-            security = [a for floor in engine.game_world.tower for a in floor.actors if a.security]
-            self.assertEqual(len(security), security_count)
-            archers = [a for a in security if a.appearance.sprite is SpriteId.ARCHER]
-            self.assertAlmostEqual(len(archers) / len(security), .20, delta=.05)
-            for actor in security:
-                assert actor.household_controller is not None
-                self.assertEqual(actor.household_controller.characteristics, GUARD)
-                self.assertTrue(actor.can_report and actor.protected)
-                if actor.appearance.sprite is SpriteId.ARCHER:
-                    self.assertIsInstance(actor.combat, RangedCombat)
-                else:
-                    self.assertIs(actor.appearance.sprite, SpriteId.GUARD)
-                    self.assertIsInstance(actor.combat, MeleeCombat)
-            for floor in engine.game_world.tower[:-1]:
-                stations = [p for p in floor.furniture_by_id.values() if p.offering.kind is Kind.GUARD_STATION]
-                self.assertEqual(len(stations), 1)
-                station = stations[0]
-                self.assertFalse(floor.walkable[station.site.position])
-                self.assertTrue(floor.walkable[station.site.working_face])
-                self.assertNotIn(station.site.position, (floor.entry_location, floor.exit_location))
-                ops = environment(floor).opportunities
-                self.assertTrue(any(op.activity is Activity.WATCH and op.furnishing is station for op in ops))
-                self.assertGreaterEqual(sum(op.activity is Activity.SEEK and op.furnishing is station for op in ops), 2)
-                assert floor.entry_location is not None
-                cost = np.array(floor.walkable, dtype=np.int8)
-                reached = reachable_count(cost, floor.entry_location)
-                self.assertEqual(reached, int(np.count_nonzero(cost)))
-                neutral = [a for a in floor.actors if a.security and not a.hostile_toward(engine.player)]
-                self.assertEqual(len(neutral), 1)
+            self.assertTrue(loaded.perform_player_action(WaitAction(loaded.player)))
+        self.assertIs(restored.combat.target, loaded.player)

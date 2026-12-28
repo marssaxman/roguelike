@@ -1,6 +1,8 @@
 # Production furnishing engine
 
-The chosen activity planner and room-local furnishing mechanism now live in `src/furnishing/`. They can furnish existing tower geometry independently of the game, renderer and inhabitants. The normal playable generation pipeline uses these components for all ten floors. GameMap stores the compact furnished room records and derives its ordinary movement mask and occupancy index from them. See the [game integration report](furnished-game.md).
+New Game builds a ten-story tower from the summit down. Each upper footprint constrains the floor below. The generator links rooms, adds loops and aligns the lower exit with the upper entry. The ground entry is the interior tile beside the exterior door. [Geometry](../src/maze/create.py) · [Connections](../src/maze/connect.py)
+
+Each measured floor gets activity intentions and physical furnishings. The game then places items, encounters and guard stations, installs doors and derives household opportunities. Once all floors exist, the household and security passes cast residents. [Population](living-household.md#population-and-casting)
 
 ## Responsibilities and entry points
 
@@ -16,7 +18,7 @@ The chosen activity planner and room-local furnishing mechanism now live in `src
 | `furnishing/floor.py` | Stable room streams, final physical furniture and per-room assembly membership |
 | `furnishing/activities.py`, `use.py` | Measure physically accessible affordances from completed placements |
 
-The floor planner receives areas and connections, arrival and destination room IDs. It never reads candidate furniture positions, room-internal tile paths or realized activities. The local generator receives independently allocated intensities and the room's architectural constraints. It is free to stop early. A later evaluation measures opportunities without reference to intentions or acquisition provenance.
+The floor planner receives areas and connections, arrival and destination room IDs. It never reads candidate furniture positions, room-internal tile paths or realized activities. The local generator receives room activity intensities and the room's architectural constraints. It is free to stop early. A later evaluation measures opportunities without reference to intentions or acquisition provenance.
 
 ```python
 from floor_analysis import analyze_floor
@@ -40,9 +42,9 @@ realized = assess_room(furnished, 1)
 print(room.intended, realized.capacities)
 ```
 
-`furnish_floor` computes assignments itself when they are omitted. It accepts a measured `FloorAnalysis` or a prepared `FurnishingFloor`, returning a `FurnishedFloor` containing individual `FurnishedRoom` records. `furnish_assigned_room` is useful when the caller already has a local intention vector and seed. `furnish_room` remains the observable local generator for Tower Lab. It can accept the historical four-intensity tuple, or the unified eight-element vector. For development tools, `furnishing.assessment.assess_activities(floor, room_id, placements)` independently evaluates arbitrary placements.
+`furnish_floor` computes assignments itself when they are omitted. It accepts a measured `FloorAnalysis` or a prepared `FurnishingFloor`, returning a `FurnishedFloor` containing individual `FurnishedRoom` records. `furnish_assigned_room` is useful when the caller already has a local intention vector and seed. `furnish_room` remains the observable local generator for Tower Lab. It accepts eight activity intensities or the first four with the rest zero. For development tools, `furnishing.assessment.assess_activities(floor, room_id, placements)` independently evaluates arbitrary placements.
 
-At ground level pass `exterior_door=architecture.exterior_door` to `analyze_floor`; the interior arrival approach is reserved. The summit has no upward landing. The existing architectural analysis identifies a farthest room as the graph destination. Production preparation preserves arrival and opening approaches, using a soft lane to the nearest reachable tile in that destination room. This preparation was already present in the corrected catalogue reference and is covered by the complete-tower comparison. The eventual game may impose separate requirements on Bob's summit.
+At ground level pass `exterior_door=architecture.exterior_door` to `analyze_floor`; the interior arrival approach is reserved. The summit has no upward landing. The existing architectural analysis identifies a farthest room as the graph destination. Production preparation preserves arrival and opening approaches, using a soft lane to the nearest reachable tile in that destination room. Bob's savings are placed on a clear tile in that room.
 
 ## Intended activities across the floor
 
@@ -94,18 +96,20 @@ The unified catalogue includes range, worktable, cupboard, bookcase, desk, chair
 
 The room owns one catalogue from the first draw to the last move. Once acquisition stops, [bounded reflow](local-furnishing.md#finishing-the-room) reuses the compiled partitions with live occupancy and preserves the complete inventory. Each accepted move retains usable assembly seats and all eight realized capacities. A protected-route check limits severe detours. The pass takes no random draws.
 
-Final room records retain the exact physical placements, assembly membership, initial intent, room seed and termination reason. Candidate-time availability sets and size-draw quantile fields have been removed from the physical types. Final records discard acquisition histories. The placement catalogue compiles only selected kind/size partitions, uses tile-to-placement bitsets to exclude conflicts, and validates elected placements. Its indices, influence fields and rejected-placement masks are room-scoped and discarded once generation ends. The production path avoids storing acquisition history. `interaction_tiles` derives interaction positions from the saved physical pose and working face. `assess_activities` measures ordinary accessible standing/approachable seated positions, associated preparation tables, reading seats, dining seats and writing seats, plus typed opportunities for the four additional activities. It also gives usable capacities and descriptive saturation scores. The diagnostic assessment belongs to `furnishing.assessment`. The inventory and household AI use `furnishing.activities.room_affordances` for reachable interactions and activity associations. Its result contains availability data. The inventory measures the current room between draws as required by induced demand and STOP.
+Final records retain placements, assembly membership, intentions, the room seed and termination reason. Temporary catalogue indices, influence fields and acquisition history belong to the local generation pass. GameMap derives its occupancy index and ordinary movement mask from the physical records.
+
+The independent assessment measures accessible positions, activity associations, capacities and saturation scores. The inventory and household AI use `furnishing.activities.room_affordances` to derive these associations from physical access. The inventory remeasures the room between draws to account for induced demand and STOP.
 
 A bed offers up to its width in accessible sleeping places, capped by accessible standing positions. Each usable bathtub or washstand counts one bathing facility (scores count washstands at half strength). Each accessible settee frontage tile offers a comfortable seat; an accessible armchair offers one. Each usable chest, cupboard and bookcase offers one storage facility. Exclude landings from new opportunities. Actual capacities and positions are stored separately from intended intensities, and opportunities can overlap in their use of the same furniture.
 
-Mechanical passability permits chairs but blocks other furniture; every remaining mechanical floor tile must be reachable. Ordinary circulation excludes all furniture, including chairs. Every bare room tile must remain in the cardinally connected component containing all required approaches and landings, after each accepted primary and provisional chair placement. Mechanical access through chairs remains distinct and supports seated interactions. The all-bare-floor rule corrects chair-isolated pockets exposed during the placement catalogue review.
+Mechanical passability permits chairs but blocks other furniture; every remaining mechanical floor tile must be reachable. Ordinary circulation excludes all furniture, including chairs. Every bare room tile must remain in the cardinally connected component containing all required approaches and landings, after each accepted primary and provisional chair placement. Mechanical access through chairs remains distinct and supports seated interactions. This prevents chairs from isolating pockets of bare floor.
 
 ## Deterministic streams and observation
 
-Generator revision 13 and furnishing revision 6 introduce the exchange planner. `GenerationSeeds` uses `SeedSequence([stream, floor, master_seed, *key])`. Activity exchange uses stream 13 and seeds one Python `Random` per floor from a raw 64-bit draw. Rooms follow ascending ID order and activities follow the table above. An explicit `allocation_seed` appends a key word for an alternative plan.
+`GenerationSeeds` uses `SeedSequence([stream, floor, master_seed, *key])`. Activity exchange uses stream 13 and seeds one Python `Random` per floor from a raw 64-bit draw. Rooms follow ascending ID order and activities follow the table above. An explicit `allocation_seed` appends a key word for an alternative plan.
 
 Geometry, population, decoration and simulation use streams 1, 3, 4 and 5. Room furnishing uses stream 8 with the room ID as its key and draws a seed in `[0, 2**32)`. A nonzero `furnishing_variant` appends a word to this key. Floors and rooms can be generated in any order. Each room uses `Random((room_seed << 32) | 0x504C4142)` for catalogue draws. Optional cabinet draws use a separate stream keyed by room seed and bed ID.
 
 The optional local observer receives acquisition events containing initial offering probabilities, failed offerings, the selected offering and its committed members, and finally the termination reason. `retain_decisions=False` avoids accumulating local acquisition records. Tower Lab reconstructs the acquisition prefix, probes fresh catalogue candidates and displays the finished room as a separate final step. No UI or activity-lab dependency enters the production package.
 
-Use [Tower Lab](tower-lab.md) with `--planned` to inspect an actual room's production allocation and seed. See the [equivalence report](furnishing-verification.md) and [performance report](furnishing-performance.md) for historical comparisons and catalogue timings.
+Use [Tower Lab](tower-lab.md) with `--planned` to inspect an actual room's production allocation and seed. See [development](development.md#diagnostics) for physical checks and timing commands.

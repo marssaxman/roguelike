@@ -23,7 +23,6 @@ class GameWorld:
         map_shape: Tuple[int, int],
         tower_floors: int = 1,
         current_floor: int = 0,
-        household_demo: int | None = None,
     ):
         self.engine = engine
         self.map_shape = map_shape
@@ -45,12 +44,10 @@ class GameWorld:
             floor=floor,
             seeds=seeds,
             exterior_door=self.base_tower.exterior_door if floor == 1 else None,
-            household_demo=floor == household_demo,
         ) for floor, base_map in enumerate(self.base_tower.levels, 1)]
-        populate_households(self.tower, seeds, self.household_profile, household_demo)
+        populate_households(self.tower, seeds, self.household_profile)
         for number, floor in enumerate(self.tower, 1):
-            if number != household_demo:
-                security.populate_security(floor, number, seeds)
+            security.populate_security(floor, number, seeds)
 
     def go_to_starting_level(self, floor: int = 1) -> None:
         self._arrive(floor, self.tower[floor - 1].entry_location)

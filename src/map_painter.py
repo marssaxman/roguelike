@@ -1,8 +1,7 @@
-"""Choose artwork for a retained floor plan independently of the renderer."""
+"""Choose artwork for room materials independently of the renderer."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 import numpy as np
 from numpy.typing import NDArray
@@ -10,8 +9,11 @@ from numpy.typing import NDArray
 from art_ids import FloorMaterial, Neighbors, SpriteId, WallMaterial
 from maze.basemap import BaseMap, Position, Tile, TileGrid
 
-if TYPE_CHECKING:
-    from room_plans import RoomStyle
+
+@dataclass(frozen=True)
+class RoomStyle:
+    floor: FloorMaterial
+    wall: WallMaterial
 
 
 @dataclass(frozen=True, slots=True)

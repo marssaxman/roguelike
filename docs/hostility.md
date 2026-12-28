@@ -1,8 +1,6 @@
 # Hostility as state and deliberate aggression
 
-C3.1 separates ordinary behavior, directional hostility, current target and
-combat technique. Existing generated monsters still pursue and attack the
-player. Household residents continue to use their existing motivation model.
+Disposition, combat capability, current target and ordinary behavior are separate. A guard can eat lunch while neutral and draw a bow when provoked.
 
 ## Actor state and turn selection
 
@@ -31,8 +29,8 @@ floor suspension semantics.
 
 Combat keeps one target reference, its last seen location and the remaining
 pursuit path. Melee and archery use the same production movement rules,
-including legal paths from and onto furnishings. Archer preparation, range,
-four-point bow damage and melee behavior remain as in the original game.
+including legal paths from and onto furnishings. Archers can prepare a four-point
+shot at range or attack in melee.
 Acquiring or clearing hostility does not change readiness or the clock.
 A target must still be living, present on the same floor and hostile from
 the attacker's perspective to be pursued. If sight is lost, the remaining
@@ -42,8 +40,7 @@ target is invalid, the active intention is released. A visible target with
 no applicable combat action allows an ordinary activity.
 
 `perception.can_see(observer, subject)` tests actors on the same floor.
-Player encounters reuse the current reciprocal symmetric-shadowcast field
-to maintain the historical combat behavior. Non-player encounters calculate
+Player encounters use the reciprocal symmetric-shadowcast field. Non-player encounters calculate
 visibility against the same production terrain transparency, independently of
 the player's field. The latter calculation runs only on demand for eligible
 combat targets. Closed doors and walls still obstruct vision.
@@ -109,71 +106,7 @@ player's kills, including those from area spells. Non-player kills award no
 player experience. New player-caused hostility is announced once when visible.
 Invisible non-player fights do not announce their attacks to the player.
 
-Household inspection displays the current ordinary activity or fighting
-status, including hostility toward the player. The existing sprite and furniture
-rendering continue to use the physical occupancy and activity state. The specialized experimental helper
-now has a neutral disposition, consistent with its following behavior.
-Its existing population weight is zero.
-
-## Off-duty archer demonstration
-
-From the project root, launch:
-
-```sh
-./run.sh --seed 42 --hostility-demo 8
-```
-
-Press N, then Enter. This development start uses the normal eighth-floor
-geometry, furnishings and household demo generation. It removes the initially
-hostile monsters on the selected demonstration floor so that the encounter
-can be observed in isolation. A generated humanoid resident becomes the
-identifiable off-duty archer with the existing archer artwork, its original
-ordinary personality and the usual archery capability. It begins hungry at
-.98 normalized hunger and zero other needs beside a visible dining opportunity when available.
-Other inhabitants choose ordinary activities as usual.
-
-Stay on the arrival tile at (27, 5).
-
-1. Wait twice with the period key. The archer walks to the chair at (22, 8)
-   and starts eating.
-2. Press F8 to make the archer hostile toward the player. The toggle takes
-   no turn. The current meal wait finishes according to the scheduler.
-3. Wait four more ordinary turns. The archer prepares its bow and shoots,
-   reducing the player's HP from 30 to 26.
-4. Press F8 again to clear hostility. Wait once. The archer resumes eating
-   at the same chair on its next scheduled action.
-
-To provoke the archer through ordinary gameplay, start a fresh demonstration.
-
-1. Wait twice with the period key. Move Left five times, End (southwest) once,
-   then Down twice. The player stands at (21, 8), next to the eating archer.
-2. Press Ctrl + Right. The archer takes four damage, becomes hostile, and
-   interrupts the meal at its scheduled readiness. An ordinary Right now
-   attacks again, taking the archer to two HP.
-3. On a fresh run, follow the same approach and press A, Right, Enter instead.
-   This produces the identical first attack and reaction. A left click on the
-   archer in attack targeting also works.
-4. To see hostility persist after sight is lost, following the first attack
-   leave the archer alive and press Page Down seven times (southeast), then
-   Shift-Right twice to enter and close the door at (28, 14) behind you. At
-   (29, 14) the archer abandons combat and idles. Press Page Down,
-   Down, Home twice (northwest) and wait once to return toward the doorway. The archer
-   reacquires the player without further provocation. See [Interior doors](doors.md).
-
-The demo chooses a dining seat with a short walking approach near the arrival
-point. F8 remains a development-only toggle. Clearing it also clears the player's
-personal hostility toward the demo archer to reset the demonstration.
-
-F9 prints the resident's ordinary behavior, needs, chosen activity and
-alternative scores alongside combat capability, hostility toward the player,
-active target and last seen location. F8 is available only with the
-`--hostility-demo` option and an available demo archer. The demonstration
-has its own `hostility-demo.sav` slot. The existing household demo and natural
-floor starts remain available.
-
-These specific arrival coordinates and timings are for seed 42 and floor 8.
-Other suitable floors can be selected, including floors whose local dining
-opportunities require the archer to travel further.
+F9 shows the current activity, combat target, disposition and any reported or last-seen position. [Inspection commands](development.md#inspect-a-household)
 
 ## Adding another inhabitant
 
@@ -193,109 +126,4 @@ individual hostility through `actor.clear_hostility_toward(other)` releases
 the pursuit and allows the ordinary controller to resume at its next turn.
 A creature classification may also give it a general hostile disposition.
 
-The ordinary rat and armored rat have separate CreatureKind values.
-The domestic cat declares hostility toward the ordinary rat classification
-at creation. The ordinary production cat has no combat component, so the
-new disposition does not change the household's existing simulation.
-The focused cat-and-rat test gives a cat MeleeCombat and a usable melee
-power, in a room outside the player's sight. It acquires the ordinary rat,
-pursues and kills it, ignores the armored rat, remains neutral toward the
-player and resumes ordinary household decisions. The player gains zero
-experience from that kill.
-
-## Validation
-
-Actor references and separate ordinary and combat states are serialized with
-the existing save system. No generator revision is needed for this change.
-
-The deliberate attack implementation was compared against C3.1 across seeds
-42, 78 and 14. All ten floors matched their original physical, decoration and
-household generation fingerprints. Ordinary combat traces on floors 1 and 4
-matched for every recorded turn (361 turns in total), including positions,
-HP, experience, readiness, messages, random state, household activity and
-visibility. The original F8 demonstration, both deliberate attack commands,
-loss of sight and subsequent reacquisition were exercised with the production
-input handlers and scheduler. SDL tests exercise attack targeting and mouse
-confirmation at normal and doubled zoom. The test suite covers save/load of
-multiple aggressors, active pursuit, bow preparation and confusion. The existing
-rendering reference fixtures passed. Mypy passed all 113 source files.
-
-Three-trial medians from `tools/benchmark_household.py --seeds 42 78 14
---trials 3 --active-turns 50` on the current test environment showed mixed
-wall-clock variation with identical initial and final household fingerprints:
-
-| Seed | C3.1 startup (s) | Provocation startup (s) | C3.1 50 waits (ms) | Provocation 50 waits (ms) |
-| --- | ---: | ---: | ---: | ---: |
-| 42 | 5.700 | 5.175 | 1060 | 900 |
-| 78 | 3.659 | 4.132 | 959 | 1071 |
-| 14 | 4.334 | 3.953 | 743 | 691 |
-
-The absolute timings were higher than the historical C3.1 measurements below.
-There was no consistent slowdown across seeds in the same-session comparison.
-All players retained 30 HP in these idle-player runs.
-
-The following records the original C3.1 validation.
-
-The generator revision stays at 5. Ordinary geometry, furnishings and
-population streams were preserved.
-
-The complete ten-floor physical, decoration and initial household fingerprints
-matched the C2 tree for seeds 42, 78 and 14. The furnishing verification also
-matched all 2,115 reference rooms across ten towers. The test suite passed
-190 tests, including all existing rendering reference fixtures. Mypy passed 112 source files. Focused tests cover directional
-hostility, acquired and cleared targets, physical furniture transitions,
-interruption and elapsed needs, confusion, player and non-player combat,
-sight loss, removed/off-floor targets and save/load during the actual demo
-engagement including a floor suspension.
-
-An independent comparison ran ordinary production player actions toward
-nearby monsters on seeds 42, 78 and 14 on floors 1 and 4. The complete
-per-turn fingerprints (actor positions, HP, player XP, readiness, messages,
-RNG, resident state and visibility) matched the pre-change implementation
-for all six runs.
-
-| Seed / floor | Turns | Player HP | Experience | Outcome |
-| --- | ---: | ---: | ---: | --- |
-| 42 / 1 | 100 | 4 | 340 | In progress |
-| 78 / 1 | 100 | 16 | 270 | In progress |
-| 14 / 1 | 100 | 2 | 250 | In progress |
-| 42 / 4 | 22 | 0 | 90 | Defeat |
-| 78 / 4 | 24 | 0 | 100 | Defeat |
-| 14 / 4 | 15 | 0 | 10 | Defeat |
-
-Using the existing household benchmark (three trials per seed, median on the
-same machine), startup and 50 ordinary waits were close to C2.
-
-| Seed | C2 startup (s) | C3.1 startup (s) | C2 50 waits (ms) | C3.1 50 waits (ms) |
-| --- | ---: | ---: | ---: | ---: |
-| 42 | 1.885 | 1.851 | 344 | 354 |
-| 78 | 1.499 | 1.453 | 363 | 372 |
-| 14 | 1.515 | 1.490 | 260 | 263 |
-
-All benchmark household initial and post-simulation fingerprints matched
-and each player retained 30 HP. The small measured increase in ordinary
-turn processing is consistent with the extra combat target checks.
-
-## Next developments
-
-Hostility is an explicit disposition. [The Witness](witness.md)
-uses the same actor methods for witnessing aggression, relaying warnings and
-investigating reported locations. A hostile orc can be a protected victim
-and a reporter. Retaliation against it can alarm witnesses even if it
-attacked first. Ordinary and armored rats remain outside household protection.
-Deliberate attacks and injury establish
-hostility directly. Recognition outside a witnessed incident, more elaborate
-responses to danger and forgiveness remain future work.
-
-Perception of other actors is terrain-based. Warnings use a bounded local
-terrain flood. Actor occlusion and search beyond a remembered or reported
-location remain deferred.
-Non-player visibility is computed on demand, and the need for cached
-observer fields should be evaluated when automatic hunting or more frequent
-non-player combat is introduced. Combat messages use the ordinary game log. Hostility and attack feedback
-respect player visibility.
-
-Combat selects one active target at a time, preferring an existing pursuit
-and then eligible visible explicit aggressors in their recorded order. Production cats keep their new disposition without
-automatic hunting. The expanded household, furnishing generator and original
-monster population mechanism still coexist.
+Cats declare hostility toward ordinary rats. Armored rats have a separate classification. A cat needs a combat component to pursue and attack its enemy.

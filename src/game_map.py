@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable, Iterator, Optional, Tuple, TYPE_CHECKING
+from typing import Iterable, Iterator, Optional, TYPE_CHECKING
 from numpy.typing import NDArray
 import time
 import numpy as np
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from art_pack import ArtPack
     from engine import Engine
     from entity import Entity
-    from room_plans import RoomStyle
+    from map_painter import RoomStyle
     from household.environment import Environment
 
 

@@ -25,7 +25,7 @@ def can_see(observer: Actor, subject: Actor) -> bool:
     if observer not in floor.entities or subject not in floor.entities:
         return False
     # The production symmetric-shadowcast player field is already available.
-    # Reuse the historical reciprocal test for player encounters.
+    # Player encounters use reciprocal visibility.
     player = floor.engine.player
     if floor is getattr(floor.engine, "game_map", None):
         if subject is player:
