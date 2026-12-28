@@ -13,6 +13,7 @@ import setup_game
 from input_handlers import MainGameEventHandler
 from maze.basemap import BaseMap, Tile
 from maze.towermap import TowerMap
+from tower_lab_scenarios import scenario
 from tower_view import render_tower
 
 
@@ -95,15 +96,31 @@ class OpeningScreenTests(TestCase):
 
     def test_early_enter_waits_for_completion_and_escape_can_still_cancel(self) -> None:
         menu = setup_game.MainMenu()
+        levels = [scenario("table-large") for _ in range(maze.create.TOWER_STORIES)]
+        levels[-1].exit = None
         for cancel in (False, True):
-            engine = Mock()
-            opening = opening_screen.OpeningScreen(engine, iter((1, 2)), "Hey!", menu, setup_game.background_image)
+            engine, steps = setup_game.start_game(seed=42, decoration_variant=0, print_seed=False, household_floor=None)
+            opening = opening_screen.OpeningScreen(engine, steps, "Hey!", menu, setup_game.background_image)
             self.assertIs(opening.handle_events(key(KeySym.RETURN)), opening)
-            self.assertIs(opening.advance(), opening)
+            with (
+                patch("maze.create.tower", return_value=TowerMap(levels, (1, 0))),
+                patch("opening_screen.render_tower", return_value=np.zeros((2, 3, 4), dtype=np.uint8)),
+            ):
+                for number in range(len(levels) + 1):
+                    self.assertIs(opening.advance(), opening)
+                    self.assertEqual(opening._completed, number)
+
+            # The full bar must leave one input pass after all setup has finished.
+            self.assertTrue(opening.loading)
+            self.assertEqual(engine.game_world.current_floor, 1)
+            self.assertTrue(engine.game_map.visible[engine.player.x, engine.player.y])
+            self.assertIsNotNone(engine.player.equipment.armor)
+            self.assertIsNotNone(engine.player.equipment.weapon)
+            self.assertIs(opening.handle_events(key(KeySym.PERIOD)), opening)
+            self.assertEqual(engine.time, 0)
             if cancel:
                 self.assertIs(opening.handle_events(key(KeySym.ESCAPE)), menu)
             else:
-                self.assertIs(opening.advance(), opening)
                 gameplay = opening.advance()
                 assert isinstance(gameplay, MainGameEventHandler)
                 self.assertIs(gameplay.engine, engine)

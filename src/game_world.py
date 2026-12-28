@@ -52,7 +52,8 @@ class GameWorld:
                 seeds=seeds,
                 exterior_door=self.base_tower.exterior_door if number == 1 else None,
             ))
-            yield number
+            if number < self.tower_floors:
+                yield number
         populate_households(self.tower, seeds, self.household_profile)
         for number, floor in enumerate(self.tower, 1):
             security.populate_security(floor, number, seeds)

@@ -68,7 +68,7 @@ def start_game(*, seed: int | None, decoration_variant: int, print_seed: bool,
 
 
 def _build_tower(engine: Engine, seeds: GenerationSeeds, starting_floor: int) -> Iterator[int]:
-    """Yield after the exterior is available and after each finished floor."""
+    """Report the exterior, intermediate floors, then the fully initialized game."""
     engine.game_world = GameWorld(
         engine=engine,
         seeds=seeds,
@@ -94,6 +94,9 @@ def _build_tower(engine: Engine, seeds: GenerationSeeds, starting_floor: int) ->
     dagger.parent = player.inventory
     player.inventory.items.append(dagger)
     player.equipment.toggle_equip(dagger, add_message=False)
+
+    # Let the preview handle input queued during final setup before automatic entry.
+    yield engine.game_world.tower_floors
 
 
 class MainMenu(input_handlers.BaseEventHandler):
