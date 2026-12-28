@@ -6,6 +6,7 @@ from enum import Enum, IntEnum
 from functools import cached_property
 
 from floor_analysis import FloorAnalysis, RoomAnalysis, SIDES
+from furnishing.connectivity import RoomBits
 from maze.basemap import Position
 
 
@@ -84,6 +85,15 @@ class FurnishingFloor:
     approaches: frozenset[Position]
     landings: frozenset[Position]
     walkable: frozenset[Position]
+
+    # Occupants change after every draw. The room grid and wall runs do not.
+    @cached_property
+    def room_bits(self) -> dict[int, RoomBits]:
+        return {rid: RoomBits(room.tiles) for rid, room in self.analysis.rooms.items()}
+
+    @cached_property
+    def wall_faces(self) -> dict[int, dict[Position, set[Position]]]:
+        return {rid: _wall_faces(room) for rid, room in self.analysis.rooms.items()}
 
 
 def _walk(

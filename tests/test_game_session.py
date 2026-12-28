@@ -103,10 +103,10 @@ class GameSessionTests(TestCase):
                 return [key(KeySym.Q)]
 
             with (software_video(), patch("main.SAVE_FILENAME", str(self.path)),
-                  patch("setup_game.new_game", return_value=engine),
+                  patch("setup_game.start_game", return_value=(engine, iter(()))),
                   patch("tcod.event.wait", side_effect=wait), self.assertRaises(SystemExit)):
                 main.main(seed=42)
-        self.assertEqual(timeouts, [0.3, 0.3, 0.04, 0.3])
+        self.assertEqual(timeouts, [0.3, 0, 0.04, 0.3])
         self.assertEqual(engine.time, 0)
         self.assertFalse(engine.game_map.alarm_effects)
 
@@ -131,7 +131,7 @@ class GameSessionTests(TestCase):
                         terminal_frames.append((engine.player.x, engine.player.y, engine.player.fighter.hp))
 
                 with (
-                    patch("setup_game.new_game", side_effect=[engine, next_engine]) as create,
+                    patch("setup_game.start_game", side_effect=[(engine, iter(())), (next_engine, iter(()))]) as create,
                     patch.object(SDLGame, "draw", autospec=True, side_effect=record_frame),
                     self.assertRaises(SystemExit) as exit_game,
                 ):
@@ -151,7 +151,7 @@ class GameSessionTests(TestCase):
         for outcome in (RunOutcome.VICTORY, RunOutcome.DEFEAT):
             with self.subTest(outcome=outcome):
                 engine, finish = self.prepare_ending(outcome)
-                with patch("setup_game.new_game", return_value=engine), self.assertRaises(SystemExit):
+                with patch("setup_game.start_game", return_value=(engine, iter(()))), self.assertRaises(SystemExit):
                     self.launch([key(KeySym.N), key(KeySym.RETURN), finish, Quit()])
                 self.assertIs(engine.outcome, outcome)
                 self.assertFalse(self.path.exists())
@@ -184,7 +184,7 @@ class GameSessionTests(TestCase):
             self.assertEqual(game._map.cell_px, base_size * (2 if game._zoomed else 1))
 
         with (
-            patch("setup_game.new_game", return_value=small_run()),
+            patch("setup_game.start_game", return_value=(small_run(), iter(()))),
             patch.object(SDLGame, "draw", autospec=True, side_effect=record_frame),
         ):
             with self.assertRaises(SystemExit):
@@ -222,13 +222,14 @@ class GameSessionTests(TestCase):
     def test_cancel_new_game_preview_preserves_a_previous_save(self) -> None:
         small_run().save_as(self.path)
         previous = self.path.read_bytes()
-        with patch("setup_game.new_game", return_value=small_run()), self.assertRaises(SystemExit):
+        with patch("maze.create.tower") as generate, self.assertRaises(SystemExit):
             self.launch([key(KeySym.N), key(KeySym.ESCAPE), Quit()])
+        generate.assert_not_called()
         self.assertEqual(self.path.read_bytes(), previous)
 
     def test_new_run_replaces_an_incompatible_save_on_quit(self) -> None:
         self.path.write_bytes(_HEADER.pack(_MAGIC, SAVE_VERSION + 1))
-        with patch("setup_game.new_game", return_value=small_run()), self.assertRaises(SystemExit):
+        with patch("setup_game.start_game", return_value=(small_run(), iter(()))), self.assertRaises(SystemExit):
             self.launch([key(KeySym.N), key(KeySym.RETURN), key(KeySym.PERIOD), key(KeySym.Q)])
         self.assertEqual(load_game(self.path).time, 100)
 
@@ -238,7 +239,7 @@ class GameSessionTests(TestCase):
         developer = self.path.with_name("developer.sav")
         with (software_video(), patch("main.DEVELOPER_SAVE_FILENAME", str(developer)),
               patch("main.SAVE_FILENAME", str(self.path)),
-              patch("setup_game.new_game", return_value=small_run()) as create,
+              patch("setup_game.start_game", return_value=(small_run(), iter(()))) as create,
               patch("tcod.event.wait", side_effect=[[key(KeySym.N)], [key(KeySym.RETURN)], [key(KeySym.Q)]]),
               self.assertRaises(SystemExit)):
             main.main(seed=42, household_floor=8)
@@ -272,7 +273,7 @@ class GameSessionTests(TestCase):
             frames.append(rows)
 
         with (
-            patch("setup_game.new_game") as create,
+            patch("setup_game.start_game") as create,
             patch("setup_game.load_game") as load,
             patch.object(ControlsScreen, "on_render", autospec=True, side_effect=record_frame),
             self.assertRaises(SystemExit),
@@ -346,7 +347,7 @@ class GameSessionTests(TestCase):
             raise KeyboardInterrupt("Interrupted during terminal turn")
 
         with (
-            patch("setup_game.new_game", return_value=engine),
+            patch("setup_game.start_game", return_value=(engine, iter(()))),
             patch.object(engine, "handle_enemy_turns", side_effect=interrupt_after_defeat),
             self.assertRaisesRegex(KeyboardInterrupt, "Interrupted during terminal turn"),
         ):

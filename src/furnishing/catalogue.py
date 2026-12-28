@@ -1,57 +1,20 @@
 """Room-scoped placement catalogues and local influence fields."""
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from math import exp, log, prod
+from math import exp, log
 from random import Random
 
 from floor_analysis import RoomAnalysis
-from furnishing.model import Kind, Placement, Site, FurnishingFloor
-from furnishing.model import _wall_faces
+from furnishing.model import FurnishingFloor, Kind, Placement
 from furnishing.spatial import AFFINITY, SPATIAL
-from furnishing.geometry import (BedPose, DIRECTIONS, Pose, RectSite, SizedOffering, RECTANGULAR_SIZES, poses_for,
+from furnishing.geometry import (BedPose, DIRECTIONS, Pose, SizedOffering, poses_for,
                                  wall_backed, occupied_tiles, required_tiles, interaction_tiles)
 from furnishing.connectivity import RoomBits
 from maze.basemap import Position
 
-def architectural_factors(floor: FurnishingFloor, kind: Kind, site: Site) -> tuple[tuple[str, float], ...]:
-    """Static architectural preferences for single-tile sites."""
-    room = floor.analysis.rooms[site.room_id]
-    neighbors = site.perimeter
-    factors = [("base", 1.0)]
-    if SPATIAL[kind].requires_wall:
-        length = max(len(run.tiles) for run in room.wall_runs if site.position in run.tiles)
-        factors.append(("wall run length", 1 + 0.25 * min(4, length - 1)))
-    if not SPATIAL[kind].seat:
-        factors.append(("space around site", 1 + 0.25 * (len(neighbors & room.tiles) - 1)))
-    if SPATIAL[kind].quiet:
-        factors.append(("quiet room", 1 / (1 + 0.3 * max(0, room.degree - 1))))
-        factors.append(("distance from through lane", 0.7 if neighbors.intersection(floor.lane) else 1.0))
-    if SPATIAL[kind].seat:
-        factors.append(("outside through lane and approaches",
-                        0.25 if site.position in floor.lane or site.position in floor.approaches else 1.0))
-    return tuple(factors)
-
-
-def rectangular_architecture(floor: FurnishingFloor, kind: Kind, site: Site) -> tuple[tuple[str, float], ...]:
-    if not isinstance(site, RectSite):
-        return architectural_factors(floor, kind, site)
-    room = floor.analysis.rooms[site.room_id]
-    perimeter = site.perimeter
-    factors = [("base", 1.0)]
-    if isinstance(site.pose, BedPose):
-        dx,dy = DIRECTIONS[site.pose.back]
-        head = {p for p in site.occupied if (p[0]+dx,p[1]+dy) not in site.occupied}
-        support = {p for run in room.wall_runs if run.side == site.pose.back for p in run.tiles}
-        factors.append(("head against wall", 2.0 if head <= support else 1.0))
-    elif site.pose.back:
-        length = max(len(run.tiles) for run in room.wall_runs
-                     if run.side == site.pose.back and site.occupied.issubset(run.tiles))
-        factors.append(("wall run length", 1 + .25 * min(4, length - 1)))
-    factors.append(("space around footprint", 1 + .25 * (4 * len(perimeter & room.tiles) / len(perimeter) - 1)))
-    if SPATIAL[kind].quiet:
-        factors.append(("quiet room", 1 / (1 + .3 * max(0, room.degree - 1))))
-        factors.append(("distance from through lane", .7 if perimeter.intersection(floor.lane) else 1.0))
-    return tuple(factors)
+# Offsets of the four rings around a source tile, including the source.
+_NEARBY = tuple((dx, dy, abs(dx) + abs(dy))
+                for dx in range(-4, 5) for dy in range(-4, 5) if abs(dx) + abs(dy) <= 4)
 
 
 def ids(mask: int) -> Iterable[int]:
@@ -99,11 +62,10 @@ class Partition:
 class RoomCatalogue:
     def __init__(self, floor: FurnishingFloor, room: RoomAnalysis) -> None:
         self.floor, self.room = floor, room
-        self.bits = RoomBits(room.tiles)
+        self.bits = floor.room_bits[room.id]
         self.lane = frozenset(floor.lane)
         self.protected = (floor.landings | floor.approaches) & room.tiles
         self.unprotected_mask = self.bits.all_mask & ~self.bits.encode(self.protected)
-        self.wall_faces = _wall_faces(room)
         self.support = {side:self.bits.encode(p for run in room.wall_runs if run.side==side for p in run.tiles)
                         for side in ('north','south','east','west')}
         self.partitions: dict[tuple[Kind,tuple[int,int]],Partition] = {}
@@ -118,14 +80,11 @@ class RoomCatalogue:
     def _distances(self, cells: frozenset[Position]) -> dict[Position,int]:
         if cells not in self.distances:
             distance: dict[Position,int] = {}
-            for x,y in cells:
-                for dx in range(-4,5):
-                    for dy in range(-4+abs(dx),5-abs(dx)):
-                        point=x+dx,y+dy
-                        if point in self.room.tiles:
-                            d=abs(dx)+abs(dy)
-                            if d<distance.get(point,5):
-                                distance[point]=d
+            for x, y in cells:
+                for dx, dy, d in _NEARBY:
+                    point = x + dx, y + dy
+                    if point in self.room.tiles and d < distance.get(point, 5):
+                        distance[point] = d
             self.distances[cells] = distance
         return self.distances[cells]
 
@@ -143,7 +102,7 @@ class RoomCatalogue:
         attraction = AFFINITY.get((kind,source),0.)
         # Iterate only the union of nearby tiles, not the whole room.
         for point,d in self._distances(cells).items():
-            field[point] = field.get(point,0.) + attraction*(1-d/5) - repel*max(0,1-d/4)
+            field[point] = field.get(point,0.) + attraction*(1-d/5) - repel*(1-d/4)
         if target.seat and neighbor.surface:
             for p in interaction_tiles(item.site)&self.room.tiles:
                 field[p]=field.get(p,0.)+2.8
@@ -156,49 +115,73 @@ class RoomCatalogue:
             self.fields[kind]=field
         return self.fields[kind]
 
-    def compile(self, kind: Kind, size: tuple[int,int]) -> Partition:
-        key=kind,size
-        if key in self.partitions:
-            return self.partitions[key]
-        candidates: list[Candidate] = []
-        occupies: dict[Position,int] = {}
-        offering=SizedOffering(0,kind,size)
+    def _candidates(self, kind: Kind, pose: Pose) -> Iterable[Candidate]:
+        """Score the geometry directly. Only elected candidates need a full Site."""
         preference = SPATIAL[kind]
-        for pose in poses_for(offering):
-            mask=anchors_mask(self.bits,pose.offsets,self.unprotected_mask)
-            if wall_backed(pose):
-                mask &= anchors_mask(self.bits,pose.offsets,self.support[pose.back])
-            for anchor in sorted(self.bits.decode(mask)):
-                footprint=pose.footprint(anchor)
-                if preference.seat:
-                    possible=frozenset((anchor,))
-                elif wall_backed(pose):
-                    interactions=possible=pose.interactions(anchor)
-                    if not possible <= self.room.tiles:
-                        continue
-                elif preference.requires_wall:
-                    possible=frozenset(self.wall_faces.get(anchor,()))
-                else:
-                    interactions=pose.interactions(anchor)
-                    possible=interactions&self.room.tiles
-                    if preference.avoid_landings:
-                        possible-=self.floor.landings
+        mask = anchors_mask(self.bits, pose.offsets, self.unprotected_mask)
+        backed = wall_backed(pose)
+        supported_heads = 0
+        if backed:
+            mask &= anchors_mask(self.bits, pose.offsets, self.support[pose.back])
+        elif preference.requires_wall:
+            mask &= self.bits.encode(self.floor.wall_faces[self.room.id])
+        elif isinstance(pose, BedPose):
+            dx, dy = DIRECTIONS[pose.back]
+            head = ((x, y) for x, y in pose.offsets if (x+dx, y+dy) not in pose.offsets)
+            supported_heads = anchors_mask(self.bits, head, self.support[pose.back])
+
+        quiet = 1 / (1 + .3 * max(0, self.room.degree - 1)) if preference.quiet else 1.
+        for anchor in sorted(self.bits.decode(mask)):
+            x, y = anchor
+            perimeter = {(x+dx, y+dy) for dx, dy in pose.perimeter_offsets}
+            inside = perimeter & self.room.tiles
+            if backed:
+                if not pose.interactions(anchor) <= self.room.tiles:
+                    continue
+            elif not preference.requires_wall and not preference.seat:
+                possible = pose.interactions(anchor) & self.room.tiles if pose.back else inside
+                if preference.avoid_landings:
+                    possible = possible - self.floor.landings
                 if not possible:
                     continue
-                site = (RectSite.inspected(self.room.id,anchor,min(possible),pose,footprint,interactions)
-                        if kind in RECTANGULAR_SIZES else Site(self.room.id,anchor,min(possible)))
-                architectural=prod(v for _,v in rectangular_architecture(self.floor,kind,site))
-                openness=len(site.perimeter & self.room.tiles)/max(1,len(site.perimeter))
-                route=len(footprint & self.lane)/len(footprint)
-                base=log(architectural)+(.8*openness if preference.large else .2*openness)-.7*route
-                center=(anchor[0]+(pose.width-1)//2,anchor[1]+(pose.height-1)//2)
-                bit=1<<len(candidates)
-                candidates.append(Candidate(anchor,pose,footprint,center,base))
-                for point in footprint:
-                    occupies[point]=occupies.get(point,0)|bit
-        partition=Partition(candidates,occupies,(1<<len(candidates))-1)
-        partition.exclude(self.occupied | (self.faces if not preference.seat else set()))
-        self.partitions[key]=partition
+
+            footprint = pose.footprint(anchor)
+            openness = len(inside) / len(perimeter)
+            route = len(footprint & self.lane) / len(footprint)
+            weight = 1.
+            if preference.requires_wall:
+                length = max(len(run.tiles) for run in self.room.wall_runs
+                             if (not backed or run.side == pose.back) and footprint.issubset(run.tiles))
+                weight *= 1 + .25 * min(4, length - 1)
+            elif supported_heads & self.bits.bits[anchor]:
+                weight *= 2.
+            if preference.seat:
+                if anchor in self.lane or anchor in self.floor.approaches:
+                    weight *= .25
+            else:
+                weight *= 1 + .25 * (4 * openness - 1)
+            if preference.quiet:
+                weight *= quiet
+                if not perimeter.isdisjoint(self.lane):
+                    weight *= .7
+            base = log(weight) + (.8 if preference.large else .2) * openness - .7 * route
+            center = x + (pose.width-1)//2, y + (pose.height-1)//2
+            yield Candidate(anchor, pose, footprint, center, base)
+
+    def compile(self, kind: Kind, size: tuple[int, int]) -> Partition:
+        key = kind, size
+        if key in self.partitions:
+            return self.partitions[key]
+        candidates = [candidate for pose in poses_for(SizedOffering(0, kind, size))
+                      for candidate in self._candidates(kind, pose)]
+        occupies: dict[Position, int] = {}
+        for index, candidate in enumerate(candidates):
+            bit = 1 << index
+            for point in candidate.footprint:
+                occupies[point] = occupies.get(point, 0) | bit
+        partition = Partition(candidates, occupies, (1 << len(candidates)) - 1)
+        partition.exclude(self.occupied | (self.faces if not SPATIAL[kind].seat else set()))
+        self.partitions[key] = partition
         return partition
 
     def candidate_weight(self, kind: Kind, candidate: Candidate) -> float:

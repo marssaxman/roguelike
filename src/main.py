@@ -94,8 +94,10 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                         and bool(handler.engine.game_map.combat_effects or handler.engine.game_map.alarm_effects)
                     )
                     resting = isinstance(handler, input_handlers.RestingEventHandler)
+                    building = isinstance(handler, OpeningScreen) and handler.loading
                     cancelled_rest = False
-                    for event in tcod.event.wait(timeout=0.04 if animating_effects or resting else 0.3):
+                    timeout = 0.04 if animating_effects or resting else 0.3
+                    for event in tcod.event.wait(timeout=0 if building else timeout):
                         if cancelled_rest and isinstance(event, (tcod.event.KeyDown, tcod.event.MouseButtonDown)):
                             continue
                         if (
@@ -148,7 +150,9 @@ def main(*, seed: int | None = None, decoration_variant: int = 0, art_pack: ArtP
                         if not isinstance(handler, OpeningScreen):
                             event = context.convert_event(event)
                         handler = handler.handle_events(event)
-                    if isinstance(handler, input_handlers.RestingEventHandler):
+                    if building and isinstance(handler, OpeningScreen):
+                        handler = handler.advance()
+                    elif isinstance(handler, input_handlers.RestingEventHandler):
                         handler = handler.advance()
                         if isinstance(handler, input_handlers.GameOverEventHandler):
                             save_game(handler, save_filename)

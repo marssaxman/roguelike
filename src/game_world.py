@@ -1,5 +1,7 @@
+from collections.abc import Iterator
 from typing import Tuple
 from engine import Engine
+from game_map import GameMap
 from generation_seeds import GENERATOR_REVISION, GenerationSeeds, Stream
 import maze.create
 from maze.basemap import Position
@@ -38,13 +40,19 @@ class GameWorld:
             stories=tower_floors,
             rng=seeds.rng(Stream.GEOMETRY),
         )
-        self.tower = [generate_dungeon(
-            base_map = base_map,
-            engine=self.engine,
-            floor=floor,
-            seeds=seeds,
-            exterior_door=self.base_tower.exterior_door if floor == 1 else None,
-        ) for floor, base_map in enumerate(self.base_tower.levels, 1)]
+        self.tower: list[GameMap] = []
+
+    def populate(self, seeds: GenerationSeeds) -> Iterator[int]:
+        """Build one floor at a time, then place the tower-wide household."""
+        for number, base_map in enumerate(self.base_tower.levels, 1):
+            self.tower.append(generate_dungeon(
+                base_map=base_map,
+                engine=self.engine,
+                floor=number,
+                seeds=seeds,
+                exterior_door=self.base_tower.exterior_door if number == 1 else None,
+            ))
+            yield number
         populate_households(self.tower, seeds, self.household_profile)
         for number, floor in enumerate(self.tower, 1):
             security.populate_security(floor, number, seeds)

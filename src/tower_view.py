@@ -121,7 +121,8 @@ def _frame(
     scale = 0.94 * min(width / (right - left), height / (bottom - top))
     origin_x = (width - scale * (left + right)) / 2
     origin_y = (height - scale * (top + bottom)) / 2
-    return scale, origin_x, origin_y
+    # Leave NumPy here so each projected corner uses native float arithmetic.
+    return float(scale), float(origin_x), float(origin_y)
 
 
 def _draw_face(
@@ -236,6 +237,9 @@ def render_tower(
         above = floors[story + 1][0] if story + 1 < len(floors) else None
         for x, y in zip(*np.nonzero(grid)):
             x, y = int(x), int(y)
+            # The story above covers the roof and the two nearer tiles hide both faces.
+            if above is not None and above[x, y] and grid[x, y + 1] and grid[x + 1, y]:
+                continue
             tile = grid[x, y]
             mark = marks[x, y]
             rise: float = HEIGHT

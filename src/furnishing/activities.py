@@ -6,7 +6,6 @@ from typing import Generic, TypeVar
 
 from floor_analysis import SIDES
 from furnishing.circulation import endpoints
-from furnishing.connectivity import RoomBits
 from furnishing.model import FurnishingFloor, Kind, Placement
 from furnishing.geometry import nearby_steps, occupied_tiles
 from furnishing.use import UseAvailability, ordinary_availability
@@ -45,10 +44,11 @@ def room_affordances(floor: FurnishingFloor, room_id: int,
     occupied = {tile: p for p in local for tile in occupied_tiles(p.site)}
     required = endpoints(floor, room)
     clear = room.tiles - occupied.keys()
-    bits = RoomBits(clear)
+    bits = floor.room_bits[room_id]
+    mask = bits.all_mask & ~bits.encode(occupied.keys() & room.tiles)
     root = bits.bits.get(min(required), 0) if required else 0
-    component = bits.component(bits.all_mask, root)
-    reached = clear if component == bits.all_mask else bits.decode(component)
+    component = bits.component(mask, root)
+    reached = clear if component == mask else bits.decode(component)
     uses = {item.offering.id: ordinary_availability(floor, item, occupied, reached) for item in local}
     return collect_affordances(local, uses, reached)
 

@@ -13,7 +13,7 @@ from furnishing.geometry import Pose, RectSite, RejectedPose, RoomAccess, SizedO
 from furnishing.circulation import OrdinaryNetwork, endpoints, ordinary_network
 from furnishing.activities import ActivityDemand
 from furnishing.assessment import OrdinaryUse, RealizedActivities, assess_activities, room_uses
-from furnishing.inventory import InventoryDecision, InventorySettings, Layout, furnish_room, local_floor
+from furnishing.inventory import InventoryDecision, InventorySettings, Layout, furnish_room
 from tower_lab_scenarios import scenario
 from generation_seeds import GenerationSeeds, Stream
 from maze.basemap import BaseMap, Position, Tile
@@ -51,11 +51,6 @@ class Geometry:
     exterior: Position | None
     settings: Settings
     initial: tuple[Placement, ...] = ()
-
-    @property
-    def placement_floor(self) -> FurnishingFloor:
-        assert self.settings.room_id is not None
-        return local_floor(self.floor, self.settings.room_id)
 
     @property
     def bounds(self) -> tuple[int, int, int, int]:
@@ -196,7 +191,7 @@ class Playback:
         static: dict[Position, float] = {}
         influence: dict[Position, float] = {}
         if self.geometry:
-            floor = self.geometry.placement_floor
+            floor = self.geometry.floor
             rid = self.geometry.settings.room_id
             assert rid is not None
             room = floor.analysis.rooms[rid]

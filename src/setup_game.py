@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import traceback
+from collections.abc import Iterator
 from functools import lru_cache
 from typing import Optional
 
@@ -42,30 +43,48 @@ def _fit_menu_background(columns: int, rows: int) -> NDArray[np.uint8]:
 
 def new_game(*, seed: int | None = None, decoration_variant: int = 0, print_seed: bool = False,
              household_floor: int | None = None) -> Engine:
-    """Return a brand new game session as an Engine instance."""
+    """Run the same setup as the opening screen, without pausing for frames."""
+    engine, steps = start_game(seed=seed, decoration_variant=decoration_variant,
+                               print_seed=print_seed, household_floor=household_floor)
+    for _ in steps:
+        pass
+    return engine
+
+
+def start_game(*, seed: int | None, decoration_variant: int, print_seed: bool,
+               household_floor: int | None) -> tuple[Engine, Iterator[int]]:
+    """Create a session. Finish the setup steps before entering gameplay."""
     if household_floor is not None and not 1 <= household_floor <= TOWER_STORIES:
         raise ValueError(f"Choose a floor from 1 through {TOWER_STORIES}.")
     seeds = GenerationSeeds(choose_seed(seed), decoration_variant)
     player = copy.deepcopy(entity_factories.player)
 
     engine = Engine(player=player, rng=seeds.rng(Stream.SIMULATION))
+    seed_label = seeds.label()
+    engine.message_log.add_message(seed_label)
+    if print_seed:
+        print(seed_label)
+    return engine, _build_tower(engine, seeds, household_floor or 1)
+
+
+def _build_tower(engine: Engine, seeds: GenerationSeeds, starting_floor: int) -> Iterator[int]:
+    """Yield after the exterior is available and after each finished floor."""
     engine.game_world = GameWorld(
         engine=engine,
         seeds=seeds,
         tower_floors=TOWER_STORIES,
         map_shape=TOWER_SHAPE,
     )
-    engine.game_world.go_to_starting_level(household_floor or 1)
+    yield 0
+    yield from engine.game_world.populate(seeds)
+    engine.game_world.go_to_starting_level(starting_floor)
     engine.update_fov()
-    seed_label = seeds.label()
-    engine.message_log.add_message(seed_label)
-    if print_seed:
-        print(seed_label)
     engine.message_log.add_message(
         f"Bob: {BOB_WELCOME} ", color.welcome_text
     )
 
     # Give the player armor and a weapon to start out with.
+    player = engine.player
     leather_armor = copy.deepcopy(entity_factories.leather_armor)
     leather_armor.parent = player.inventory
     player.inventory.items.append(leather_armor)
@@ -75,8 +94,6 @@ def new_game(*, seed: int | None = None, decoration_variant: int = 0, print_seed
     dagger.parent = player.inventory
     player.inventory.items.append(dagger)
     player.equipment.toggle_equip(dagger, add_message=False)
-
-    return engine
 
 
 class MainMenu(input_handlers.BaseEventHandler):
@@ -150,9 +167,9 @@ class MainMenu(input_handlers.BaseEventHandler):
                 return input_handlers.PopupMessage(self, f"Failed to load save:\n{exc}")
 
         elif event.sym == tcod.event.KeySym.N:
-            engine = new_game(seed=self.seed, decoration_variant=self.decoration_variant,
-                              print_seed=True, household_floor=self.household_floor)
-            return OpeningScreen(engine, BOB_WELCOME, self, background_image)
+            engine, steps = start_game(seed=self.seed, decoration_variant=self.decoration_variant,
+                                       print_seed=True, household_floor=self.household_floor)
+            return OpeningScreen(engine, steps, BOB_WELCOME, self, background_image)
 
         elif event.sym == tcod.event.KeySym.H:
             return ControlsScreen(self)

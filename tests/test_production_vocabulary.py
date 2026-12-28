@@ -1,6 +1,8 @@
+from math import exp
 from unittest import TestCase
 
 from furnishing.assessment import assess_activities
+from furnishing.catalogue import RoomCatalogue
 from furnishing import Kind, Placement, Pose, RectSite, Site, SizedOffering
 from furnishing.geometry import BedPose, RejectedPose, RoomAccess, poses_for, sizes_for
 from furnishing.model import Rejection
@@ -59,7 +61,6 @@ class ProductionVocabularyTests(TestCase):
         self.assertEqual(state.ordinary_clear,state.ordinary_reached)
 
     def test_wall_support_and_bed_head_preference(self) -> None:
-        from furnishing.catalogue import rectangular_architecture
         floor = fixture(11,9)
         room = floor.analysis.rooms[1]
         state = RoomAccess(floor,room,())
@@ -69,12 +70,11 @@ class ProductionVocabularyTests(TestCase):
         self.assertIsInstance(unsupported,RejectedPose)
         assert isinstance(unsupported,RejectedPose)
         self.assertEqual(unsupported.reason,Rejection.NEEDS_WALL)
-        bed = BedPose(1,2,"north")
-        against = state.inspect(Kind.BED,(4,1),bed)
-        interior = state.inspect(Kind.BED,(4,4),bed)
-        assert isinstance(against,RectSite) and isinstance(interior,RectSite)
-        self.assertEqual(dict(rectangular_architecture(floor,Kind.BED,against))["head against wall"],2.)
-        self.assertEqual(dict(rectangular_architecture(floor,Kind.BED,interior))["head against wall"],1.)
+        # Compare opposite head directions on the very same footprint.
+        beds = RoomCatalogue(floor, room).compile(Kind.BED, (1, 2))
+        weights = {(c.anchor, c.pose.back): exp(c.base) for c in beds.candidates}
+        self.assertAlmostEqual(weights[(4, 1), "north"], 2 * weights[(4, 1), "south"])
+        self.assertEqual(weights[(4, 4), "north"], weights[(4, 4), "south"])
 
     def test_chair_reduces_comfortable_frontage(self) -> None:
         floor = fixture(11,9)

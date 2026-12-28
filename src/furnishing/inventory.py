@@ -103,10 +103,6 @@ class Layout:
     assemblies: tuple[FurnitureAssembly, ...] = ()
 
 
-def local_floor(floor: FurnishingFloor, room_id: int) -> FurnishingFloor:
-    return replace(floor, walkable=floor.analysis.rooms[room_id].tiles)
-
-
 def demand_weights(floor: FurnishingFloor, room_id: int, placed: Sequence[Placement],
                    settings: InventorySettings, acquisitions: Counter[OfferingKind],
                    dining_tables: frozenset[int]) -> tuple[list[OfferingDemand],float,int,int]:
@@ -159,7 +155,7 @@ def furnish_room(floor: FurnishingFloor, room_id: int, settings: InventorySettin
                  initial: Sequence[Placement] = (),
                  retain_decisions: bool = True) -> tuple[Layout, InventoryDecision]:
     """Generate a finished room. Observed draws describe its acquisition prefix."""
-    catalogue = RoomCatalogue(local_floor(floor, room_id), floor.analysis.rooms[room_id])
+    catalogue = RoomCatalogue(floor, floor.analysis.rooms[room_id])
     layout, terminal = acquire_room(catalogue, settings, observer=observer, checkpoint=checkpoint,
                                     initial=initial, retain_decisions=retain_decisions)
     if checkpoint:

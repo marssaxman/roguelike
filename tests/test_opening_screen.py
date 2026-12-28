@@ -49,26 +49,38 @@ class OpeningScreenTests(TestCase):
             assert isinstance(opening, opening_screen.OpeningScreen)
             engine = opening._engine
             choose.assert_called_once_with(32)
-            self.assertEqual(engine.game_world.seed, 42)
-            self.assertEqual(engine.game_world.decoration_variant, 3)
             terminal.assert_called_once_with("Tower seed 42")
             self.assertEqual(engine.message_log.messages[0].plain_text, terminal.call_args.args[0])
-            tower = engine.game_world.tower
             rng_state = deepcopy(engine.rng.bit_generator.state)
             renderer = Mock(spec=Renderer, output_size=(960, 512))
             renderer.upload_texture.side_effect = lambda pixels: Mock(width=pixels.shape[1], height=pixels.shape[0])
             tileset = Tileset(16, 16)
 
             opening.draw(renderer, tileset)
+            generate.assert_not_called()
+            renderer.copy.assert_called_once()
+            self.assertIs(opening.advance(), opening)
+            self.assertTrue(opening.loading)
+            self.assertEqual(engine.game_world.seed, 42)
+            self.assertEqual(engine.game_world.decoration_variant, 3)
+            tower = engine.game_world.tower
+            self.assertFalse(tower)
             opening.draw(renderer, tileset)
-            self.assertEqual(renderer.upload_texture.call_count, 1)
+            self.assertIs(opening.advance(), opening)
+            self.assertEqual(len(tower), 1)
+            opening.draw(renderer, tileset)
+            self.assertEqual(renderer.upload_texture.call_count, 2)
+            while opening.loading:
+                self.assertIs(opening.advance(), opening)
+            self.assertEqual(len(tower), maze.create.TOWER_STORIES)
+            opening.draw(renderer, tileset)
             renderer.output_size = (600, 800)
             opening.draw(renderer, tileset)
             self.assertEqual(generate.call_count, 1)
             self.assertEqual(render.call_count, 1)
             self.assertIs(render.call_args.args[0], engine.game_world.base_tower)
             self.assertIsNone(render.call_args.kwargs["background"])
-            self.assertEqual(renderer.upload_texture.call_count, 2)
+            self.assertEqual(renderer.upload_texture.call_count, 4)
 
             with patch.object(engine, "perform_player_action") as action:
                 self.assertIs(opening.handle_events(key(KeySym.PERIOD)), opening)
@@ -80,6 +92,21 @@ class OpeningScreenTests(TestCase):
             self.assertEqual(engine.game_world.current_floor, 1)
             self.assertEqual((engine.player.x, engine.player.y), tower[0].base_map.entry)
             self.assertEqual(engine.rng.bit_generator.state, rng_state)
+
+    def test_early_enter_waits_for_completion_and_escape_can_still_cancel(self) -> None:
+        menu = setup_game.MainMenu()
+        for cancel in (False, True):
+            engine = Mock()
+            opening = opening_screen.OpeningScreen(engine, iter((1, 2)), "Hey!", menu, setup_game.background_image)
+            self.assertIs(opening.handle_events(key(KeySym.RETURN)), opening)
+            self.assertIs(opening.advance(), opening)
+            if cancel:
+                self.assertIs(opening.handle_events(key(KeySym.ESCAPE)), menu)
+            else:
+                self.assertIs(opening.advance(), opening)
+                gameplay = opening.advance()
+                assert isinstance(gameplay, MainGameEventHandler)
+                self.assertIs(gameplay.engine, engine)
 
     def test_entrance_wall_sets_the_rotation_even_off_center(self) -> None:
         tiles = np.full((8, 12), Tile.VOID, dtype=object)

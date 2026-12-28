@@ -7,9 +7,8 @@ from functools import cached_property
 from itertools import product
 
 from furnishing.circulation import endpoints
-from furnishing.connectivity import RoomBits
 from floor_analysis import RoomAnalysis, SIDES
-from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Rejection, Site, _wall_faces
+from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Rejection, Site
 from furnishing.spatial import SPATIAL
 from maze.basemap import Position
 
@@ -195,21 +194,21 @@ class RoomAccess:
         self.tables = tuple((item.offering.id, interaction_tiles(item.site) - floor.landings)
                             for item in local if is_flexible_table(item.site))
         self.root = min(self.required) if self.required else None
-        self.bits = RoomBits(room.tiles)
-        self.free_mask = self.bits.encode(self.free)
+        self.bits = floor.room_bits[room.id]
+        self.free_mask = self.bits.all_mask & ~self.bits.encode(blockers & room.tiles)
         self.root_bit = self.bits.bits.get(self.root,0) if self.root is not None else 0
         reached_mask = self.bits.component(self.free_mask,self.root_bit)
         self.reached = self.free if reached_mask == self.free_mask else self.bits.decode(reached_mask)
         self.valid_mechanical = (self.root is not None and self.required.issubset(self.reached)
                                  and len(self.reached) == len(self.free))
         self.ordinary_clear = room.tiles - self.occupied.keys()
-        self.ordinary_mask = self.bits.encode(self.ordinary_clear)
+        self.ordinary_mask = self.bits.all_mask & ~self.bits.encode(self.occupied.keys() & room.tiles)
         self.ordinary_root = self.bits.bits[min(self.endpoints)] if self.endpoints else 0
         ordinary_component = self.bits.component(self.ordinary_mask, self.ordinary_root)
         self.ordinary_reached = (self.ordinary_clear if ordinary_component == self.ordinary_mask
                                  else self.bits.decode(ordinary_component))
         self.invalid_ordinary = (self.endpoints | self.ordinary_clear) - self.ordinary_reached
-        self.wall_faces = _wall_faces(room)
+        self.wall_faces = floor.wall_faces[room.id]
         self.support: dict[Pose, frozenset[Position]] = {}
 
     def supported_anchors(self, pose: Pose) -> frozenset[Position]:
