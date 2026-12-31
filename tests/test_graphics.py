@@ -28,18 +28,6 @@ class GraphicsTests(TestCase):
             with self.subTest(sheet=sheet.filename), Image.open(f"assets/{sheet.filename}") as source:
                 np.testing.assert_array_equal(load_atlas(sheet), np.asarray(source.convert("RGBA")))
 
-    def test_cool_wood_keeps_the_corresponding_board_pattern(self) -> None:
-        for original, cool in (
-            (FloorMaterial.WOOD_1, FloorMaterial.COOL_WOOD_1),
-            (FloorMaterial.WOOD_2, FloorMaterial.COOL_WOOD_2),
-            (FloorMaterial.WOOD_3, FloorMaterial.COOL_WOOD_3),
-            (FloorMaterial.WOOD_4, FloorMaterial.COOL_WOOD_4),
-        ):
-            with self.subTest(wood=original):
-                boards = BUNDLED.floor(original)
-                self.assertFalse(boards.swap_red_blue)
-                self.assertEqual(BUNDLED.floor(cool), replace(boards, swap_red_blue=True))
-
     def test_first_cells_match_the_bundled_art(self) -> None:
         for path, key, index, mirrored in (
             ("Characters/Player0.png", SpriteId.PLAYER, 0, True),

@@ -29,15 +29,10 @@ FLOORS = {
     F.WARM_STONE_2: Swatch("paving", .48, .62, .62, .19, "Putty"),
     F.WARM_STONE_3: Swatch("paving", .30, .53, .39, .39, "Pewter with oxblood joints"),
     F.WARM_STONE_4: Swatch("paving", .13, .71, .19, .32, "Claret charcoal"),
-    # Match the same grade of joinery in each pair, even when the pigments differ.
     F.WOOD_1:       Swatch("boards", .50, .77, .73, .38, "Peach maple"),
     F.WOOD_2:       Swatch("boards", .65, .98, .55, .76, "Amber varnish"),
     F.WOOD_3:       Swatch("boards", .16, .71, .42, .22, "Weathered oak"),
     F.WOOD_4:       Swatch("boards", .83, .91, .38, .87, "Cherry with indigo seams"),
-    F.COOL_WOOD_1:  Swatch("boards", .50, .17, .66, .44, "Periwinkle wash"),
-    F.COOL_WOOD_2:  Swatch("boards", .65, .03, .46, .83, "Cobalt enamel"),
-    F.COOL_WOOD_3:  Swatch("boards", .16, .30, .39, .23, "Slate-stained boards"),
-    F.COOL_WOOD_4:  Swatch("boards", .83, .15, .28, .79, "Indigo with oxblood seams"),
 }
 WALLS = {
     W.BRICK_1:      Swatch("masonry", .60, .06, .88, .63, "Ice blue ashlar"),

@@ -245,10 +245,6 @@ _FLOORS = {
     FloorMaterial.WOOD_2: _floor(385),
     FloorMaterial.WOOD_3: _floor(448),
     FloorMaterial.WOOD_4: _floor(511),
-    FloorMaterial.COOL_WOOD_1: _floor(322, swap_red_blue=True),
-    FloorMaterial.COOL_WOOD_2: _floor(385, swap_red_blue=True),
-    FloorMaterial.COOL_WOOD_3: _floor(448, swap_red_blue=True),
-    FloorMaterial.COOL_WOOD_4: _floor(511, swap_red_blue=True),
 }
 
 _WALLS = {
