@@ -82,6 +82,10 @@ class FloorMaterial(str, Enum):
     WOOD_2 = "wood-2"
     WOOD_3 = "wood-3"
     WOOD_4 = "wood-4"
+    COOL_WOOD_1 = "cool-wood-1"
+    COOL_WOOD_2 = "cool-wood-2"
+    COOL_WOOD_3 = "cool-wood-3"
+    COOL_WOOD_4 = "cool-wood-4"
 
 
 class WallMaterial(str, Enum):

@@ -216,20 +216,20 @@ _SPRITES = {
     SpriteId.ARMOR: Sprite((Frame(COOZ, ord("[")),)),
 }
 
-# Match the color keys applied by tcod to the bundled palette sheets.
-_FLOOR = Sheet("DawnLike/Objects/Floor.png", 21, 39, transparent_rgb=(211, 125, 44))
-_WALL = Sheet("DawnLike/Objects/Wall.png", 20, 51, transparent_rgb=(109, 170, 44))
+# Use the PNGs' palette transparency. Orange boards and green stripes are opaque.
+_FLOOR = Sheet("DawnLike/Objects/Floor.png", 21, 39)
+_WALL = Sheet("DawnLike/Objects/Wall.png", 20, 51)
 # Source-cell offsets indexed by the north/east/south/west neighbor mask.
 _FLOOR_OFFSETS = (5, 3, 25, 0, 45, 24, 42, 21, 27, 2, 26, 1, 44, 23, 43, 22)
 _WALL_OFFSETS = (21, 20, 1, 0, 20, 20, 40, 23, 1, 2, 1, 4, 42, 25, 44, 24)
 
 
-def _floor(cell: int, *, warm: bool = False) -> Material:
-    return Material(_FLOOR, cell, _FLOOR_OFFSETS, swap_red_blue=warm)
+def _floor(cell: int, *, swap_red_blue: bool = False) -> Material:
+    return Material(_FLOOR, cell, _FLOOR_OFFSETS, swap_red_blue=swap_red_blue)
 
 
-def _wall(cell: int, *, warm: bool = False) -> Material:
-    return Material(_WALL, cell, _WALL_OFFSETS, swap_red_blue=warm)
+def _wall(cell: int, *, swap_red_blue: bool = False) -> Material:
+    return Material(_WALL, cell, _WALL_OFFSETS, swap_red_blue=swap_red_blue)
 
 
 _FLOORS = {
@@ -237,14 +237,18 @@ _FLOORS = {
     FloorMaterial.STONE_2: _floor(126),
     FloorMaterial.STONE_3: _floor(189),
     FloorMaterial.STONE_4: _floor(252),
-    FloorMaterial.WARM_STONE_1: _floor(63, warm=True),
-    FloorMaterial.WARM_STONE_2: _floor(126, warm=True),
-    FloorMaterial.WARM_STONE_3: _floor(189, warm=True),
-    FloorMaterial.WARM_STONE_4: _floor(252, warm=True),
+    FloorMaterial.WARM_STONE_1: _floor(63, swap_red_blue=True),
+    FloorMaterial.WARM_STONE_2: _floor(126, swap_red_blue=True),
+    FloorMaterial.WARM_STONE_3: _floor(189, swap_red_blue=True),
+    FloorMaterial.WARM_STONE_4: _floor(252, swap_red_blue=True),
     FloorMaterial.WOOD_1: _floor(322),
     FloorMaterial.WOOD_2: _floor(385),
     FloorMaterial.WOOD_3: _floor(448),
     FloorMaterial.WOOD_4: _floor(511),
+    FloorMaterial.COOL_WOOD_1: _floor(322, swap_red_blue=True),
+    FloorMaterial.COOL_WOOD_2: _floor(385, swap_red_blue=True),
+    FloorMaterial.COOL_WOOD_3: _floor(448, swap_red_blue=True),
+    FloorMaterial.COOL_WOOD_4: _floor(511, swap_red_blue=True),
 }
 
 _WALLS = {
@@ -252,10 +256,10 @@ _WALLS = {
     WallMaterial.BRICK_2: _wall(120),
     WallMaterial.BRICK_3: _wall(180),
     WallMaterial.BRICK_4: _wall(240),
-    WallMaterial.WARM_BRICK_1: _wall(60, warm=True),
-    WallMaterial.WARM_BRICK_2: _wall(120, warm=True),
-    WallMaterial.WARM_BRICK_3: _wall(180, warm=True),
-    WallMaterial.WARM_BRICK_4: _wall(240, warm=True),
+    WallMaterial.WARM_BRICK_1: _wall(60, swap_red_blue=True),
+    WallMaterial.WARM_BRICK_2: _wall(120, swap_red_blue=True),
+    WallMaterial.WARM_BRICK_3: _wall(180, swap_red_blue=True),
+    WallMaterial.WARM_BRICK_4: _wall(240, swap_red_blue=True),
     WallMaterial.ROCK_1: _wall(307),
     WallMaterial.ROCK_2: _wall(367),
     WallMaterial.ROCK_3: _wall(427),

@@ -115,12 +115,12 @@ class SDLGame:
         self._reaction_marker = None
         self.ui = None
 
-    def _atlas(self, sheet: Sheet, warm: bool) -> Texture:
-        key = sheet, warm
+    def _atlas(self, sheet: Sheet, swap_red_blue: bool) -> Texture:
+        key = sheet, swap_red_blue
         texture = self._atlases.get(key)
         if texture is None:
             pixels = load_atlas(sheet)
-            if warm:
+            if swap_red_blue:
                 pixels = pixels[:, :, [2, 1, 0, 3]]
             texture = self.renderer.upload_texture(_scale_cells(pixels, sheet.cell_px, self._cell_px))
             texture.blend_mode = BlendMode.BLEND
@@ -130,7 +130,7 @@ class SDLGame:
 
     def _draw_source(
         self, frame: Frame, x: int, y: int, tint: tuple[int, int, int],
-        *, warm: bool = False, half: int | None = None,
+        *, swap_red_blue: bool = False, half: int | None = None,
         dest: tuple[int, int, int, int] | None = None, angle: float = 0,
     ) -> None:
         sheet = frame.sheet
@@ -149,7 +149,7 @@ class SDLGame:
             x += offset
         if width == 0:
             return
-        texture = self._atlas(sheet, warm)
+        texture = self._atlas(sheet, swap_red_blue)
         texture.color_mod = tint
         self.renderer.copy(
             texture, (source_x, row * size, width, size), dest or (x, y, width, size),
@@ -166,7 +166,7 @@ class SDLGame:
             material = self._pack.wall(tile.material)
         self._draw_source(
             material.frame(tile.neighbors), x, y, tint,
-            warm=material.swap_red_blue, half=half,
+            swap_red_blue=material.swap_red_blue, half=half,
         )
 
     def _draw_terrain(self, game_map: GameMap, layout: MapPresentation) -> None:
