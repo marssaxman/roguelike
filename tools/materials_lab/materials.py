@@ -68,11 +68,14 @@ WALLS = {
 Key = TypeVar("Key", F, W)
 
 
-def closest(target: Finish, options: dict[Key, Swatch]) -> Key:
-    """Stay in the requested family. Let a strong palette offset a modest finish gap."""
-    def distance(key: Key) -> float:
-        s = options[key]
-        return (2 * (s.quality - target.quality)**2 + (s.warmth - target.warmth)**2
-                + .8 * (s.light - target.light)**2 + .55 * (s.bold - target.bold)**2)
+def distance(s: Finish, target: Finish) -> float:
+    return (2 * (s.quality - target.quality)**2 + (s.warmth - target.warmth)**2
+            + .8 * (s.light - target.light)**2 + .55 * (s.bold - target.bold)**2)
 
-    return min((k for k, s in options.items() if s.family == target.family), key=distance)
+
+def closest(target: Finish, options: dict[Key, Swatch], *, current: Key | None = None,
+            adjacent: tuple[Key, ...] = (), bonus: float = 0.) -> Key:
+    """Break ties in favor of the current selection, then in catalog order."""
+    eligible = (k for k, s in options.items() if s.family == target.family)
+    return min(eligible, key=lambda k: (distance(options[k], target) - bonus * adjacent.count(k),
+                                        k != current))

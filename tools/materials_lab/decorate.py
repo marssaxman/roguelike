@@ -8,7 +8,8 @@ from floor_analysis import FloorAnalysis
 from furnishing.activities import ACTIVITIES, ActivityVector
 from furnishing.planning import Array
 from generation_seeds import GenerationSeeds, Stream
-from materials import Finish
+from map_painter import RoomStyle
+from materials import FLOORS, WALLS, Finish, closest
 from maze.create import TOWER_STORIES
 
 # Each column is a separate, additive pull per unit share of intended activity.
@@ -28,7 +29,9 @@ WEIGHT = {"passage": 1., "door": .24}
 ROUNDS = 4
 FORMALITY_STRENGTH = .43
 PALETTE_STRENGTH = 1.4
-CASTLE_SHARE = .36
+
+# Per matching open passage, in floor and wall order.
+BONUSES = {"A": (0., 0.), "B": (.08, 0.), "C": (.12, 0.), "D": (.08, .08)}
 
 
 @dataclass(frozen=True)
@@ -67,13 +70,6 @@ def local(seeds: GenerationSeeds, level: int, room: int, intended: ActivityVecto
                 rng.random(), rng.random(), rng.random() < .22)
 
 
-def castle(seeds: GenerationSeeds) -> tuple[float, ...]:
-    """One emphatic bias on each axis. Bob has a weakness for strong patterns."""
-    rng = seeds.rng(Stream.DECORATION, key=(2,))
-    return (float(rng.choice([.04, .96])), float(rng.choice([.16, .84])),
-            rng.uniform(.55, 1.), float(rng.choice([.10, .90])))
-
-
 def connections(analysis: FloorAnalysis, ids: tuple[int, ...]) -> Array:
     index = {r: i for i, r in enumerate(ids)}
     weights = np.zeros((len(ids), len(ids)))
@@ -107,10 +103,7 @@ def correlated(analysis: FloorAnalysis, draws: dict[int, Draw]) -> dict[int, tup
     return {r: (clamp(float(f[i])), tuple(palette[i].tolist())) for i, r in enumerate(ids)}
 
 
-def scheme(draw: Draw, f: float, palette: tuple[float, ...],
-           taste: tuple[float, ...] | None = None) -> Scheme:
-    if taste is not None:
-        palette = tuple(p + CASTLE_SHARE*(t-p) for p, t in zip(palette, taste))
+def scheme(draw: Draw, f: float, palette: tuple[float, ...]) -> Scheme:
     warmth, light, bold, joinery = palette
     # Family probabilities can lean strongly either way without excluding exceptions.
     boards = .49 + .60*(joinery-.5) + sum(v*PULL[a][1] for a, v in draw.mix.items())
@@ -124,3 +117,23 @@ def scheme(draw: Draw, f: float, palette: tuple[float, ...],
                    f, 1-warmth if draw.contrast else warmth, clamp(light-.09),
                    clamp(.10+.65*bold+.28*(f-.5)))
     return Scheme(f, palette, boards, lining, wall, floor)
+
+
+def refine(analysis: FloorAnalysis, targets: dict[int, Scheme], preferred: dict[int, RoomStyle],
+           floor_bonus: float, wall_bonus: float) -> dict[int, RoomStyle]:
+    """Visit each room once. Earlier rooms already have their final materials."""
+    styles = preferred.copy()
+    for r in sorted(styles):
+        neighbors = [styles[o.neighbor] for o in analysis.rooms[r].openings
+                     if o.kind == "passage" and o.neighbor is not None]
+        if not neighbors:
+            continue
+        floor, wall = styles[r].floor, styles[r].wall
+        if floor_bonus:
+            floor = closest(targets[r].floor, FLOORS, current=floor, bonus=floor_bonus,
+                            adjacent=tuple(s.floor for s in neighbors))
+        if wall_bonus:
+            wall = closest(targets[r].wall, WALLS, current=wall, bonus=wall_bonus,
+                           adjacent=tuple(s.wall for s in neighbors))
+        styles[r] = RoomStyle(floor, wall)
+    return styles
