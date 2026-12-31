@@ -1,5 +1,5 @@
 """Disposable base finishes experiment. Inputs are fixed before styling begins."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import log2
 
 import numpy as np
@@ -9,7 +9,7 @@ from furnishing.activities import ACTIVITIES, ActivityVector
 from furnishing.planning import Array
 from generation_seeds import GenerationSeeds, Stream
 from map_painter import RoomStyle
-from materials import FLOORS, WALLS, Finish, closest
+from materials import FLOORS, Finish, closest
 from maze.create import TOWER_STORIES
 
 # Each column is a separate, additive pull per unit share of intended activity.
@@ -30,8 +30,8 @@ ROUNDS = 4
 FORMALITY_STRENGTH = .43
 PALETTE_STRENGTH = 1.4
 
-# Per matching open passage, in floor and wall order.
-BONUSES = {"A": (0., 0.), "B": (.08, 0.), "C": (.12, 0.), "D": (.08, .08)}
+FLOOR_BONUS = .12
+FAMILY_STRENGTH = {"B": .45, "C": .90}
 
 
 @dataclass(frozen=True)
@@ -119,21 +119,35 @@ def scheme(draw: Draw, f: float, palette: tuple[float, ...]) -> Scheme:
     return Scheme(f, palette, boards, lining, wall, floor)
 
 
-def refine(analysis: FloorAnalysis, targets: dict[int, Scheme], preferred: dict[int, RoomStyle],
-           floor_bonus: float, wall_bonus: float) -> dict[int, RoomStyle]:
-    """Visit each room once. Earlier rooms already have their final materials."""
+def refine(condition: str, passages: dict[int, tuple[int, ...]], draws: dict[int, Draw],
+           targets: dict[int, Scheme], preferred: dict[int, RoomStyle],
+           ) -> tuple[dict[int, RoomStyle], dict[int, dict[str, float]]]:
+    """Change only this view's floors. Both passes see earlier rooms' updated choices."""
+    goals = {r: t.floor for r, t in targets.items()}
     styles = preferred.copy()
+    adjustments = {}
+    if condition in FAMILY_STRENGTH:
+        strength = FAMILY_STRENGTH[condition]
+        for r in sorted(goals):
+            neighbors = passages[r]
+            if not neighbors:
+                continue
+            pressure = sum(1 if goals[n].family == "boards" else -1 for n in neighbors) / len(neighbors)
+            p = targets[r].boards
+            adjusted = p + strength * min(p, 1-p) * pressure
+            family = "boards" if draws[r].boards_roll < adjusted else "paving"
+            goals[r] = replace(goals[r], family=family)
+            adjustments[r] = dict(pressure=pressure, probability=adjusted)
+
+        # Finish all family decisions before choosing any specific boards or paving.
+        for r, goal in goals.items():
+            styles[r] = RoomStyle(closest(goal, FLOORS), preferred[r].wall)
+
     for r in sorted(styles):
-        neighbors = [styles[o.neighbor] for o in analysis.rooms[r].openings
-                     if o.kind == "passage" and o.neighbor is not None]
-        if not neighbors:
+        adjacent = tuple(styles[n].floor for n in passages[r])
+        if not adjacent:
             continue
-        floor, wall = styles[r].floor, styles[r].wall
-        if floor_bonus:
-            floor = closest(targets[r].floor, FLOORS, current=floor, bonus=floor_bonus,
-                            adjacent=tuple(s.floor for s in neighbors))
-        if wall_bonus:
-            wall = closest(targets[r].wall, WALLS, current=wall, bonus=wall_bonus,
-                           adjacent=tuple(s.wall for s in neighbors))
-        styles[r] = RoomStyle(floor, wall)
-    return styles
+        floor = closest(goals[r], FLOORS, current=styles[r].floor, adjacent=adjacent,
+                        bonus=FLOOR_BONUS, inherit=condition == "D")
+        styles[r] = RoomStyle(floor, preferred[r].wall)
+    return styles, adjustments

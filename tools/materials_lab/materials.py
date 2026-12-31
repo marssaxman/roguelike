@@ -74,8 +74,8 @@ def distance(s: Finish, target: Finish) -> float:
 
 
 def closest(target: Finish, options: dict[Key, Swatch], *, current: Key | None = None,
-            adjacent: tuple[Key, ...] = (), bonus: float = 0.) -> Key:
+            adjacent: tuple[Key, ...] = (), bonus: float = 0., inherit: bool = False) -> Key:
     """Break ties in favor of the current selection, then in catalog order."""
-    eligible = (k for k, s in options.items() if s.family == target.family)
+    eligible = (k for k, s in options.items() if s.family == target.family or (inherit and k in adjacent))
     return min(eligible, key=lambda k: (distance(options[k], target) - bonus * adjacent.count(k),
                                         k != current))

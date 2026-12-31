@@ -71,6 +71,7 @@ td {min-width:42px}
 .finish small {display:block}
 #methods div {background:var(--bg); border-radius:6px; padding:8px}
 #methods small {display:block}
+#report .heading {position:sticky; top:-10px; padding:10px 0; background:var(--panel)}
 #legend {display:inline-block; width:86px; height:10px; background:linear-gradient(90deg,#385cbd,#a25992,#ffbb46)}
 #methods {display:grid; grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); gap:10px; margin:10px 0}
 #sheet {display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px}
@@ -150,13 +151,19 @@ summary {cursor:pointer; color:var(--gold)}
   <div class="row"><button autofocus data-close>Stay blind</button><button class="primary" id="unlock">Reveal methods</button></div>
 </dialog>
 <dialog id="report">
-  <div class="heading"><h2>Methods &amp; measurements</h2><button data-close>Close</button></div>
-  <p>All views start with the same neighborhood preferences and independent material choices.
-    In one pass by ascending room ID, each exact match through an open passage subtracts the listed bonus
-    from a candidate’s distance. Earlier changes count immediately. Doors give no bonus.
-    Each surface keeps its family and keeps its original choice on a tie.</p>
+  <div class="heading"><h2>Flooring continuity</h2>
+    <div class="row"><select id="scope" aria-label="Summary floors"></select><button data-close>Close</button></div>
+  </div>
+  <p>Every view starts with the same rooms, walls, preferences and independent flooring choices.</p>
   <div id="methods"></div>
-  <div class="row"><select id="scope" aria-label="Summary floors"></select><small>Rooms count equally. Each connection counts once.</small></div>
+  <p>B and C first adjust the chance of boards, then choose the closest material in the resulting family.
+    All four views make one material pass. Each exact match across an open passage reduces a candidate’s distance by
+    <span id="bonus"></span>. Doors give no bonus. Each pass visits rooms in ascending ID order and uses earlier changes immediately.</p>
+  <details><summary>How the family adjustment works</summary>
+    <p>Pressure is the number of neighbors with boards minus those with paving, divided by the total across open passages.
+      The adjusted probability is p + strength × min(p, 1 − p) × pressure. The original draw must fall below it for boards.
+      Rooms without open passages keep their independent choices.</p>
+  </details>
   <div id="metrics"></div>
 </dialog>
 <dialog id="contact">
@@ -170,7 +177,7 @@ summary {cursor:pointer; color:var(--gold)}
 const data = __GALLERY__;
 const $ = id => document.getElementById(id);
 const labels = ["01","02","03","04"];
-const methods = {A:"Baseline", B:"Moderate floors", C:"Strong floors", D:"Moderate floors & walls"};
+const methods = {A:"Fixed families", B:"Moderate family bias", C:"Strong family bias", D:"Neighbor inheritance"};
 const viewName = i => labels[i] + " · " + data.order[i] + " · " + methods[data.order[i]];
 const levels = data.levels;
 let level = levels[0], picks = [0,1], comparing = false, revealed = false, selected = null;
@@ -325,8 +332,8 @@ document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>{
   if (dialog) dialog.close(); else panel(null);
 });
 $("noteButton").onclick=()=>panel($("notes").hidden ? "notes" : null);
-const reviewKey = ["bob-interiors-exp2",data.seed,data.variant,...levels.map(l=>l.number)].join("-");
-let notes = {experiment:2,seed:data.seed,decoration_variant:data.variant,overall:"",
+const reviewKey = ["bob-interiors-exp3",data.seed,data.variant,...levels.map(l=>l.number)].join("-");
+let notes = {experiment:3,seed:data.seed,decoration_variant:data.variant,overall:"",
              floors:Object.fromEntries(levels.map(l=>[l.number,{favorite:"",notes:""}]))};
 try {
   const previous = localStorage.getItem(reviewKey);
@@ -407,16 +414,23 @@ function selectRoom(id,follow=false) {
   $("inspector").scrollTop=0;
 }
 const attributes = s => [s.quality,s.warmth,s.light,s.bold].map(fmt);
-function materialDetail(surface,view) {
-  const room=level.rooms[selected], original=room.preferred[surface], final=view.styles[selected][surface];
-  const peers=room.openings.filter(o=>o.kind==="passage" && view.styles[o.to][surface]===final);
-  const change=original===final ? "Unchanged" : "<b>Changed</b>";
-  const cost=view.costs[selected][surface].toFixed(4);
-  return `<div class="finish">
-    <div class="row"><strong>${surface==="floor"?"Floor":"Wall"}</strong>${change}<span>Cost +${cost}</span></div>
-    <div class="row"><div><small>Preferred · ${original}</small>Final · ${final}</div>
-      <img src="${data.samples[final].image}" alt="${final}" title="${data.samples[final].name}"></div>
-    <small>Matches via passage · ${peers.map(o=>"Room "+o.to).join(", ") || "None"}</small></div>`;
+const family = key=>data.samples[key].family;
+const precise = n=>`<span title="${n}">${n.toFixed(4)}</span>`;
+function floorSample(label,key) {
+  const sample=data.samples[key];
+  return `<div class="row"><div><strong>${label} · ${sample.family}</strong><small>${key}</small></div>
+    <img src="${sample.image}" alt="${key}" title="${sample.name}"></div>`;
+}
+function floorDetail(i) {
+  const room=level.rooms[selected], view=level.views[i], final=view.styles[selected].floor;
+  const peers=room.openings.filter(o=>o.kind==="passage" && view.styles[o.to].floor===final);
+  const adj=view.adjustments[selected];
+  const adjustment=adj ? `Pressure ${precise(adj.pressure)} · Adjusted p ${precise(adj.probability)}` :
+    data.strengths[data.order[i]] ? "No open passages" : "No probability adjustment";
+  return `<div class="finish"><b>${viewName(i)}</b><small>${adjustment}</small>
+    ${floorSample("Final",final)}
+    <small>Matches via passage · ${peers.map(o=>"Room "+o.to).join(", ") || "None"}</small>
+    <small>Distance change · ${precise(view.costs[selected])}</small></div>`;
 }
 function inspectRoom() {
   const box=$("inspection");
@@ -431,10 +445,9 @@ function inspectRoom() {
     Formality · Local ${fmt(d.formality)} → Final ${fmt(t.formality)}</p>
     <div class="row">`+room.openings.map(o=>
       `<button data-go="${o.to}" title="Preference weight ${o.weight}">${o.kind} → ${o.to}</button>`).join("")+"</div>";
-  for (const i of active) {
-    html+="<h3>"+viewName(i)+"</h3>";
-    for (const surface of ["floor","wall"]) html+=materialDetail(surface,level.views[i]);
-  }
+  html+=`<div class="finish">${floorSample("Original",room.preferred.floor)}
+    <small>p(boards) ${precise(t.boards)} · boards_roll ${precise(d.boards_roll)}</small></div>`;
+  html+=active.map(floorDetail).join("");
   const mix=Object.entries(d.mix).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
   html+="<details><summary>Shared room preferences</summary><h3>Intended activities</h3>"+
     table(["Activity","Share","Δ form.","Δ boards","Δ lining"],
@@ -443,15 +456,16 @@ function inspectRoom() {
     "<p>Preference weights · "+room.openings.map(o=>o.kind+" to "+o.to+" ×"+o.weight).join(" · ")+"</p>"+
     "<h3>Palette</h3>"+table(["","Warm","Light","Bold","Joinery"],
       [["Local",...d.palette.map(fmt)],["Final",...t.palette.map(fmt)]])+
-    `<p>Boards ${percent(t.boards)} · Lining ${percent(t.lining)}<br>Floor ${d.contrast?"contrasts with":"echoes"} wall temperature.</p></details>`;
+    `<p>Lining ${percent(t.lining)} · Wall ${room.preferred.wall}<br>Floor ${d.contrast?"contrasts with":"echoes"} wall temperature.</p></details>`;
   html+="<details><summary>Targets &amp; artwork ratings</summary>";
   for (const surface of ["floor","wall"]) {
     const goal=t[surface], rows=[["Goal",...attributes(goal)]];
-    for (const i of active) {
+    for (const i of surface==="wall" ? active.slice(0,1) : active) {
       const sample=data.samples[level.views[i].styles[selected][surface]];
-      rows.push([labels[i],...attributes(sample)]);
+      rows.push([surface==="wall" ? "All" : labels[i],...attributes(sample)]);
     }
-    html+="<h3>"+goal.family+"</h3>"+table(["","Finish","Warm","Light","Bold"],rows);
+    html+="<h3>"+(surface==="floor" ? "Floor" : "Wall · "+room.preferred.wall)+"</h3>"+
+      table(["","Finish","Warm","Light","Bold"],rows);
   }
   box.innerHTML=html+"</details>";
   box.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>selectRoom(b.dataset.go,true));
@@ -484,39 +498,61 @@ function metrics() {
   const rooms=[], edges=[];
   for (const l of floors) {
     for (const [id,room] of Object.entries(l.rooms)) {
-      rooms.push({l,id,preferred:room.preferred});
+      const keys=l.views.map(v=>v.styles[id].floor);
+      rooms.push({room,keys,wood:keys.map(k=>family(k)==="boards"),original:room.target.floor.family==="boards",
+                  costs:l.views.map(v=>v.costs[id])});
       for (const o of room.openings) if (+id<o.to) edges.push({l,id,to:o.to,kind:o.kind});
     }
   }
+  const baseline=data.order.indexOf("A");
   const heads=["Measure",...labels.map((n,i)=>n+" · "+data.order[i])];
   const row=(name,measure)=>[name,...labels.map((_,i)=>measure(i))];
-  const fraction=(xs,match)=>xs.length ? (100*xs.filter(match).length/xs.length).toFixed(1)+"%" : "—";
-  const changed=(r,i,k)=>r.l.views[i].styles[r.id][k]!==r.preferred[k];
-  const measures=[];
+  const rate=(count,total)=>total ? (100*count/total).toFixed(1)+"%" : "—";
+  const fraction=(xs,match)=>rate(xs.filter(match).length,xs.length);
+  const weightedWood=(i,weight)=>rate(sum(rooms.map(r=>r.wood[i] ? weight(r.room) : 0)),
+                                     sum(rooms.map(r=>weight(r.room))));
+  const matches=[];
   for (const kind of ["passage","door"]) {
     const group=edges.filter(e=>e.kind===kind);
     const prefix=(kind==="door"?"Doors":"Open passages")+" ("+group.length+") · ";
-    for (const k of ["floor","wall"]) {
-      measures.push(row(prefix+"same "+k,i=>fraction(group,({l,id,to})=>{
-        const styles=l.views[i].styles;
-        return styles[id][k]===styles[to][k];
+    for (const exact of [true,false]) {
+      matches.push(row(prefix+(exact?"same material":"same family"),i=>fraction(group,({l,id,to})=>{
+        const s=l.views[i].styles, a=s[id].floor, b=s[to].floor;
+        return exact ? a===b : family(a)===family(b);
       })));
     }
   }
-  measures.push(row("Rooms with either surface changed",i=>
-    fraction(rooms,r=>changed(r,i,"floor") || changed(r,i,"wall"))));
-  for (const k of ["floor","wall"]) {
-    measures.push(row("Rooms with changed "+k,i=>fraction(rooms,r=>changed(r,i,k))),
-      row("Mean extra "+k+" distance",i=>mean(rooms.map(({l,id})=>l.views[i].costs[id][k])).toFixed(4)),
-      row("Distinct "+k+" materials",i=>new Set(rooms.map(({l,id})=>l.views[i].styles[id][k])).size));
-  }
   const sizes=labels.map((_,i)=>floors.flatMap(l=>regionSizes(l,i)));
-  measures.push(row("Floor regions including single rooms",i=>sizes[i].length),
+  const materials=[
+    ...matches,
+    row("Distinct flooring materials",i=>new Set(rooms.map(r=>r.keys[i])).size),
+    row("Floor regions including single rooms",i=>sizes[i].length),
     row("Largest region in rooms",i=>Math.max(...sizes[i])),
-    row("Rooms in regions of 3 or more",i=>(100*sum(sizes[i].filter(n=>n>=3))/rooms.length).toFixed(1)+"%"));
-  $("metrics").innerHTML=table(heads,measures)+
-    `<p>Changes and extra distances cover all ${rooms.length} rooms relative to the independent choices, before bonuses.
-    A region connects rooms with identical flooring through open passages on one floor. A dash means no such connections.</p>`;
+    row("Rooms in regions of 3 or more",i=>rate(sum(sizes[i].filter(n=>n>=3)),rooms.length)),
+    row("Floor differs from original choice",i=>fraction(rooms,r=>r.keys[i]!==r.room.preferred.floor)),
+    row("Floor differs from A",i=>fraction(rooms,r=>r.keys[i]!==r.keys[baseline])),
+    row("Mean change in material distance",i=>mean(rooms.map(r=>r.costs[i])).toFixed(4))
+  ];
+  const preference=(r,wood)=>wood ? r.room.target.boards : 1-r.room.target.boards;
+  const originalMean=mean(rooms.map(r=>preference(r,r.original)));
+  const finalMean=labels.map((_,i)=>mean(rooms.map(r=>preference(r,r.wood[i]))));
+  const families=[
+    row("Rooms with boards",i=>fraction(rooms,r=>r.wood[i])),
+    row("Room area with boards",i=>weightedWood(i,room=>room.tiles.length)),
+    row("Boards → paving · rooms",i=>rooms.filter(r=>r.original && !r.wood[i]).length),
+    row("Paving → boards · rooms",i=>rooms.filter(r=>!r.original && r.wood[i]).length),
+    row("Mean original probability of final family",i=>finalMean[i].toFixed(4)),
+    row("Mean probability lost",i=>(originalMean-finalMean[i]).toFixed(4))
+  ];
+  const activities=Object.keys(data.pull).map(a=>row(a,i=>weightedWood(i,room=>room.draw.mix[a])));
+  $("metrics").innerHTML=`<h3>Materials · ${rooms.length} rooms</h3>`+table(heads,materials)+
+    `<p>Each opening counts once. Regions connect identical floors through open passages on the same story.
+    Distance change uses the original independent material as reference and excludes the bonus.</p>
+    <h3>Flooring families</h3>`+table(heads,families)+
+    `<p>Family changes start from the original independent decisions. Each room contributes its original p for boards
+    or 1 − p for paving. Mean loss is the original mean (${originalMean.toFixed(4)}) minus the final mean across all rooms.</p>
+    <h3>Boards by intended activity</h3>`+table(["Activity",...heads.slice(1)],activities)+
+    "<p>Each room is weighted by the activity’s share of its intentions. A dash indicates no observations.</p>";
 }
 $("scope").add(new Option("All floors",""));
 for (const l of levels) $("scope").add(new Option("Floor "+l.number,l.number));
@@ -546,9 +582,12 @@ $("unlock").onclick=()=>{
   revealed=true;
   $("reveal").hidden=$("hint").hidden=true;
   $("tools").hidden=false;
+  $("bonus").textContent=fmt(data.bonus);
   $("methods").innerHTML=data.order.map((key,i)=>{
-    const [floor,wall]=data.bonuses[key];
-    return `<div><b>${viewName(i)}</b><small>Floor ${fmt(floor)} · Wall ${fmt(wall)}</small></div>`;
+    const description=key==="A" ? "Keep the original family throughout." :
+      key==="D" ? "Allow any exact floor across an open passage, even from the other family, without a penalty." :
+      "Apply pressure at strength "+fmt(data.strengths[key])+", then fix the family.";
+    return `<div><b>${viewName(i)}</b><small>${description}</small></div>`;
   }).join("");
   panel("inspector");
   $("summary").click();

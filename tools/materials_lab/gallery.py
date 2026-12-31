@@ -1,4 +1,4 @@
-"""Build the blind architectural continuity gallery from the project root."""
+"""Build the blind flooring family gallery from the project root."""
 import argparse
 from dataclasses import asdict
 import json
@@ -20,7 +20,7 @@ from maze.create import TOWER_BOX_SIZE, TOWER_SHAPE, TOWER_STORIES, tower
 from maze.towermap import TowerMap
 
 import art
-from decorate import BONUSES, PULL, WEIGHT, correlated, local, refine, scheme
+from decorate import FAMILY_STRENGTH, FLOOR_BONUS, PULL, WEIGHT, correlated, local, refine, scheme
 from materials import FLOORS, WALLS, Swatch, closest, distance
 
 
@@ -46,19 +46,19 @@ def floor_case(building: TowerMap, seeds: GenerationSeeds, number: int, order: l
     spatial = correlated(analysis, draws)
     targets = {r: scheme(d, *spatial[r]) for r, d in draws.items()}
     preferred = {r: RoomStyle(closest(t.floor, FLOORS), closest(t.wall, WALLS)) for r, t in targets.items()}
+    passages = {r: tuple(o.neighbor for o in room.openings if o.kind == "passage" and o.neighbor is not None)
+                for r, room in analysis.rooms.items()}
     for r in rooms:
         rooms[r].update(target=asdict(targets[r]), preferred=asdict(preferred[r]))
 
     views = []
     for condition in order:
-        styles = refine(analysis, targets, preferred, *BONUSES[condition])
-        costs = {}
-        for r, final in styles.items():
-            t, p = targets[r], preferred[r]
-            costs[r] = dict(floor=distance(FLOORS[final.floor], t.floor) - distance(FLOORS[p.floor], t.floor),
-                            wall=distance(WALLS[final.wall], t.wall) - distance(WALLS[p.wall], t.wall))
+        styles, adjustments = refine(condition, passages, draws, targets, preferred)
+        costs = {r: distance(FLOORS[s.floor], targets[r].floor) - distance(FLOORS[preferred[r].floor], targets[r].floor)
+                 for r, s in styles.items()}
         image = art.paint(level, styles, exterior)
-        views.append(dict(image=art.png(image), styles={r: asdict(s) for r, s in styles.items()}, costs=costs))
+        views.append(dict(image=art.png(image), styles={r: asdict(s) for r, s in styles.items()},
+                          adjustments=adjustments, costs=costs))
 
     return dict(number=number, rooms=rooms, views=views, bounds=image.getbbox(), size=image.size,
                 furniture=art.png(art.furniture(level, frames)))
@@ -66,11 +66,12 @@ def floor_case(building: TowerMap, seeds: GenerationSeeds, number: int, order: l
 
 def gallery(seeds: GenerationSeeds, floors: list[int]) -> dict[str, Any]:
     building = tower(TOWER_SHAPE, TOWER_STORIES, TOWER_BOX_SIZE, seeds.rng(Stream.GEOMETRY))
-    order = seeds.rng(Stream.DECORATION, key=(3, 2)).permutation(list(BONUSES)).tolist()
+    order = seeds.rng(Stream.DECORATION, key=(3, 3)).permutation(list("ABCD")).tolist()
     swatches: list[tuple[FloorMaterial | WallMaterial, Swatch]] = [*FLOORS.items(), *WALLS.items()]
     samples = {k: dict(**asdict(s), image=art.png(art.sample(k)), swap=art.material_for(k).swap_red_blue)
                for k, s in swatches}
-    return dict(seed=seeds.seed, variant=seeds.decoration_variant, order=order, bonuses=BONUSES,
+    return dict(seed=seeds.seed, variant=seeds.decoration_variant, order=order,
+                strengths=FAMILY_STRENGTH, bonus=FLOOR_BONUS,
                 pull=PULL, pitch=art.PITCH, samples=samples, walls=list(WALLS), floors=list(FLOORS),
                 levels=[floor_case(building, seeds, n, order) for n in floors])
 
@@ -86,7 +87,7 @@ def main() -> None:
         parser.error("Choose each floor only once.")
     seeds = GenerationSeeds(args.seed, args.decoration_variant)
     levels = "-".join(map(str, args.floors))
-    path = args.output or Path(f"/tmp/bob-continuity-{seeds.seed}-v{seeds.decoration_variant}-{levels}.html")
+    path = args.output or Path(f"/tmp/bob-family-continuity-{seeds.seed}-v{seeds.decoration_variant}-{levels}.html")
     data = gallery(seeds, args.floors)
     template = Path(__file__).with_name("review.html").read_text(encoding="utf-8")
     path.write_text(template.replace("__GALLERY__", json.dumps(data, separators=(",", ":"))), encoding="utf-8")
