@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room prestige · Tower of Bob</title>
+<style>
+:root{--ink:#1b3036;--quiet:#53686a;--line:#dbe2df;--paper:#fffefa;--teal:#096d67;--pale:#e5f2ee;--rust:#ae5228;--wall:#303d43}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0 auto;max-width:1890px;background:#f1f3ef;color:var(--ink);font:14px/1.4 Lato,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;padding:0 clamp(14px,2.2vw,42px) 32px}
+h1,h2,h3,p{margin:0}
+h1{font:normal 31px/1.1 Georgia,"Liberation Serif",serif;letter-spacing:-.7px}
+h2{font-size:17px;line-height:1.25}
+h3,.brand small{font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:var(--quiet);font-weight:800}
+small,.hint{font-size:12px;color:var(--quiet)}
+button,select,.button{padding:7px 11px;font:inherit;font-weight:650;border:1px solid #cbd5d2;background:var(--paper);color:var(--ink);border-radius:7px;cursor:pointer;text-decoration:none}
+button:hover,select:hover,.button:hover{border-color:var(--teal);color:var(--teal)}
+button[aria-pressed=true]{color:white;background:var(--teal);border-color:var(--teal)}
+:focus-visible{outline:3px solid #db9333;outline-offset:2px}
+.row,header,.key,.brand,.tools,.foot,.caption{display:flex;align-items:center;gap:10px}
+.row,header,.foot,.caption{justify-content:space-between}
+header{padding:17px 0 19px;flex-wrap:wrap}
+.brand{gap:13px}
+.brand small{color:var(--teal);letter-spacing:2px}
+.tools,.key,.foot{flex-wrap:wrap}
+.tools svg,.button svg{vertical-align:middle;margin-right:5px}
+#seed{min-width:88px;margin-left:7px;font-weight:800}
+main{display:grid;grid-template-columns:minmax(0,1fr) 254px;gap:18px;align-items:start}
+main.wide{grid-template-columns:minmax(0,1fr)}
+section,aside,article{border:1px solid var(--line);background:var(--paper);border-radius:12px}
+#atlas{padding:16px 18px 13px}
+#toolbar{padding-bottom:14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#legend{display:flex;align-items:center;justify-content:flex-end;gap:6px 13px;flex-wrap:wrap;font-size:12px}
+#legend .ramp{width:clamp(200px,18vw,310px);height:9px;border-radius:3px}
+#legend .ticks{display:flex;justify-content:space-between;margin-top:2px;color:var(--quiet);font-size:11px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
+#overview{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px 14px;padding:12px 0}
+.story{background:none;display:block;min-width:0;padding:4px;border:1px solid transparent;text-align:left;line-height:1.2}
+.story:hover{background:var(--pale)}
+.caption{font-weight:800;margin-bottom:9px}
+.caption span:last-child{font-size:13px;font-weight:500;color:var(--quiet)}
+.map{display:block;width:100%;aspect-ratio:1;user-select:none}
+.story .map{max-height:clamp(142px,50vh - 150px,320px)}
+.foot{padding-top:12px;border-top:1px solid var(--line);color:var(--quiet);font-size:12px}
+.key{column-gap:15px;row-gap:4px;font-size:12px;color:var(--quiet)}
+.key span{white-space:nowrap}
+.symbol{width:21px;height:13px;display:inline-block;vertical-align:-2px;background:var(--wall);margin-right:5px;border-radius:2px}
+.symbol svg{width:100%;height:100%}
+aside{padding:17px 17px 14px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.plain{background:none;color:var(--teal);border:0;padding:2px}
+.plain:hover{text-decoration:underline}
+#sliders h3,#inspection h3{margin:14px 0 9px;border-top:1px solid var(--line);padding-top:13px}
+#sliders label{display:block;font-size:13px;margin:9px 0}
+output{color:var(--teal);font-weight:800}
+input[type=range]{width:100%;margin:3px 0 0;display:block;appearance:none;height:14px;cursor:pointer;background:linear-gradient(to right,var(--teal) var(--fill),#dfe6e2 var(--fill)) center/100% 4px no-repeat}
+input[type=range]::-moz-range-thumb{height:12px;width:12px;border:1px solid var(--teal);background:var(--paper);box-shadow:inset 0 0 0 3px var(--teal)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:13px;height:13px;background:var(--teal);border-radius:50%}
+aside p{margin-top:14px}
+#storybar{padding:13px 0;flex-wrap:wrap}
+#storybar button,#storybar select{padding:4px 9px}
+#storybar label{cursor:pointer}
+input[type=checkbox]{accent-color:var(--teal);vertical-align:-1px}
+#detail{display:grid;grid-template-columns:minmax(0,1fr) 247px;gap:17px;padding-bottom:14px}
+#plans{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:10px;align-self:start}
+.plan{min-width:0;min-height:clamp(340px,100vh - 300px,530px);text-align:center;background:#f2f5f2;border-radius:6px;padding:9px;display:flex;flex-direction:column}
+.plan .map{max-height:clamp(364px,100vh - 315px,780px);margin:auto;touch-action:none}
+.plan .room{cursor:pointer}
+.plan .room:hover,.plan .room:focus-visible{stroke:white;stroke-width:2;vector-effect:non-scaling-stroke;outline:none}
+#inspection{border-left:1px solid var(--line);padding-left:16px;font-size:13px}
+#inspection h3{margin:10px 0 6px;padding-top:10px}
+#inspection .row{gap:4px;margin-bottom:3px}
+#inspection strong{color:var(--teal);font-size:19px}
+#inspection select{padding:3px 6px;font-size:15px}
+.mix{display:flex;height:7px;border-radius:2px;overflow:hidden;margin-bottom:5px}
+.mixlist{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 8px;font-size:12px}
+.sum{padding-top:5px;border-top:1px solid var(--line)}
+.plus{color:var(--teal)}.minus{color:var(--rust)}
+.link{display:flex;align-items:center;gap:6px;width:100%;padding:4px 6px;margin-top:4px;font-size:12px;border-left:4px solid #0c8887}
+.link.door{border-left-color:#da8d26;border-left-style:dashed}
+.link b{margin-left:auto}
+#stats{margin-top:22px;scroll-margin-top:15px}
+.charts,.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+article{padding:15px;min-width:0;overflow:auto}
+article h2{font-size:16px;margin-bottom:4px}
+article p{margin-top:6px}
+article svg{display:block;width:100%;font:11px Lato,sans-serif;color:var(--quiet)}
+article .key{margin-top:6px;column-gap:12px}
+.metrics{grid-template-columns:minmax(0,1.65fr) minmax(270px,1fr)}
+table{border-collapse:collapse;width:100%;font-size:13px;text-align:right;white-space:nowrap}
+th,td{padding:7px 4px;border-bottom:1px solid #e7ebe9}
+th{font-size:12px;color:var(--quiet)}
+td:first-child,th:first-child{text-align:left}
+tr:last-child td{border:0}
+tbody tr:hover{background:var(--pale)}
+#mixStats{margin-top:19px}
+#mixStats .row{font-size:13px;margin-top:4px}
+.bar{flex:1;height:5px;background:#edf0ec}
+.bar i{display:block;height:100%;background:var(--teal)}
+#mixStats span{width:85px}
+@media(max-width:1220px){
+ main{grid-template-columns:minmax(0,1fr) 228px;gap:12px}
+ #overview{gap:9px 5px}#atlas,article,aside{padding:12px}
+ #detail{grid-template-columns:minmax(0,1fr) 218px;gap:9px}
+ #inspection{padding-left:10px}.tools{gap:6px}
+}
+@media(max-width:1050px){
+ main{display:flex;flex-direction:column}main>div,aside{width:100%}
+ aside{order:-1;position:static;max-height:none}
+ #sliders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 20px}
+ #sliders h3{display:none}aside p{margin-top:4px}
+}
+@media(max-width:810px){
+ #overview{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .charts,.metrics,#detail{grid-template-columns:minmax(0,1fr)}
+ #inspection{padding:8px 0 0;border:0}#sliders{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .charts svg{max-height:220px}
+}
+@media(max-width:530px){
+ #overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #sliders{display:block}.plan{padding:3px}.caption{gap:1px;flex-wrap:wrap}
+ header{padding:12px 0}.tools{font-size:13px}
+}
+</style>
+<header id="top">
+  <div class="brand">
+    <svg width="46" height="52" viewBox="0 0 46 52" aria-hidden="true">
+      <path fill="#153c46" d="M0 34 23 22 46 34 46 39 23 51 0 39Z"/>
+      <path fill="#16887e" stroke="#f1f3ef" stroke-width="2" d="M4 22 23 12 42 22 42 28 23 38 4 28Z"/>
+      <path fill="#e7ba5b" stroke="#f1f3ef" stroke-width="2" d="M10 9 23 2 36 9 36 16 23 23 10 16Z"/>
+    </svg>
+    <div><small>Tower of Bob</small><h1>Room prestige</h1></div>
+  </div>
+  <div class="tools">
+    <label>Tower seed<select id="seed"></select></label>
+    <a href="#stats" class="button">Statistics ↓</a>
+    <button id="toggle" aria-controls="controls" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 4h4m3 0h7M1 12h7m3 0h4"/><circle cx="6" cy="4" r="2"/><circle cx="10" cy="12" r="2"/></svg>Parameters</button>
+  </div>
+</header>
+<main>
+<div>
+<section id="atlas">
+  <div id="toolbar" class="row">
+    <div class="tools">
+      <select id="mode" aria-label="Map layer"></select>
+      <button id="compare" aria-pressed="false" title="Compare a story before and after neighborhood influence"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="2" width="14" height="12" rx="1"/><path d="M8 2v12"/></svg>Local vs final</button>
+    </div>
+    <div id="legend"></div>
+  </div>
+  <div id="overview"></div>
+  <div id="storybar" class="row" hidden>
+    <div class="tools"><button id="back">← All stories</button><select id="story" aria-label="Story"></select></div>
+    <div class="tools"><label><input id="numbers" type="checkbox"> Values</label>
+      <button id="minus" aria-label="Zoom out">−</button><button id="fit" title="Reset zoom and pan">Fit</button><button id="plus" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+  <div id="detail" hidden><div id="plans"></div><div id="inspection"></div></div>
+  <div class="foot"><div class="key" id="symbols"></div><span id="tip"></span></div>
+</section>
+<div id="stats">
+  <div class="row"><h2 id="title"></h2><a class="button" href="#top">Maps ↑</a></div>
+  <div class="charts">
+    <article><h2>Prestige by story</h2><div id="byStory"></div></article>
+    <article><h2 id="allTitle"></h2><div id="aggregate"></div></article>
+    <article><h2>Room distribution</h2><div id="histogram"></div></article>
+  </div>
+  <div class="metrics">
+    <article><h2>Story statistics</h2><div id="table"></div><p class="hint">Area weights each room by tile count. SD, min and max use final prestige.</p></article>
+    <article><h2>Neighborhood differences</h2><div id="neighbors"></div><div id="mixStats"></div></article>
+  </div>
+</div>
+</div>
+<aside id="controls">
+  <div class="row"><h2>Parameters</h2><button class="plain" id="reset" title="Reset all parameters to defaults">↺ Reset</button></div>
+  <div id="sliders"></div>
+  <p class="hint">Open passages have weight 1. Settings apply to every tower with rooms, activities and random draws held fixed.</p>
+</aside>
+</main>
+<script>
+"use strict";
+const data = __DATA__;
+const $ = id => document.getElementById(id);
+const {towers, activities, defaults} = data;
+const settings = {...defaults};
+const clamp = x => Math.min(1, Math.max(0, x));
+const sum = xs => xs.reduce((a,b) => a+b, 0);
+const mean = xs => xs.length ? sum(xs)/xs.length : NaN;
+const fmt = x => Number.isFinite(x) ? x.toFixed(3) : '—';
+const signed = x => (x>=.0005?'+':x<=-.0005?'−':'')+fmt(Math.abs(x));
+const percent = x => (100*x).toFixed(1)+'%';
+const cap = s => s[0].toUpperCase()+s.slice(1);
+const storyName = f => 'Story '+String(f.number).padStart(2,'0');
+const option = (v,t) => `<option value="${v}">${t}</option>`;
+let tower=towers[0], floor=null, selected=null, compare=false;
+
+// Each edge appears once in measurements and in both rooms' neighbor lists.
+for (const t of towers) {
+  t.rooms=t.stories.flatMap(f=>f.rooms);
+  for (const f of t.stories) {
+    f.byId=new Map(f.rooms.map(r=>[r.id,r]));
+    for (const r of f.rooms) {
+      r.links=[];
+      r.activityName=Object.keys(activities).reduce((a,b)=>r.mix[a]>=r.mix[b]?a:b);
+    }
+    for (const {a,b,kind} of f.edges) {
+      f.byId.get(a).links.push({room:f.byId.get(b),kind});
+      f.byId.get(b).links.push({room:f.byId.get(a),kind});
+    }
+  }
+}
+
+function calculate(f) {
+  const p=settings, rooms=f.rooms;
+  for (const r of rooms) {
+    r.terms={base:p.base, activity:p.activity*r.activity, area:p.area*r.size,
+             exposure:p.exposure*r.traffic, height:p.height*f.height, chance:p.chance*r.normal};
+    r.raw=sum(Object.values(r.terms));
+    r.final=r.local=clamp(r.raw);
+  }
+  // A synchronous round always starts with one unit of the original local value.
+  for (let i=0; i<p.rounds; ++i) {
+    for (const r of rooms) {
+      let total=r.local, weight=1;
+      for (const {room,kind} of r.links) {
+        const w=p.strength*(kind==='door'?p.door:1);
+        total+=w*room.final;
+        weight+=w;
+      }
+      r.next=total/weight;
+    }
+    for (const r of rooms) r.final=r.next;
+  }
+  for (const r of rooms) {
+    r.final=clamp(r.final);
+    r.change=r.final-r.local;
+  }
+  const values=rooms.map(r=>r.final);
+  f.local=mean(rooms.map(r=>r.local));
+  f.final=mean(values);
+  f.area=sum(rooms.map(r=>r.final*r.area))/sum(rooms.map(r=>r.area));
+  f.sd=Math.sqrt(mean(values.map(x=>(x-f.final)**2)));
+  f.min=Math.min(...values);
+  f.max=Math.max(...values);
+}
+
+const parameters = {
+  base:['Base prestige',1], activity:['Activity multiplier',3], area:['Area multiplier',4],
+  exposure:['Exposure multiplier',4], height:['Height, bottom to top',.8], chance:['Random SD',.6],
+  strength:['Influence strength',2.5], door:['Door weight',1], rounds:['Relaxation rounds',16]
+};
+for (const [k,[label,max]] of Object.entries(parameters)) {
+  if (k==='base'||k==='strength') $('sliders').insertAdjacentHTML('beforeend',
+    `<h3>${k==='base'?'Local prestige':'Neighborhood'}</h3>`);
+  const step=k==='rounds' ? 1 : max>=3 ? .05 : .01;
+  $('sliders').insertAdjacentHTML('beforeend',`<label><span class="row">${label}<output id="out-${k}" for="${k}"></output></span>
+    <input id="${k}" type="range" min="0" max="${max}" step="${step}"></label>`);
+}
+function readout(k) {
+  const el=$(k), v=settings[k];
+  el.value=v;
+  el.style.setProperty('--fill',100*v/el.max+'%');
+  $('out-'+k).value=k==='rounds'?v:v.toFixed(2)+(['activity','area','exposure'].includes(k)?'×':'');
+}
+function recompute() {
+  for (const t of towers) for (const f of t.stories) calculate(f);
+  paint();
+  statistics();
+}
+$('sliders').oninput=e=>{
+  const key=e.target.id;
+  settings[key]=e.target.valueAsNumber;
+  readout(key);
+  recompute();
+};
+$('reset').onclick=()=>{
+  Object.assign(settings,defaults);
+  Object.keys(settings).forEach(readout);
+  recompute();
+};
+$('toggle').onclick=()=>{
+  const hide=!$('controls').hidden;
+  $('controls').hidden=hide;
+  $('toggle').setAttribute('aria-pressed',!hide);
+  document.querySelector('main').classList.toggle('wide',hide);
+};
+
+const layers={
+  final:'Final prestige',local:'Local prestige',change:'Neighborhood change',
+  activity:'Activity contribution',area:'Area contribution',exposure:'Exposure contribution',
+  height:'Height contribution',chance:'Random contribution',dominant:'Dominant activity'
+};
+const limit={change:.20,activity:.25,area:.15,exposure:.10,height:.10,chance:.35};
+const sequential=['#192e62','#235689','#187e92','#2ba590','#8fca88','#e4de89','#fff2b4'];
+const diverging=['#9e3828','#df8153','#f7f0d9','#58b1ae','#075773'];
+const category={cooking:'#d37345',eating:'#ecc15a',reading:'#4f9cc4',writing:'#7066ae',
+  sleeping:'#375783',bathing:'#5bcdbd',lounging:'#ce6b93',storage:'#888e61'};
+const dot = color => `<i class="dot" style="background:${color}"></i>`;
+function ramp(colors,x) {
+  const v=clamp(x)*(colors.length-1), i=Math.min(colors.length-2,Math.floor(v));
+  return [1,3,5].map(k=>{
+    const a=parseInt(colors[i].slice(k,k+2),16), b=parseInt(colors[i+1].slice(k,k+2),16);
+    return Math.round(a+(b-a)*(v-i));
+  });
+}
+function value(r,k) {
+  if (k==='dominant') return r.activityName;
+  return r.terms[k]??r[k];
+}
+function color(v,k) {
+  if (k==='dominant') return category[v];
+  const rgb=limit[k]?ramp(diverging,.5+.5*v/limit[k]):ramp(sequential,v);
+  return `rgb(${rgb})`;
+}
+function legend(k) {
+  if (k==='dominant') return Object.keys(activities).map(a=>`<span>${dot(category[a])}${cap(a)}</span>`).join('');
+  const m=limit[k], ticks=m?['≤ −'+m.toFixed(2),'0','≥ +'+m.toFixed(2)]:['0','0.25','0.50','0.75','1'];
+  return `<div><div class="ramp" style="background:linear-gradient(90deg,${m?diverging:sequential})"></div>
+    <div class="ticks">${ticks.map(t=>`<span>${t}</span>`).join('')}</div></div>`;
+}
+
+// Draw the one-tile wall behind the rooms. Rotate each opening to face its second room.
+const rotation={east:0,south:90,west:180,north:270};
+const door='<rect x="-.30" y="-.56" width=".60" height="1.12" fill="#ffc564" stroke="#392c24" stroke-width=".10"/>';
+const stairs='<rect x="-.5" y="-.5" width="1" height="1" rx=".14" fill="#243841"/><path d="M-.38 .30H-.13V0H.12V-.30H.38" stroke="white" stroke-width=".14" fill="none"/>';
+const entry='<path d="M-.5 -.24H-.1V-.54L.58 0-.1 .54V.24H-.5Z" fill="#fa8d60" stroke="#492c2d" stroke-width=".09"/>';
+const passage='<path d="M-.6 -.35H.6V.35H-.6Z" fill="#63b4a3"/>';
+$('symbols').innerHTML=[[passage,'Open passage'],[door,'Door'],[stairs,'Stairs'],[entry,'Entrance']].map(([icon,name])=>
+  `<span><i class="symbol"><svg viewBox="-.8 -.6 1.6 1.2">${icon}</svg></i>${name}</span>`).join('');
+
+function at(pos,angle,art) {
+  return `<g transform="translate(${pos[0]+.5} ${pos[1]+.5}) rotate(${angle})">${art}</g>`;
+}
+function geometry(f,detail) {
+  const rect=(r,d,attr)=>`<rect x="${r.x-d}" y="${r.y-d}" width="${r.w+2*d}" height="${r.h+2*d}" ${attr}></rect>`;
+  const walls=f.rooms.map(r=>rect(r,1,'')).join('');
+  const rooms=f.rooms.map(r=>rect(r,.16,`class="room" data-id="${r.id}" ${detail?'tabindex="0" role="button"':''}`)).join('');
+  const openings=f.edges.map(e=>at(e.at,rotation[e.side],e.kind==='door'?door:
+    `<rect data-id="${e.a}" x="-.4" y="-.59" width=".43" height="1.18"/>
+     <rect data-id="${e.b}" x="0" y="-.59" width=".4" height="1.18"/>`)).join('');
+  let marks='';
+  if (f.up) marks+=at(f.up,0,stairs);
+  if (f.entrance) {
+    marks+=at(f.entrance,f.entrance[1]<f.arrival[1]?90:270,entry);
+  } else marks+=at(f.arrival,180,stairs);
+  return `<svg class="map" viewBox="0 0 ${data.shape.join(' ')}" aria-label="${storyName(f)}">
+    <g fill="var(--wall)">${walls}</g>${rooms}${openings}
+    <g pointer-events="none">${marks}<g class="highlights"></g><g class="values"></g></g></svg>`;
+}
+
+let maps=[], zoom=1, center, bounds;
+const observer=new ResizeObserver(()=>labels());
+function showStory(n,roomId) {
+  floor=tower.stories[n-1];
+  selected=floor.byId.get(roomId)??floor.rooms[0];
+  $('story').value=n;
+  const xs=floor.rooms.flatMap(r=>[r.x-1,r.x+r.w+1]), ys=floor.rooms.flatMap(r=>[r.y-1,r.y+r.h+1]);
+  bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+  zoom=1;
+  center=[(bounds[0]+bounds[2])/2,(bounds[1]+bounds[3])/2];
+  buildMaps();
+}
+function overview() {
+  floor=selected=null;
+  compare=false;
+  buildMaps();
+}
+function buildMaps() {
+  observer.disconnect();
+  $('overview').hidden=!!floor;
+  $('detail').hidden=$('storybar').hidden=!floor;
+  $('compare').setAttribute('aria-pressed',compare);
+  $('mode').hidden=compare;
+  $('tip').textContent=floor?'Select a room · Zoom in to drag the map':'Select a story to inspect its rooms';
+  const parent=floor?$('plans'):$('overview');
+  const sets=floor?(compare?[floor,floor]:[floor]):tower.stories;
+  $('overview').replaceChildren();
+  $('plans').replaceChildren();
+  maps=sets.map((f,i)=>{
+    const k=compare?['local','final'][i]:$('mode').value;
+    const panel=document.createElement(floor?'div':'button');
+    panel.className=floor?'plan':'story';
+    panel.innerHTML=`<div class="caption">${floor?layers[k]:storyName(f)}<span></span></div>`+geometry(f,!!floor);
+    parent.append(panel);
+    const svg=panel.querySelector('.map');
+    if (floor) {
+      observer.observe(svg);
+      attachCamera(svg);
+    } else panel.onclick=e=>showStory(f.number,Number(e.target.dataset.id));
+    const cells=Array.from(svg.querySelectorAll('[data-id]'),el=>[el,f.byId.get(+el.dataset.id)]);
+    return {f,k,svg,cells,caption:panel.querySelector('.caption span')};
+  });
+  $('legend').innerHTML=legend(maps[0].k);
+  if (floor) camera();
+  paint();
+}
+
+function paint() {
+  for (const {f,k,cells,caption} of maps) {
+    const avg=k==='local'?f.local:f.final;
+    caption.title=k==='local'?'Mean local prestige':'Mean final prestige';
+    const prestige=k==='final'||k==='local';
+    caption.innerHTML=`${prestige?dot(color(avg,'final'))+'Mean':'Final'} ${fmt(avg)}`;
+    for (const [el,r] of cells) {
+      const v=value(r,k);
+      el.setAttribute('fill',color(v,k));
+      if (floor && el.classList.contains('room')) {
+        const text=`Room ${r.id} · ${layers[k]} · ${k==='dominant'?cap(v):limit[k]?signed(v):fmt(v)}`;
+        el.setAttribute('aria-label',text);
+        el.innerHTML=`<title>${text}</title>`;
+      }
+    }
+  }
+  if (floor) {
+    labels();
+    inspect(selected);
+  }
+}
+
+function labels() {
+  if (!floor) return;
+  for (const {f,k,svg} of maps) {
+    const scale=svg.getScreenCTM().a;
+    svg.querySelector('.values').innerHTML=!$('numbers').checked?'':f.rooms.map(r=>{
+      const v=value(r,k);
+      const text=k==='dominant'?Math.round(100*r.mix[v])+'%':(v>=.005&&limit[k]?'+':'')+(Math.abs(v)<.005?0:v).toFixed(2);
+      const size=Math.min(14/scale,(r.w-.28)/(.61*text.length),r.h*.58);
+      if (size*scale<10) return '';
+      return `<text x="${r.x+r.w/2}" y="${r.y+r.h/2}" dy=".34em" font-size="${size}" font-weight="800"
+        text-anchor="middle" fill="white" stroke="#142832" stroke-width="${size*.24}" paint-order="stroke">${text}</text>`;
+    }).join('');
+  }
+}
+
+function camera() {
+  const w=(bounds[2]-bounds[0])/zoom, h=(bounds[3]-bounds[1])/zoom;
+  center[0]=Math.min(bounds[2]-w/2,Math.max(bounds[0]+w/2,center[0]));
+  center[1]=Math.min(bounds[3]-h/2,Math.max(bounds[1]+h/2,center[1]));
+  for (const {svg} of maps) {
+    svg.setAttribute('viewBox',[center[0]-w/2,center[1]-h/2,w,h].join(' '));
+    svg.style.cursor=zoom>1?'grab':'default';
+  }
+  $('minus').disabled=zoom===1;
+  $('plus').disabled=zoom>=4;
+}
+function setZoom(z) {
+  if (zoom===1) center=[selected.x+selected.w/2,selected.y+selected.h/2];
+  zoom=Math.min(4,Math.max(1,z));
+  camera();
+  labels();
+}
+function attachCamera(svg) {
+  let start,dragged;
+  svg.onpointerdown=e=>{
+    dragged=false;
+    start=[e.clientX,e.clientY,...center];
+    if (zoom>1) e.target.setPointerCapture(e.pointerId);
+  };
+  svg.onpointermove=e=>{
+    if (!start||zoom===1||!e.buttons) return;
+    const dx=e.clientX-start[0], dy=e.clientY-start[1], scale=svg.getScreenCTM().a;
+    if (Math.hypot(dx,dy)>3) dragged=true;
+    if (!dragged) return;
+    center=[start[2]-dx/scale,start[3]-dy/scale];
+    camera();
+  };
+  svg.onpointerup=svg.onpointercancel=()=>start=null;
+  svg.onclick=e=>{if (!dragged&&e.target.dataset.id) inspect(floor.byId.get(+e.target.dataset.id));};
+  svg.onkeydown=e=>{
+    if (e.key==='Enter'||e.key===' ') {
+      e.preventDefault();
+      inspect(floor.byId.get(+e.target.dataset.id));
+    }
+  };
+}
+$('plus').onclick=()=>setZoom(zoom*1.5);
+$('minus').onclick=()=>setZoom(zoom/1.5);
+$('fit').onclick=()=>setZoom(1);
+$('numbers').onchange=labels;
+function inspect(r,follow=false) {
+  selected=r;
+  if (follow&&zoom>1) {
+    center=[r.x+r.w/2,r.y+r.h/2];
+    camera();
+  }
+  const outline=(s,kind)=>{
+    const color=kind==='door'?'#ffba44':kind==='passage'?'#75fff2':'white';
+    const dash=kind==='door'?'stroke-dasharray="6 3"':'';
+    return [4,2].map(width=>`<rect x="${s.x+.07}" y="${s.y+.07}" width="${s.w-.14}" height="${s.h-.14}"
+      fill="none" stroke="${width===4?'#1b323b':color}" stroke-width="${width}" ${dash} vector-effect="non-scaling-stroke"/>`).join('');
+  };
+  const highlights=r.links.map(l=>outline(l.room,l.kind)).join('')+outline(r);
+  for (const {svg} of maps) svg.querySelector('.highlights').innerHTML=highlights;
+
+  const mix=Object.entries(r.mix).filter(([,x])=>x>0).sort((a,b)=>b[1]-a[1]);
+  const share=x=>x<.0005?'&lt;0.1%':percent(x);
+  const row=(name,v)=>`<div class="row"><span>${name}</span><b>${v}</b></div>`;
+  const termNames=['Base','Activity','Area','Exposure','Height','Chance'];
+  $('inspection').innerHTML=`<div class="row"><select id="room" aria-label="Room">
+    ${floor.rooms.map(s=>option(s.id,'Room '+s.id)).join('')}</select><b>${storyName(floor)}</b></div>
+    <div class="row"><small>${r.area} tiles</small><small>Exposure ${fmt(r.exposure)}</small></div>
+    <h3>Intended activities</h3>
+    <div class="mix">${mix.map(([a,x])=>`<i style="width:${100*x}%;background:${category[a]}"></i>`).join('')}</div>
+    <div class="mixlist">${mix.map(([a,x])=>`<span>${dot(category[a])}${cap(a)} ${share(x)}</span>`).join('')}</div>
+    <h3>Local contributions</h3>
+    ${Object.values(r.terms).map((v,i)=>row(termNames[i],`<span class="${v<0?'minus':'plus'}">${signed(v)}</span>`)).join('')}
+    <div class="sum">${row('Unclamped',fmt(r.raw))}${row('Local, clamped',fmt(r.local))}
+    ${row('Neighborhood change',signed(r.change))}</div>
+    <div class="row"><b>Final prestige</b><strong>${fmt(r.final)}</strong></div>
+    <h3>Neighbors · final prestige</h3>
+    ${r.links.map(({room,kind})=>`<button class="link ${kind}" data-id="${room.id}">Room ${room.id} · ${kind==='door'?'Door':'Open passage'}<b>${fmt(room.final)}</b>↗</button>`).join('')||'None'}`;
+  $('room').value=r.id;
+  $('room').onchange=e=>inspect(floor.byId.get(+e.target.value),true);
+  for (const btn of $('inspection').querySelectorAll('button')) btn.onclick=()=>inspect(floor.byId.get(+btn.dataset.id),true);
+}
+
+// Fixed 0–1 vertical scale. The aggregate gives each tower one vote per story.
+const plot=content=>`<svg viewBox="0 0 320 164" aria-hidden="true" fill="currentColor">${content}</svg>`;
+function trend(points,band) {
+  const x=i=>30+i*275/Math.max(points.length-1,1), y=v=>138-v*123;
+  const coords=k=>points.map((p,i)=>[x(i),y(p[k])]);
+  const grid=[0,.25,.5,.75,1].map(v=>`<path d="M27 ${y(v)}H308" stroke="#dbe1df"/>
+    <text x="22" y="${y(v)+4}" text-anchor="end">${v}</text>`).join('');
+  const shade=`<polygon points="${[...coords('min'),...coords('max').reverse()].join(' ')}" fill="#83bdb6" opacity=".30"/>`;
+  const line=(k,c)=>`<polyline points="${coords(k).join(' ')}" fill="none" stroke="${c}" stroke-width="2"
+    ${k==='area'?'stroke-dasharray="5 3"':''}/>${coords(k).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.7" fill="${c}"/>`).join('')}`;
+  const labels=points.map((p,i)=>`<text x="${x(i)}" y="155" text-anchor="middle">${i+1}</text>
+    <rect x="${x(i)-14}" width="28" height="145" fill="transparent"><title>Story ${i+1} · Room mean ${fmt(p.final)} · Area mean ${fmt(p.area)} · ${band} ${fmt(p.min)}–${fmt(p.max)}</title></rect>`).join('');
+  return plot(grid+shade+line('final','#096d67')+line('area','#bb602c')+labels)+
+    `<div class="key"><span>${dot('#096d67')}Room mean</span><span>${dot('#bb602c')}Area mean</span><span>${dot('#bfded9')}${band}</span></div>`;
+}
+function histogram(rooms) {
+  const bins=Array(20).fill(0);
+  for (const r of rooms) bins[Math.min(19,Math.floor(20*r.final))]++;
+  const peak=Math.max(...bins);
+  const bars=bins.map((n,i)=>{
+    const h=n*123/peak;
+    return `<rect x="${28+14*i}" y="${138-h}" width="13" height="${h}" fill="${color((i+.5)/20,'final')}">
+      <title>${(i/20).toFixed(2)}–${((i+1)/20).toFixed(2)} · ${n} rooms</title></rect>`;
+  });
+  const axis=[0,.25,.5,.75,1].map(v=>`<text x="${28+280*v}" y="155" text-anchor="middle">${v}</text>`).join('');
+  return plot(`<path d="M27 15H308M27 138H308" stroke="#dbe1df"/><text x="22" y="19" text-anchor="end">${peak}</text>
+    <text x="22" y="141" text-anchor="end">0</text>${bars.join('')}${axis}`)+
+    `<p class="hint">Room count by final prestige · bins of 0.05</p>`;
+}
+
+const table=(head,rows)=>`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(row=>`<tr>${row.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+function differences(stories) {
+  const groups={passage:[],door:[],pairs:[]};
+  for (const f of stories) {
+    for (const {a,b,kind} of f.edges) groups[kind].push([f.byId.get(a),f.byId.get(b)]);
+    for (let i=0;i<f.rooms.length;i++) for (let j=0;j<i;j++) groups.pairs.push([f.rooms[i],f.rooms[j]]);
+  }
+  const names={passage:'Open passages',door:'Doors',pairs:'All same-story pairs'};
+  return table(['Pair type','Local','Final'],Object.entries(groups).map(([kind,pairs])=>{
+    const gap=k=>mean(pairs.map(([a,b])=>Math.abs(a[k]-b[k])));
+    return [names[kind],fmt(gap('local')),fmt(gap('final'))];
+  }));
+}
+function statistics() {
+  const {stories,rooms,seed}=tower;
+  $('title').textContent=`Tower ${seed} · ${rooms.length} rooms`;
+  $('byStory').innerHTML=trend(stories,'Room range');
+  $('allTitle').textContent=`Across ${towers.length} tower${towers.length===1?'':'s'}`;
+  const aggregate=stories.map((_,i)=>{
+    const floors=towers.map(t=>t.stories[i]);
+    const means=floors.map(f=>f.final);
+    return {final:mean(means),area:mean(floors.map(f=>f.area)),min:Math.min(...means),max:Math.max(...means)};
+  });
+  $('aggregate').innerHTML=trend(aggregate,'Tower means range')+'<p class="hint">Every tower has equal weight.</p>';
+  $('histogram').innerHTML=histogram(rooms);
+  $('table').innerHTML=table(['Story','Rooms','Local','Final','Area','SD','Min','Max'],stories.map(f=>[
+    `<button class="plain" data-story="${f.number}">${f.number} ↗</button>`,f.rooms.length,...[f.local,f.final,f.area,f.sd,f.min,f.max].map(fmt)]));
+  $('neighbors').innerHTML=differences(stories)+`<p class="hint">Mean absolute gaps across unique pairs within stories.</p>
+    <p class="row">Mean absolute change <b>${fmt(mean(rooms.map(r=>Math.abs(r.change))))}</b></p>
+    <p class="row">Local values clamped <b>${percent(rooms.filter(r=>r.raw!==r.local).length/rooms.length)}</b></p>`;
+  $('mixStats').innerHTML='<h2>Prestige by activity</h2>'+Object.keys(activities).map(a=>{
+    const v=sum(rooms.map(r=>r.mix[a]*r.final))/sum(rooms.map(r=>r.mix[a]));
+    return `<div class="row"><span>${dot(category[a])}${cap(a)}</span><div class="bar"><i style="width:${100*v}%"></i></div>${fmt(v)}</div>`;
+  }).join('')+'<p class="hint">Mean final prestige weighted by each room’s intended activity shares.</p>';
+}
+
+$('table').onclick=e=>{
+  if (e.target.dataset.story) {
+    showStory(+e.target.dataset.story);
+    window.scrollTo(0,0);
+  }
+};
+$('seed').innerHTML=towers.map((t,i)=>option(i,t.seed)).join('');
+$('seed').onchange=()=>{
+  tower=towers[+$('seed').value];
+  if (floor) showStory(floor.number); else overview();
+  statistics();
+};
+$('story').innerHTML=tower.stories.map(f=>option(f.number,storyName(f))).join('');
+$('story').onchange=()=>showStory(+$('story').value);
+$('back').onclick=overview;
+$('compare').onclick=()=>{
+  compare=!compare;
+  if (floor) buildMaps(); else showStory(1);
+};
+$('mode').innerHTML=Object.entries(layers).map(([k,v])=>option(k,v)).join('');
+$('mode').onchange=buildMaps;
+document.onkeydown=e=>{if (e.key==='Escape'&&floor) overview();};
+if (matchMedia('(max-width:1050px)').matches) $('toggle').click();
+$('reset').click();
+overview();
+</script>
+</html>
