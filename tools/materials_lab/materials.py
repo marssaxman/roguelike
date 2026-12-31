@@ -65,17 +65,40 @@ WALLS = {
     W.STRIPE_12:    Swatch("lining", .57, .35, .36, .63, "Holly stripe"),
 }
 
+# Provisional construction grades for every wall, including the swatch-based treatments.
+WALL_GRADE = {
+    W.ROCK_1: 1, W.ROCK_2: 1, W.ROCK_3: 1, W.ROCK_4: 1,
+    W.ROCK_5: 1, W.ROCK_6: 1, W.ROCK_7: 1, W.ROCK_8: 1,
+    W.BRICK_1: 2, W.BRICK_2: 2, W.BRICK_3: 2, W.BRICK_4: 2,
+    W.WARM_BRICK_1: 2, W.WARM_BRICK_2: 2, W.WARM_BRICK_3: 2, W.WARM_BRICK_4: 2,
+    W.STRIPE_1: 3, W.STRIPE_7: 3, W.STRIPE_9: 3, W.STRIPE_11: 3,
+    W.STRIPE_2: 4, W.STRIPE_3: 4, W.STRIPE_4: 4, W.STRIPE_5: 4,
+    W.STRIPE_6: 4, W.STRIPE_8: 4, W.STRIPE_10: 4, W.STRIPE_12: 4,
+}
+DRESSED_STONE_THRESHOLD = .35
+WALLPAPER_THRESHOLD = .55
+
 Key = TypeVar("Key", F, W)
 
 
-def distance(s: Finish, target: Finish) -> float:
-    return (2 * (s.quality - target.quality)**2 + (s.warmth - target.warmth)**2
+def distance(s: Finish, target: Finish, *, include_quality: bool = True) -> float:
+    quality = 2 * (s.quality - target.quality)**2 if include_quality else 0.
+    return (quality + (s.warmth - target.warmth)**2
             + .8 * (s.light - target.light)**2 + .55 * (s.bold - target.bold)**2)
 
 
 def closest(target: Finish, options: dict[Key, Swatch], *, current: Key | None = None,
-            adjacent: tuple[Key, ...] = (), bonus: float = 0., inherit: bool = False) -> Key:
+            adjacent: tuple[Key, ...] = (), bonus: float = 0.) -> Key:
     """Break ties in favor of the current selection, then in catalog order."""
-    eligible = (k for k, s in options.items() if s.family == target.family or (inherit and k in adjacent))
+    eligible = (k for k, s in options.items() if s.family == target.family)
     return min(eligible, key=lambda k: (distance(options[k], target) - bonus * adjacent.count(k),
                                         k != current))
+
+
+def structural_wall(target: Finish, formality: float) -> W:
+    if target.family == "masonry":
+        grade = 1 if formality < DRESSED_STONE_THRESHOLD else 2
+    else:
+        grade = 3 if formality < WALLPAPER_THRESHOLD else 4
+    return min((k for k in WALLS if WALL_GRADE[k] == grade),
+               key=lambda k: distance(WALLS[k], target, include_quality=False))
