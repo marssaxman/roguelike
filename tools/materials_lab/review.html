@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tower of Bob · Interiors</title>
+<style>
+:root {color-scheme:dark; --bg:#121417; --panel:#1b1e22; --line:#363a40; --ink:#f2efe9;
+  --muted:#b1b4bb; --gold:#efca83; font:14px/1.45 system-ui,sans-serif; font-variant-numeric:tabular-nums}
+* {box-sizing:border-box}
+[hidden] {display:none !important}
+body {margin:0; height:100dvh; background:var(--bg); color:var(--ink); display:flex; flex-direction:column}
+header, nav, .switch, .row, .group, .heading {display:flex; align-items:center; gap:.6rem; flex-wrap:wrap}
+header, nav, .switch {justify-content:space-between; border-bottom:1px solid var(--line); padding:5px 18px}
+header, aside, dialog {background:var(--panel)}
+h1,h2,h3,p {margin:0}
+h1,h2 {font:normal 22px/1.1 Georgia,serif}
+h3, label, strong {font-weight:600}
+h3 {font-size:15px; margin-top:1.1rem; margin-bottom:.4rem}
+small, .label, .hint, p {color:var(--muted)}
+.label {font-size:11px; text-transform:uppercase; letter-spacing:.12em; font-weight:600}
+.hint, small {font-size:12px}
+a, b {color:var(--gold)}
+button,select,textarea {font:inherit; color:inherit; border:1px solid #42474e; border-radius:6px; background:#262a30; padding:5px 11px}
+button,select {cursor:pointer; white-space:nowrap}
+button:hover,select:hover {border-color:var(--gold); background:#36393d}
+:focus-visible {outline:2px solid var(--gold); outline-offset:2px}
+button:disabled {opacity:.42; cursor:default}
+button[aria-pressed=true], .primary {background:var(--gold); color:#201c17; border-color:var(--gold); font-weight:600}
+button.quiet {background:transparent; color:var(--muted)}
+.group {gap:2px; padding:2px; background:#0e1012; border-radius:7px}
+.group button {min-width:38px; padding:4px 10px; background:transparent; border-color:transparent}
+.group button[aria-pressed=true] {background:#393e46; color:white}
+.views button[aria-pressed=true] {background:var(--gold); color:#201c17}
+.group button:hover {border-color:#82735b}
+input {accent-color:var(--gold); width:16px; height:16px; margin:0}
+label.row {cursor:pointer; font-weight:400; gap:6px}
+nav .row {gap:16px}
+#zoom {min-width:58px; text-align:center}
+#work, main, section {display:flex; flex:1; min-width:0; min-height:0}
+section {flex-direction:column}
+section + section {border-left:1px solid #494d51}
+.switch {justify-content:center; padding:3px 10px; background:#16191d}
+.viewport {flex:1; position:relative; overflow:hidden; cursor:grab; touch-action:none; user-select:none}
+.viewport:active {cursor:grabbing}
+.stage {position:absolute; pointer-events:none}
+.stage > * {position:absolute; width:100%; height:100%; display:block}
+img,canvas {image-rendering:pixelated}
+.overview > * {image-rendering:auto}
+aside {width:min(350px,38vw); overflow:auto; border-left:1px solid var(--line); padding:15px}
+.heading {justify-content:space-between; margin-bottom:10px}
+textarea {width:100%; resize:vertical; display:block; margin:.45em 0 1em; padding:10px; background:#101215}
+#notes select {width:100%; margin:6px 0 10px}
+#storage {display:block; margin-top:8px}
+dialog {border:1px solid #565960; color:inherit; border-radius:10px; padding:20px; width:min(1100px,95vw); max-height:90dvh}
+dialog::backdrop {background:#050608bb}
+#confirm {width:420px}
+#confirm p {margin:12px 0 20px}
+#confirm .row {justify-content:flex-end}
+table {border-collapse:collapse; width:100%; font-size:13px; margin:.4rem 0 .8rem}
+th,td {padding:5px 7px; border-bottom:1px solid var(--line); text-align:right}
+th {font-weight:500; color:var(--muted)}
+th:first-child,td:first-child {text-align:left}
+td {min-width:42px}
+#inspection {font-size:13px}
+#inspection th,#inspection td {padding:3px 1px; font-size:12px}
+#inspection button {padding:3px 6px; font-size:12px}
+#inspection p {margin:.45em 0}
+#inspection img {width:80px; height:48px}
+#legend {display:inline-block; width:86px; height:10px; background:linear-gradient(90deg,#385cbd,#a25992,#ffbb46)}
+#methods {display:grid; grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); gap:10px; margin:10px 0}
+#sheet {display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px}
+#sheet article {padding:10px; border-radius:6px; background:var(--bg)}
+#sheet img {display:block; width:160px; height:96px; margin:0 auto 8px}
+#sheet h3 {grid-column:1/-1}
+#sheet small {display:block}
+details {margin-top:1em}
+summary {cursor:pointer; color:var(--gold)}
+@media(max-width:1050px) {.hint {display:none}}
+@media(max-width:760px) {
+  :root {font-size:12px}
+  header,nav {padding:5px 8px; gap:5px}
+  header svg {display:none}
+  h1 {font-size:17px}
+  .label {font-size:10px}
+  .group button,button,select {min-width:26px; padding:4px 6px}
+  nav .row {gap:7px}
+  aside {position:absolute; right:0; width:min(330px,92vw); top:0; bottom:0; z-index:1}
+  .switch {padding:3px; gap:3px}
+  .switch .label {display:none}
+  .switch .method {font-size:10px}
+  dialog {padding:10px}
+  #metrics {overflow-x:auto}
+}
+</style>
+<header>
+  <div class="row">
+    <svg viewBox="0 0 16 20" width="34" height="42" fill="#efca83" shape-rendering="crispEdges" aria-hidden="true">
+      <path d="M0 5h2v2h1V5h2v5H4v6h2V6H5V0h2v2h2V0h2v6h-1v10h2v-6h-1V5h2v2h1V5h2v5h-1v7H1v-7H0zM0 18h16v1H0z"/>
+      <path d="M7 6h2v3H7zM7 13h2v4H7z" fill="#1b1e22"/>
+    </svg>
+    <div><h1>Tower of Bob</h1><small id="seed"></small></div>
+  </div>
+  <div class="row"><span class="label">Floor</span><div class="group" id="levels"></div></div>
+  <div class="row"><button id="noteButton">Notes &amp; export</button><button id="reveal" class="quiet">Reveal…</button></div>
+</header>
+<nav>
+  <div class="row">
+    <button id="compare" aria-pressed="false">Side by side</button>
+    <label class="row"><input id="furniture" type="checkbox" checked>Furniture</label>
+  </div>
+  <span class="hint" id="hint">1–4 to switch · Drag to pan · Scroll to zoom</span>
+  <div class="row" hidden id="tools">
+    <button id="inspect">Room</button>
+    <select id="heat" aria-label="Formality heatmap">
+      <option value="off">Artwork</option><option value="local">Local formality</option><option value="final">Final formality</option>
+    </select>
+    <small hidden id="scale">0 <span id="legend"></span> 1</small>
+    <button id="summary">Summary</button>
+    <button id="materials">Contact sheet</button>
+  </div>
+  <div class="group">
+    <button id="fit">Fit</button><button id="minus" aria-label="Zoom out">−</button>
+    <span id="zoom"></span><button id="plus" aria-label="Zoom in">+</button>
+  </div>
+</nav>
+<div id="work">
+  <main></main>
+  <aside id="notes" hidden>
+    <div class="heading"><h2>Review notes</h2><button data-close>Close</button></div>
+    <h3 id="noteLevel"></h3>
+    <label>Favorite view<select id="favorite"></select></label>
+    <label>Floor notes<textarea id="thoughts" rows="6" placeholder="Use view numbers for preferences and guesses."></textarea></label>
+    <label>Across the castle<textarea id="overall" rows="5" placeholder="Which rooms feel related across stories?"></textarea></label>
+    <button id="export" class="primary">Export all notes ↓</button>
+    <small id="storage"></small>
+  </aside>
+  <aside id="inspector" hidden>
+    <div class="heading"><h2>Room inspector</h2><button data-close>Close</button></div>
+    <div id="inspection"></div>
+  </aside>
+</div>
+<dialog id="confirm">
+  <h2>End the blind review?</h2>
+  <p>This shows the four methods on every floor and unlocks room details, heatmaps, measurements and material samples. Your notes stay available.</p>
+  <div class="row"><button autofocus data-close>Stay blind</button><button class="primary" id="unlock">Reveal methods</button></div>
+</dialog>
+<dialog id="report">
+  <div class="heading"><h2>Methods &amp; measurements</h2><button data-close>Close</button></div>
+  <div id="methods"></div>
+  <div class="row"><select id="scope" aria-label="Summary floors"></select><small>Rooms count equally. Each connection counts once.</small></div>
+  <div id="metrics"></div>
+</dialog>
+<dialog id="contact">
+  <div class="heading"><h2>Material contact sheet</h2><button data-close>Close</button></div>
+  <p>Each sample shows five by three cells at 2×. The four ratings run from rough to expensive, cool to warm, dark to light and subtle to bold. They are visual interpretations of the artwork. A striped wall can stand in for a decorated lining and bright paving for a polished finish.</p>
+  <div id="sheet"></div>
+  <p>DawnLike by DragonDePlatino, DawnBringer palette · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Channel swaps marked below each affected sample.</p>
+</dialog>
+<script>
+"use strict";
+const data = __GALLERY__;
+const $ = id => document.getElementById(id);
+const labels = ["01","02","03","04"];
+const methods = {A:"Production random", B:"Local preferences", C:"Local + neighbors", D:"Local + neighbors + castle"};
+const viewName = i => labels[i] + " · " + data.order[i] + " · " + methods[data.order[i]];
+const levels = data.levels;
+let level = levels[0], picks = [0,1], comparing = false, revealed = false, selected = null;
+let center, zoom, fitting = true;
+$("seed").textContent = "Interiors  /  Seed " + data.seed + "  ·  Variant " + data.variant;
+
+// Both panes use one camera in native artwork pixels.
+const panes = [0,1].map(side => {
+  const pane = document.createElement("section");
+  pane.innerHTML = `<div class="switch"><span class="label">View</span><div class="group views"></div><span class="method" hidden></span></div>
+    <div class="viewport"><div class="stage"><img alt="Floor"><img alt="Furniture"><canvas></canvas></div></div>`;
+  document.querySelector("main").append(pane);
+  const viewport = pane.querySelector(".viewport"), stage = viewport.firstElementChild;
+  const buttons = labels.map((name,i) => button(pane.querySelector(".views"),name,()=>pick(side,i)));
+  gestures(viewport);
+  const [map, furniture, overlay] = stage.children;
+  return {pane, viewport, stage, map, furniture, overlay, buttons, method:pane.querySelector(".method")};
+});
+
+function button(parent, text, click) {
+  const b = document.createElement("button");
+  b.textContent = text;
+  b.onclick = click;
+  parent.append(b);
+  return b;
+}
+function pressed(button, state) { button.setAttribute("aria-pressed", state); }
+const floorButtons = levels.map(l=>button($("levels"),l.number,()=>changeFloor(l)));
+function changeFloor(next) {
+  level = next;
+  selected = null;
+  floorButtons.forEach((b,i)=>pressed(b, levels[i]===level));
+  loadNotes();
+  for (const p of panes) {
+    p.furniture.src = level.furniture;
+    [p.overlay.width,p.overlay.height] = level.size;
+  }
+  fitting = true;
+  render();
+}
+function pick(side,i) {
+  if (comparing && picks[1-side]===i) picks[1-side] = picks[side];
+  picks[side] = i;
+  render();
+}
+function render() {
+  for (const [side,p] of panes.entries()) {
+    p.pane.hidden = side===1 && !comparing;
+    if (p.pane.hidden) continue;
+    const i = picks[side], view = level.views[i];
+    p.buttons.forEach((b,j)=>pressed(b,i===j));
+    p.method.hidden = !revealed;
+    p.method.textContent = revealed ? data.order[i]+" · "+methods[data.order[i]] : "";
+    if (revealed && $("heat").value!=="off" && data.order[i]==="A")
+      p.method.textContent += " · No formality";
+    p.map.src = view.image;
+    p.furniture.hidden = !$("furniture").checked;
+    overlay(p.overlay,view);
+  }
+  if (!$("inspector").hidden) inspectRoom();
+  layout();
+}
+function layout() {
+  const [l,t,r,b] = level.bounds;
+  const w = panes[0].viewport.clientWidth, h = panes[0].viewport.clientHeight;
+  if (fitting) {
+    const fit = Math.min((w-6)/(r-l),(h-6)/(b-t));
+    zoom = fit>=1 ? Math.min(8,Math.floor(fit)) : Math.max(.05,fit);
+    center = [(l+r)/2,(t+b)/2];
+  }
+  pressed($("fit"),fitting);
+  $("minus").disabled = zoom<=1;
+  $("plus").disabled = zoom>=8;
+  $("zoom").textContent = zoom>=1 ? zoom+"×" : Math.round(zoom*100)+"%";
+  // Allow panning up to the outermost room, even at high zoom.
+  center[0] = Math.max(l,Math.min(r,center[0]));
+  center[1] = Math.max(t,Math.min(b,center[1]));
+  for (const {stage,viewport} of panes) {
+    stage.classList.toggle("overview",zoom<1);
+    const style = stage.style;
+    style.left = Math.round(viewport.clientWidth/2-center[0]*zoom)+"px";
+    style.top = Math.round(viewport.clientHeight/2-center[1]*zoom)+"px";
+    style.width = level.size[0]*zoom+"px";
+    style.height = level.size[1]*zoom+"px";
+  }
+}
+new ResizeObserver(layout).observe(panes[0].viewport);
+function zoomBy(direction, x=0, y=0) {
+  const next = Math.max(1,Math.min(8,Math.floor(zoom)+direction));
+  if ((direction<0 && zoom<=1) || next===zoom) return;
+  center = [center[0]+x*(1/zoom-1/next), center[1]+y*(1/zoom-1/next)];
+  fitting = false;
+  zoom = next;
+  layout();
+}
+function gestures(viewport) {
+  viewport.onwheel = e=>{
+    if (e.ctrlKey || !e.deltaY) return;
+    e.preventDefault();
+    const rect = viewport.getBoundingClientRect();
+    zoomBy(-Math.sign(e.deltaY),e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2);
+  };
+  let start;
+  viewport.onpointerdown = e=>{
+    if (e.button!==0) return;
+    viewport.setPointerCapture(e.pointerId);
+    start = {x:e.clientX,y:e.clientY,center:[...center],moved:false};
+  };
+  viewport.onpointermove = e=>{
+    if (!start) return;
+    const dx=e.clientX-start.x, dy=e.clientY-start.y;
+    if (!start.moved && Math.hypot(dx,dy)<4) return;
+    start.moved=true;
+    fitting=false;
+    center = [start.center[0]-dx/zoom,start.center[1]-dy/zoom];
+    layout();
+  };
+  viewport.onpointerup = e=>{
+    if (start && !start.moved && revealed) {
+      const rect = viewport.firstElementChild.getBoundingClientRect();
+      const x=Math.floor((e.clientX-rect.left)/zoom/data.pitch), y=Math.floor((e.clientY-rect.top)/zoom/data.pitch);
+      const id=Object.keys(level.rooms).find(r=>level.rooms[r].tiles.some(([u,v])=>x===u && y===v));
+      if (id) selectRoom(id);
+    }
+    start=null;
+  };
+  viewport.onpointercancel = ()=>{ start=null; };
+}
+$("compare").onclick = ()=>{
+  comparing=!comparing;
+  if (picks[0]===picks[1]) picks[1]=(picks[0]+1)%4;
+  pressed($("compare"),comparing);
+  render();
+};
+$("furniture").onchange=render;
+$("plus").onclick=()=>zoomBy(1);
+$("minus").onclick=()=>zoomBy(-1);
+$("fit").onclick=()=>{fitting=true; layout();};
+document.addEventListener("keydown", e=>{
+  if (document.querySelector("dialog[open]") || e.target.matches("textarea, input, select") || e.metaKey || e.altKey || e.ctrlKey) return;
+  if (/^Digit[1-4]$/.test(e.code)) pick(comparing && e.shiftKey ? 1 : 0,Number(e.code.at(-1))-1);
+  if (e.key==="Escape") panel(null);
+});
+
+function panel(which) {
+  $("notes").hidden = which!=="notes";
+  $("inspector").hidden = which!=="inspector";
+  pressed($("noteButton"),which==="notes");
+  pressed($("inspect"),which==="inspector");
+  render();
+}
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>{
+  const dialog = b.closest("dialog");
+  if (dialog) dialog.close(); else panel(null);
+});
+$("noteButton").onclick=()=>panel($("notes").hidden ? "notes" : null);
+const reviewKey = ["bob-interiors",data.seed,data.variant,...levels.map(l=>l.number)].join("-");
+let notes = {seed:data.seed,decoration_variant:data.variant,overall:"",
+             floors:Object.fromEntries(levels.map(l=>[l.number,{favorite:"",notes:""}]))};
+try {
+  const previous = localStorage.getItem(reviewKey);
+  if (previous) notes = JSON.parse(previous);
+} catch { /* Export works with local storage disabled. */ }
+$("favorite").add(new Option("Undecided",""));
+labels.forEach(name=>$("favorite").add(new Option("View "+name,name)));
+function loadNotes() {
+  const entry=notes.floors[level.number];
+  $("noteLevel").textContent="Floor "+level.number;
+  $("favorite").value=entry.favorite;
+  $("thoughts").value=entry.notes;
+  $("overall").value=notes.overall;
+}
+$("notes").oninput=()=>{
+  notes.floors[level.number]={favorite:$("favorite").value,notes:$("thoughts").value};
+  notes.overall=$("overall").value;
+  try {
+    localStorage.setItem(reviewKey,JSON.stringify(notes));
+    $("storage").textContent="Saved in this browser. Export to keep a copy.";
+  } catch { $("storage").textContent="In memory only. Export before closing."; }
+};
+$("export").onclick=()=>{
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(notes,null,2)],{type:"application/json"}));
+  link.download=reviewKey+".json";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+
+// Everything below is opt-in.
+const fmt = n => n==null ? "—" : n.toFixed(2);
+const percent = n => n==null ? "—" : Math.round(n*100)+"%";
+function table(head,rows) {
+  return "<table><thead><tr>"+head.map(h=>"<th>"+h+"</th>").join("")+"</tr></thead><tbody>"+
+    rows.map(row=>"<tr>"+row.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("")+"</tbody></table>";
+}
+function overlay(canvas,view) {
+  const ctx = canvas.getContext("2d"), s=data.pitch;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if (!revealed) return;
+  const mode=$("heat").value;
+  if (mode!=="off") {
+    const ramp=[[56,92,189],[162,89,146],[255,187,70]];
+    for (const [id,target] of Object.entries(view.targets)) {
+      const room=level.rooms[id], f=mode==="local" ? room.draw.formality : target.formality;
+      const i=f<.5 ? 0 : 1;
+      const rgb=ramp[i].map((c,j)=>Math.round(c+(ramp[i+1][j]-c)*(2*f-i)));
+      ctx.fillStyle="rgba("+rgb+",.86)";
+      for (const [x,y] of room.tiles) ctx.fillRect(x*s,y*s,s,s);
+    }
+  }
+  if (selected && !$("inspector").hidden) {
+    const tiles = level.rooms[selected].tiles;
+    const occupied = new Set(tiles.map(String));
+    ctx.beginPath();
+    for (const [x,y] of tiles) {
+      for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        if (occupied.has(String([x+dx,y+dy]))) continue;
+        const u=(x+(dx>0))*s, v=(y+(dy>0))*s;
+        ctx.moveTo(u,v);
+        ctx.lineTo(u+Math.abs(dy)*s,v+Math.abs(dx)*s);
+      }
+    }
+    ctx.lineWidth=4; ctx.strokeStyle="#15181e"; ctx.stroke();
+    ctx.lineWidth=2; ctx.strokeStyle="#ffeaad"; ctx.stroke();
+  }
+}
+$("heat").onchange=()=>{ $("scale").hidden=$("heat").value==="off"; render(); };
+$("inspect").onclick=()=>panel($("inspector").hidden ? "inspector" : null);
+function selectRoom(id,follow=false) {
+  selected=id;
+  if (follow || (!fitting && $("inspector").hidden)) {
+    const tiles=level.rooms[id].tiles;
+    center=[0,1].map(j=>data.pitch*(.5+mean(tiles.map(t=>t[j]))));
+  }
+  panel("inspector");
+  $("inspector").scrollTop=0;
+}
+const attributes = s => [s.quality,s.warmth,s.light,s.bold].map(fmt);
+function materialDetail(surface,key,target) {
+  const actual=data.samples[key];
+  const rows=[["Art",...attributes(actual)]];
+  if (target) rows.unshift(["Goal",...attributes(target)]);
+  return `<div class="row"><img src="${actual.image}" alt="">
+    <div><strong>${surface} · ${actual.name}</strong><br><small>${key} · ${actual.family}</small></div></div>`+
+    table(["","Finish","Warm","Light","Bold"],rows);
+}
+function inspectRoom() {
+  const box=$("inspection");
+  if (!selected) {
+    box.innerHTML="<p>Click inside a room to inspect it. In a paired view both treatments appear here.</p>";
+    return;
+  }
+  const room=level.rooms[selected], d=room.draw;
+  const active=picks.slice(0,comparing ? 2 : 1);
+  const planned=active.filter(i=>level.views[i].targets[selected]);
+  let html=`<h3>Room ${selected} · Floor ${level.number}</h3>
+    <p>${room.tiles.length} cells · Exposure ${fmt(room.exposure)}</p><div class="row">`+
+    room.openings.map(o=>`<button data-go="${o.to}">${o.kind} ×${o.weight} → ${o.to}</button>`).join("")+"</div>";
+  const mix=Object.entries(d.mix).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+  html+="<h3>Intended activities</h3>"+table(["Activity","Share",...(planned.length?["Δ form.","Δ boards","Δ lining"]:[])],
+    mix.map(([a,v])=>[a,v<.005?"<1%":percent(v),...(planned.length?data.pull[a].map(x=>fmt(x*v)):[])]));
+  if (planned.length) {
+    html+="<h3>Formality</h3><p>"+Object.entries(d.terms).map(([k,v])=>k+" "+fmt(v)).join(" · ")+"</p>"+
+      "<b>Local "+fmt(d.formality)+"</b> · "+planned.map(i=>labels[i]+" final "+fmt(level.views[i].targets[selected].formality)).join(" · ");
+    const palettes=[["Local",...d.palette.map(fmt)]];
+    if (planned.some(i=>data.order[i]==="D")) palettes.push(["Castle",...data.taste.map(fmt)]);
+    for (const i of planned) palettes.push([labels[i],...level.views[i].targets[selected].palette.map(fmt)]);
+    html+="<h3>Palette preferences</h3>"+table(["","Warm","Light","Bold","Joinery"],palettes)+
+      "<p>Higher values favor warmer, lighter or bolder colors and more wood. "+
+      (d.contrast?"Floor contrasts in temperature.":"Floor echoes wall temperature.")+"</p>";
+  }
+  for (const i of active) {
+    const view=level.views[i], s=view.styles[selected], t=view.targets[selected];
+    html+="<h3>"+viewName(i)+"</h3>";
+    html+=t ? `<p>Boards ${percent(t.boards)} · Lining ${percent(t.lining)}<br>Requested ${t.wall.family} and ${t.floor.family}</p>` :
+      "<p>No formality or palette target.</p>";
+    html+=materialDetail("Wall",s.wall,t?.wall)+materialDetail("Floor",s.floor,t?.floor);
+  }
+  box.innerHTML=html;
+  box.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>selectRoom(b.dataset.go,true));
+}
+
+const sum = xs=>xs.reduce((a,b)=>a+b,0);
+const mean = xs=>xs.length ? sum(xs)/xs.length : null;
+function metrics() {
+  const floors=levels.filter(l=>!$("scope").value || l.number===Number($("scope").value));
+  const rows=[], edges=[];
+  for (const l of floors) {
+    for (const [id,room] of Object.entries(l.rooms)) {
+      rows.push({l,id,room});
+      for (const o of room.openings) if (+id<o.to) edges.push({l,id,to:o.to,kind:o.kind});
+    }
+  }
+  const heads=["Measure",...labels.map((n,i)=>n+" · "+data.order[i])];
+  const row=(name,measure)=>[name,...labels.map((_,i)=>measure(i))];
+  const style=({l,id},i)=>l.views[i].styles[id];
+  const quality=(r,i)=>mean(["wall","floor"].map(k=>data.samples[style(r,i)[k]].quality));
+  function distribution(values) {
+    const avg=mean(values);
+    if (avg===null) return "—";
+    return fmt(avg)+" ± "+fmt(Math.sqrt(mean(values.map(v=>(v-avg)**2))))+
+           " ("+fmt(Math.min(...values))+"–"+fmt(Math.max(...values))+")";
+  }
+  function formality(i,local) {
+    if (data.order[i]==="A") return "—";
+    return distribution(rows.map(({l,id,room})=>local?room.draw.formality:l.views[i].targets[id].formality));
+  }
+  const measures=[row("Local formality",i=>formality(i,true)),row("Final formality",i=>formality(i,false)),
+                  row("Selected finish",i=>distribution(rows.map(r=>quality(r,i))))];
+  for (const kind of ["passage","door"]) {
+    const group=edges.filter(e=>e.kind===kind);
+    const prefix=(kind==="door"?"Doors":"Open passages")+" ("+group.length+") · ";
+    measures.push(row(prefix+"mean |Δ formality|",i=>data.order[i]==="A"?"—":fmt(mean(group.map(({l,id,to})=>{
+      const t=l.views[i].targets;
+      return Math.abs(t[id].formality-t[to].formality);
+    })))));
+    for (const surface of ["wall","floor"]) {
+      measures.push(row(prefix+"same "+surface,i=>percent(mean(group.map(({l,id,to})=>{
+        const s=l.views[i].styles;
+        return Number(s[id][surface]===s[to][surface]);
+      })))));
+    }
+  }
+  let counts="";
+  for (const surface of ["wall","floor"]) {
+    const keys=rows.map(r=>labels.map((_,i)=>style(r,i)[surface]));
+    measures.push(row("Distinct "+surface+" materials",i=>new Set(keys.map(k=>k[i])).size));
+    counts+="<details><summary>"+(surface==="floor"?"Floor":"Wall")+" frequencies</summary>"+
+      table(heads,data[surface+"s"].map(k=>row(k,i=>keys.filter(ks=>ks[i]===k).length)))+"</details>";
+  }
+  const activity=Object.keys(data.pull).map(a=>row(a,i=>{
+    const weights=rows.map(r=>r.room.draw.mix[a]);
+    return sum(weights)>0 ? fmt(sum(rows.map((r,j)=>weights[j]*quality(r,i)))/sum(weights)) : "—";
+  }));
+  $("metrics").innerHTML="<p>"+rows.length+" rooms · Mean ± population SD (range). A dash means unavailable.</p>"+
+    table(heads,measures)+"<h3>Selected finish by activity</h3>"+
+    "<p>Mean of wall and floor ratings, weighted by the activity’s share of each room. These ratings describe our reading of the art.</p>"+
+    table(["Activity",...heads.slice(1)],activity)+counts;
+}
+$("scope").add(new Option("All floors",""));
+for (const l of levels) $("scope").add(new Option("Floor "+l.number,l.number));
+$("scope").onchange=metrics;
+$("summary").onclick=()=>{
+  $("scope").value=level.number;
+  metrics();
+  $("report").showModal();
+};
+$("materials").onclick=()=>{
+  let sheet="";
+  for (const [heading,keys] of [["Floors",data.floors],["Walls",data.walls]]) {
+    sheet+="<h3>"+heading+" · "+keys.length+"</h3>";
+    for (const k of keys) {
+      const s=data.samples[k];
+      sheet+=`<article><img src="${s.image}" alt="${k}"><strong>${s.name}</strong>
+        <small>${k} · ${s.family}${s.swap?" · R/B swap":""}</small>
+        <small>Finish ${fmt(s.quality)} · Warm ${fmt(s.warmth)}<br>Light ${fmt(s.light)} · Bold ${fmt(s.bold)}</small></article>`;
+    }
+  }
+  $("sheet").innerHTML=sheet;
+  $("contact").showModal();
+};
+$("reveal").onclick=()=>$("confirm").showModal();
+$("unlock").onclick=()=>{
+  $("confirm").close();
+  revealed=true;
+  $("reveal").hidden=$("hint").hidden=true;
+  $("tools").hidden=false;
+  $("methods").innerHTML=labels.map((n,i)=>"<b>"+viewName(i)+"</b>").join("");
+  panel("inspector");
+  $("summary").click();
+};
+changeFloor(levels[0]);
+</script>
+</html>

@@ -27,6 +27,21 @@ venv/bin/python tower_lab.py --seed 42 --floor 8 --room 5 --planned
 venv/bin/python tower_lab.py --scenario narrow --inventory-seed 29 --activities 0 1 0 0
 ```
 
+### Blind materials experiment
+
+Run from the project root and open the printed file URL. The standalone gallery defaults to seed 42, floors 1, 5 and 8, variant 0. Use `--output PATH` to keep the file somewhere other than `/tmp`.
+
+```sh
+venv/bin/python tools/materials_lab/gallery.py
+venv/bin/python tools/materials_lab/gallery.py --seed 73 --floors 2 6 9 --decoration-variant 1
+```
+
+Use **1–4** to switch views, **Shift + 1–4** for the right pane, and drag to pan. **Fit** can shrink the overview. Use **+** for whole-pixel magnification. Export notes before closing, since local-file storage varies by browser. **Reveal** unlocks the method key, room inspector, heatmaps, summary and contact sheet. Click inside a room to inspect it.
+
+The [experiment](../tools/materials_lab/decorate.py) uses each room's full intended activity mix. Cooking and storage pull formality down and lounging pulls it up by about .2, comparable to one standard deviation of local chance (.24). Doubling area adds .055. The total rise across ten stories is .11. Separate biases favor paving for cooking and bathing at any expense.
+
+Four synchronous rounds retain the local draw at every step. A passage weighs 1 and a door .24. Strength .43 keeps formality local while 1.4 lets palettes travel farther. Restoring palette spread after averaging keeps junctions colorful. Castle taste contributes 36% of each palette axis where enabled. The [swatch table](../tools/materials_lab/materials.py) matches within the desired family, weighting finish twice as heavily as warmth. The ratings are subjective proxies for the current artwork.
+
 ## Inspect a household
 
 ```sh
