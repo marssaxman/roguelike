@@ -33,6 +33,13 @@ MATRIX: dict[str, dict[OfferingKind, float]] = {
 # Normalize each activity to its intended total offering weight.
 ROW_TOTALS = dict(zip(ACTIVITIES, (10, 8, 7, 10, 10, 8, 8, 8)))
 ROW_SCALES = {name: ROW_TOTALS[name] / sum(row.values()) for name, row in MATRIX.items()}
+SELECTION_STRENGTH = 1.
+PRESTIGE_AFFINITY: dict[OfferingKind, float] = {
+    Kind.RANGE: 0., Kind.WORKTABLE: -.3, AssemblyKind.DINING_SET: .2, Kind.CUPBOARD: -.3,
+    AssemblyKind.WRITING_STATION: .4, Kind.BOOKCASE: .4, Kind.CHAIR: 0.,
+    AssemblyKind.SLEEPING: 0., Kind.CABINET: .4, Kind.BATHTUB: 1., Kind.WASHSTAND: -1.,
+    Kind.SETTEE: .6, Kind.ARMCHAIR: .4, Kind.CHEST: -.5,
+}
 REPETITION: dict[OfferingKind, float] = {
     Kind.RANGE: 5., AssemblyKind.WRITING_STATION: 3.,
     AssemblyKind.DINING_SET: 2.5, Kind.WORKTABLE: 1.5, Kind.CUPBOARD: 1.5,
@@ -48,6 +55,9 @@ class InventorySettings:
     activities: ActivityDemand = (1, 0, 0, 0)
     seed: int = 11
     spaciousness: float = 1.
+    # The furnishing experiment varies these independently. Production stays neutral.
+    selection_prestige: float = .5
+    generosity_prestige: float = .5
 
     def __post_init__(self) -> None:
         if len(self.activities) not in (4, 8) or any(not isfinite(a) or a < 0 for a in self.activities):
@@ -63,6 +73,18 @@ class InventorySettings:
         return tuple((kind, tuple(a * MATRIX[name].get(kind, 0) * ROW_SCALES[name]
                                   for a, name in zip(self.activities, ACTIVITIES)))
                      for kind in OFFERING_KINDS)
+
+    @cached_property
+    def acquisition_contributions(self) -> tuple[tuple[OfferingKind, tuple[float, ...]], ...]:
+        if self.selection_prestige == .5:
+            return self.contributions
+        strength = SELECTION_STRENGTH * (2 * self.selection_prestige - 1)
+        factors = {k: 2 ** (strength * affinity) for k, affinity in PRESTIGE_AFFINITY.items()}
+        scales = {name: ROW_TOTALS[name] / sum(w * factors[k] for k, w in row.items())
+                  for name, row in MATRIX.items()}
+        return tuple((k, tuple(a * MATRIX[name].get(k, 0) * factors[k] * scales[name]
+                               for a, name in zip(self.activities, ACTIVITIES)))
+                     for k in OFFERING_KINDS)
 
 
 @dataclass(frozen=True)
@@ -133,7 +155,7 @@ def demand_weights(floor: FurnishingFloor, room_id: int, placed: Sequence[Placem
             gross[Kind.CHAIR] += pressure
             residual[Kind.CHAIR] += pressure if not seats else 0
     demands: list[OfferingDemand] = []
-    for kind, contributions in settings.contributions:
+    for kind, contributions in settings.acquisition_contributions:
         induced = min(8., gross[kind]) if isinstance(kind,Kind) else 0.
         unmet = min(8., residual[kind]) if isinstance(kind,Kind) else 0.
         repetition = REPETITION[kind]
@@ -164,6 +186,10 @@ def furnish_room(floor: FurnishingFloor, room_id: int, settings: InventorySettin
     return replace(layout, placements=placements), terminal
 
 
+def cabinet_rng(seed: int, identity: int) -> Random:
+    return Random(f"cabinet:{seed}:{identity}")
+
+
 def acquire_room(catalogue: RoomCatalogue, settings: InventorySettings, *,
                  observer: Callable[[InventoryDecision], None] | None = None,
                  checkpoint: Callable[[], None] | None = None,
@@ -183,6 +209,8 @@ def acquire_room(catalogue: RoomCatalogue, settings: InventorySettings, *,
     dining: set[int] = set()
     decisions: list[InventoryDecision] = []
     rng = Random((settings.seed << 32) | 0x504C4142)
+    # Size targets always use the unadjusted intentions plus gross induced demand.
+    size_demand = {k: sum(values) for k, values in settings.contributions}
 
     for index in range(SAFETY_DRAWS + 1):
         if checkpoint:
@@ -206,10 +234,11 @@ def acquire_room(catalogue: RoomCatalogue, settings: InventorySettings, *,
                 demand = options.pop(chosen)
                 identity = max((p.offering.id for p in catalogue.placed), default=0) + 1
                 # Optional members cannot consume the room's lottery or pose draws.
-                cabinet_rng = Random(f"cabinet:{settings.seed}:{identity}") if demand.kind is AssemblyKind.SLEEPING else None
+                cabinets = cabinet_rng(settings.seed, identity) if demand.kind is AssemblyKind.SLEEPING else None
                 members = acquire(catalogue, demand.kind, identity,
-                                  sum(demand.contributions) + demand.induced,
-                                  settings.activities[1], rng, checkpoint, cabinet_rng=cabinet_rng)
+                                  size_demand[demand.kind] + demand.induced,
+                                  settings.activities[1], rng, checkpoint, cabinet_rng=cabinets,
+                                  generosity_prestige=settings.generosity_prestige)
                 if members:
                     catalogue.commit(members)
                     selected = demand.kind

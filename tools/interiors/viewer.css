@@ -1,0 +1,105 @@
+:root {color-scheme:dark; --bg:#10151b; --panel:#1b222b; --line:#35404a; --ink:#f6f2e9;
+  --muted:#b2bec8; --gold:#efca83; font:14px/1.4 Lato,system-ui,sans-serif; font-variant-numeric:tabular-nums}
+* {box-sizing:border-box}
+[hidden] {display:none !important}
+body {margin:0; height:100dvh; background:var(--bg); color:var(--ink); display:flex; flex-direction:column}
+header,nav,.row,.group,.heading,footer {display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+header,nav,footer,.heading {justify-content:space-between}
+header,nav,footer {padding:10px 22px; border-bottom:1px solid var(--line)}
+header,aside,dialog {background:var(--panel)}
+header {padding-block:13px}
+.brand {gap:14px}
+h1,h2,h3,p {margin:0}
+h1,h2 {font:normal 25px/1.1 Georgia,"Liberation Serif",serif}
+h1 span {color:var(--gold)}
+h3 {font-size:15px; margin:12px 0 5px}
+small,p,.muted,footer {color:var(--muted)}
+small {font-size:12px}
+a,b {color:var(--gold)}
+#seed {padding-left:16px; border-left:1px solid #49525b; font-size:13px}
+button,select {font:inherit; color:inherit; border:1px solid #434e5a; border-radius:6px; background:#232b35;
+  padding:6px 11px; cursor:pointer; white-space:nowrap}
+button:hover,select:hover {border-color:var(--gold); background:#313a45}
+:focus-visible {outline:2px solid var(--gold); outline-offset:2px}
+button:disabled {opacity:.4; cursor:default}
+button[aria-pressed=true] {background:var(--gold); color:#201c17; border-color:var(--gold); font-weight:700}
+button svg {vertical-align:-3px; margin-right:6px; color:var(--gold)}
+.group {gap:2px; padding:2px; background:#0a0e13; border-radius:7px; flex-wrap:nowrap}
+.group button {min-width:32px; padding:5px 10px; border-color:transparent}
+.group button:not([aria-pressed=true]) {background:none}
+.group button:hover {border-color:#82735b}
+input {accent-color:var(--gold); width:15px; height:15px; margin:0}
+label.row {cursor:pointer; gap:6px}
+#visibility {gap:18px}
+#zoom {min-width:48px; text-align:center}
+#overview {flex:1; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr));
+  gap:12px; padding:12px 20px 16px; min-height:0; overflow:auto}
+.story {display:flex; flex-direction:column; padding:12px; gap:12px; border:1px solid #303a43; background:#171e26;
+  border-radius:10px; text-align:left}
+.story:hover {background:#202a34}
+.story .heading {width:100%; gap:3px; flex-wrap:nowrap; font-size:15px}
+.story small {font-size:13px}
+.mini {position:relative; width:100%; flex:1; min-height:0}
+.mini>*,.stage>* {position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none}
+#work,main,section {display:flex; flex:1; min-width:0; min-height:0}
+section {flex-direction:column}
+section+section {border-left:1px solid #49515b}
+.switch {justify-content:center; flex-wrap:nowrap; padding:7px; background:#171e26; border-bottom:1px solid var(--line)}
+.switch select {min-width:0; width:185px}
+.viewport {flex:1; position:relative; overflow:hidden; cursor:grab; touch-action:none; user-select:none}
+.viewport:active {cursor:grabbing}
+.stage {position:absolute; pointer-events:none}
+.stage img,aside img,#sheet img {image-rendering:pixelated}
+.stage.reduced img {image-rendering:auto}
+footer {font-size:13px; border-top:1px solid var(--line); border-bottom:none; justify-content:center; gap:12px 24px; min-height:46px}
+.key {display:inline-flex; align-items:center; gap:6px; white-space:nowrap}
+.chip {display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:0}
+.ramp {width:190px; height:9px; border-radius:2px; display:flex; justify-content:space-between; margin-bottom:15px}
+.ramp small {margin-top:10px; font-size:11px}
+aside {width:min(316px,38vw); overflow:auto; border-left:1px solid var(--line); padding:14px; font-size:13px}
+aside .heading {margin-bottom:4px}
+aside h2 {font-size:21px}
+aside h3 {margin:9px 0 4px; font-size:14px}
+aside button {padding:4px 7px}
+aside p {margin:.4em 0}
+.finish {display:flex; align-items:center; gap:11px; margin:10px 0}
+.finish img {width:80px; height:48px}
+.finish small,#sheet small {display:block}
+.mix {display:grid; grid-template-columns:repeat(2,1fr); gap:4px; font-size:12px}
+.link {display:flex; align-items:center; justify-content:space-between; width:100%; margin-top:4px; font-size:12px; line-height:1.2}
+.link small {white-space:normal; text-align:right}
+dialog {border:1px solid #565960; color:inherit; border-radius:10px; padding:0 20px 18px; width:min(1080px,96vw); max-height:92dvh}
+dialog::backdrop {background:#050608c9}
+dialog .heading {position:sticky; top:0; padding:17px 0 12px; background:var(--panel)}
+table {border-collapse:collapse; width:100%; font-size:13px; margin:.4rem 0 .8rem; white-space:nowrap}
+th,td {padding:4px 7px; border-bottom:1px solid var(--line); text-align:right}
+th {font-weight:500; color:var(--muted)}
+th:first-child,td:first-child {text-align:left}
+#inspection th,#inspection td {padding:3px 1px; font-size:12px}
+#inspection td:first-child {white-space:normal}
+#sheet {display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px}
+#sheet article {padding:11px; border-radius:7px; background:var(--bg)}
+#sheet img {display:block; width:160px; height:96px; margin:0 auto 9px}
+#sheet h3 {grid-column:1/-1}
+#sheet b {float:right}
+.columns {display:grid; grid-template-columns:1fr 1fr; gap:26px}
+#metrics {overflow:auto}
+@media(max-width:1150px) {
+  #overview {gap:7px; padding:8px}
+  .story {padding:7px; gap:7px}
+  header,nav {padding:7px 10px}
+  .story .heading {font-size:13px}
+  .row {gap:6px}
+  .story small {font-size:12px}
+}
+@media(max-width:870px) {
+  :root {font-size:12px}
+  h1 {font-size:19px}
+  .brand svg,header button svg {display:none}
+  #overview {grid-template-columns:repeat(auto-fit,minmax(162px,1fr)); grid-template-rows:none; grid-auto-rows:max(193px,27vw)}
+  aside {position:absolute; right:0; width:min(316px,90vw); top:0; bottom:0; z-index:1}
+  .switch select {min-width:0; max-width:100%}
+  .columns {grid-template-columns:1fr; gap:0}
+  footer {gap:5px 10px; font-size:11px}
+  button,select,.group button {padding:4px 7px}
+}

@@ -4,111 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tower of Bob · Interiors</title>
 <style>
-:root {color-scheme:dark; --bg:#10151b; --panel:#1b222b; --line:#35404a; --ink:#f6f2e9;
-  --muted:#b2bec8; --gold:#efca83; font:14px/1.4 Lato,system-ui,sans-serif; font-variant-numeric:tabular-nums}
-* {box-sizing:border-box}
-[hidden] {display:none !important}
-body {margin:0; height:100dvh; background:var(--bg); color:var(--ink); display:flex; flex-direction:column}
-header,nav,.row,.group,.heading,footer {display:flex; align-items:center; gap:10px; flex-wrap:wrap}
-header,nav,footer,.heading {justify-content:space-between}
-header,nav,footer {padding:10px 22px; border-bottom:1px solid var(--line)}
-header,aside,dialog {background:var(--panel)}
-header {padding-block:13px}
-.brand {gap:14px}
-h1,h2,h3,p {margin:0}
-h1,h2 {font:normal 25px/1.1 Georgia,"Liberation Serif",serif}
-h1 span {color:var(--gold)}
-h3 {font-size:15px; margin:12px 0 5px}
-small,p,.muted,footer {color:var(--muted)}
-small {font-size:12px}
-a,b {color:var(--gold)}
-#seed {padding-left:16px; border-left:1px solid #49525b; font-size:13px}
-button,select {font:inherit; color:inherit; border:1px solid #434e5a; border-radius:6px; background:#232b35;
-  padding:6px 11px; cursor:pointer; white-space:nowrap}
-button:hover,select:hover {border-color:var(--gold); background:#313a45}
-:focus-visible {outline:2px solid var(--gold); outline-offset:2px}
-button:disabled {opacity:.4; cursor:default}
-button[aria-pressed=true] {background:var(--gold); color:#201c17; border-color:var(--gold); font-weight:700}
-button svg {vertical-align:-3px; margin-right:6px; color:var(--gold)}
-.group {gap:2px; padding:2px; background:#0a0e13; border-radius:7px; flex-wrap:nowrap}
-.group button {min-width:32px; padding:5px 10px; border-color:transparent}
-.group button:not([aria-pressed=true]) {background:none}
-.group button:hover {border-color:#82735b}
-input {accent-color:var(--gold); width:15px; height:15px; margin:0}
-label.row {cursor:pointer; gap:6px}
-#visibility {gap:18px}
-#zoom {min-width:48px; text-align:center}
-#overview {flex:1; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr));
-  gap:12px; padding:12px 20px 16px; min-height:0; overflow:auto}
-.story {display:flex; flex-direction:column; padding:12px; gap:12px; border:1px solid #303a43; background:#171e26;
-  border-radius:10px; text-align:left}
-.story:hover {background:#202a34}
-.story .heading {width:100%; gap:3px; flex-wrap:nowrap; font-size:15px}
-.story small {font-size:13px}
-.mini {position:relative; width:100%; flex:1; min-height:0}
-.mini>*,.stage>* {position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none}
-#work,main,section {display:flex; flex:1; min-width:0; min-height:0}
-section {flex-direction:column}
-section+section {border-left:1px solid #49515b}
-.switch {justify-content:center; flex-wrap:nowrap; padding:7px; background:#171e26; border-bottom:1px solid var(--line)}
-.switch select {min-width:0; width:185px}
-.viewport {flex:1; position:relative; overflow:hidden; cursor:grab; touch-action:none; user-select:none}
-.viewport:active {cursor:grabbing}
-.stage {position:absolute; pointer-events:none}
-.stage img,aside img,#sheet img {image-rendering:pixelated}
-.stage.reduced img {image-rendering:auto}
-footer {font-size:13px; border-top:1px solid var(--line); border-bottom:none; justify-content:center; gap:12px 24px; min-height:46px}
-.key {display:inline-flex; align-items:center; gap:6px; white-space:nowrap}
-.chip {display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:0}
-.ramp {width:190px; height:9px; border-radius:2px; display:flex; justify-content:space-between; margin-bottom:15px}
-.ramp small {margin-top:10px; font-size:11px}
-aside {width:min(316px,38vw); overflow:auto; border-left:1px solid var(--line); padding:14px; font-size:13px}
-aside .heading {margin-bottom:4px}
-aside h2 {font-size:21px}
-aside h3 {margin:9px 0 4px; font-size:14px}
-aside button {padding:4px 7px}
-aside p {margin:.4em 0}
-.finish {display:flex; align-items:center; gap:11px; margin:10px 0}
-.finish img {width:80px; height:48px}
-.finish small,#sheet small {display:block}
-.mix {display:grid; grid-template-columns:repeat(2,1fr); gap:4px; font-size:12px}
-.link {display:flex; align-items:center; justify-content:space-between; width:100%; margin-top:4px; font-size:12px; line-height:1.2}
-.link small {white-space:normal; text-align:right}
-dialog {border:1px solid #565960; color:inherit; border-radius:10px; padding:0 20px 18px; width:min(1080px,96vw); max-height:92dvh}
-dialog::backdrop {background:#050608c9}
-dialog .heading {position:sticky; top:0; padding:17px 0 12px; background:var(--panel)}
-table {border-collapse:collapse; width:100%; font-size:13px; margin:.4rem 0 .8rem; white-space:nowrap}
-th,td {padding:4px 7px; border-bottom:1px solid var(--line); text-align:right}
-th {font-weight:500; color:var(--muted)}
-th:first-child,td:first-child {text-align:left}
-#inspection th,#inspection td {padding:3px 1px; font-size:12px}
-#inspection td:first-child {white-space:normal}
-#sheet {display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px}
-#sheet article {padding:11px; border-radius:7px; background:var(--bg)}
-#sheet img {display:block; width:160px; height:96px; margin:0 auto 9px}
-#sheet h3 {grid-column:1/-1}
-#sheet b {float:right}
-.columns {display:grid; grid-template-columns:1fr 1fr; gap:26px}
-#metrics {overflow:auto}
-@media(max-width:1150px) {
-  #overview {gap:7px; padding:8px}
-  .story {padding:7px; gap:7px}
-  header,nav {padding:7px 10px}
-  .story .heading {font-size:13px}
-  .row {gap:6px}
-  .story small {font-size:12px}
-}
-@media(max-width:870px) {
-  :root {font-size:12px}
-  h1 {font-size:19px}
-  .brand svg,header button svg {display:none}
-  #overview {grid-template-columns:repeat(auto-fit,minmax(162px,1fr)); grid-template-rows:none; grid-auto-rows:max(193px,27vw)}
-  aside {position:absolute; right:0; width:min(316px,90vw); top:0; bottom:0; z-index:1}
-  .switch select {min-width:0; max-width:100%}
-  .columns {grid-template-columns:1fr; gap:0}
-  footer {gap:5px 10px; font-size:11px}
-  button,select,.group button {padding:4px 7px}
-}
+__STYLES__
 </style>
 <header>
   <div class="row brand">
@@ -166,107 +62,7 @@ th:first-child,td:first-child {text-align:left}
 <script>
 "use strict";
 const data = __GALLERY__;
-const $ = id => document.getElementById(id);
-const {levels,samples,pitch} = data;
-const modes = {art:"Artwork", prestige:"Prestige", activity:"Dominant activity", grade:"Wall construction", family:"Flooring family"};
-const grades = {rough:"Rough stone", dressed:"Dressed stone", paneling:"Wooden paneling", paper:"Decorative wallpaper"};
-const families = {paving:"Stone paving", boards:"Wooden boards"};
-const craftsmanship = ["plain","comfortable","extravagant"];
-const colors = {
-  activity:{cooking:"#d37345", eating:"#ecc15a", reading:"#4f9cc4", writing:"#7066ae",
-            sleeping:"#375783", bathing:"#5bcdbd", lounging:"#ce6b93", storage:"#888e61"},
-  grade:{rough:"#415cbb", dressed:"#279d96", paneling:"#de7154", paper:"#ffda70"},
-  family:{paving:"#6194b6", boards:"#e5a05f"}
-};
-const ramp = ["#192e62","#235689","#187e92","#2ba590","#8fca88","#e4de89","#fff2b4"];
-const chip = color=>`<i class="chip" style="background:${color}"></i>`;
-const fmt = n=>n.toFixed(2);
-const num = n=>n==null?"—":n.toFixed(3);
-const rate = (v,n=1)=>n?(100*v/n).toFixed(1)+"%":"—";
-const sum = xs=>xs.reduce((a,b)=>a+b,0);
-const mean = xs=>xs.length?sum(xs)/xs.length:null;
-const area = r=>r.w*r.h;
-const storyName = l=>"Story "+String(l.number).padStart(2,"0");
-const cap = s=>s[0].toUpperCase()+s.slice(1);
-$("seed").textContent=`Seed ${data.seed}  ·  Decoration variant ${data.variant}`;
-
-for (const l of levels) {
-  l.list=Object.values(l.rooms);
-  l.mean=mean(l.list.map(r=>r.prestige));
-  for (const r of l.list) {
-    r.activity=Object.keys(r.mix).reduce((a,b)=>r.mix[a]>=r.mix[b]?a:b);
-    r.grade=samples[r.wall].grade;
-    r.family=samples[r.floor].family;
-    r.links=[];
-  }
-  for (const {a,b,kind} of l.edges) {
-    l.rooms[a].links.push({room:l.rooms[b],kind});
-    l.rooms[b].links.push({room:l.rooms[a],kind});
-  }
-}
-const rooms=levels.flatMap(l=>l.list);
-let level=null, selected=null, comparing=false, overviewMode="art";
-let center, zoom, fitting=true;
-
-function prestigeColor(v) {
-  const t=v*(ramp.length-1), i=Math.min(Math.floor(t),ramp.length-2);
-  const rgb=[1,3,5].map(k=>{
-    const a=parseInt(ramp[i].slice(k,k+2),16), b=parseInt(ramp[i+1].slice(k,k+2),16);
-    return Math.round(a+(b-a)*(t-i));
-  });
-  return `rgb(${rgb})`;
-}
-function legend(mode) {
-  if (mode==="art") return "";
-  if (mode==="prestige") return `<span class="key">Prestige <span class="ramp" style="background:linear-gradient(90deg,${ramp})">
-    <small>0</small><small>0.25</small><small>0.50</small><small>0.75</small><small>1</small></span></span>`;
-  return Object.entries(colors[mode]).map(([k,c])=>`<span>${chip(c)}${grades[k]||families[k]||cap(k)}</span>`).join("");
-}
-
-function layers(stage,l) {
-  stage.innerHTML=`<img alt="Architecture" src="${l.image}"><img alt="Furniture">
-    <svg viewBox="0 0 ${l.size[0]/pitch} ${l.size[1]/pitch}" aria-hidden="true"></svg>`;
-}
-function draw(stage,l,mode,appearance) {
-  const [map,furniture,svg]=stage.children;
-  map.hidden=mode!=="art";
-  furniture.hidden=map.hidden||!$("furniture").checked;
-  if (!furniture.hidden && furniture.dataset.appearance!==appearance) {
-    furniture.src=l.furniture[appearance];
-    furniture.dataset.appearance=appearance;
-  }
-  const rect=(r,d,attrs)=>`<rect x="${r.x-d}" y="${r.y-d}" width="${r.w+2*d}" height="${r.h+2*d}" ${attrs}/>`;
-  const fill=r=>mode==="prestige"?prestigeColor(r.prestige):colors[mode][r[mode]];
-  let art="";
-  if (map.hidden) {
-    // Tile-wide walls surround the rooms. An open threshold joins both room colors.
-    art=`<g fill="#404951">${l.list.map(r=>rect(r,1,"")).join("")}</g>`;
-    for (const r of l.list) art+=rect(r,.14,`fill="${fill(r)}"`);
-    for (const {a,b,at:[x,y],side,kind} of l.edges) {
-      const angle={east:0,south:90,west:180,north:270}[side];
-      const mark=kind==="door" ? '<rect x="-.31" y="-.55" width=".62" height="1.1" fill="#ffd079" stroke="#332d28" stroke-width=".1"/>' :
-        `<rect x="-.45" y="-.57" width=".48" height="1.14" fill="${fill(l.rooms[a])}"/>
-         <rect y="-.57" width=".45" height="1.14" fill="${fill(l.rooms[b])}"/>`;
-      art+=`<g transform="translate(${x+.5} ${y+.5}) rotate(${angle})">${mark}</g>`;
-    }
-  }
-  if ($("values").checked) {
-    const scale=svg.getScreenCTM().a;
-    for (const r of l.list) {
-      const size=Math.min(14/scale,r.w/2.7,r.h*.57);
-      if (size*scale<10) continue;
-      art+=`<text x="${r.x+r.w/2}" y="${r.y+r.h/2}" dy=".34em" text-anchor="middle" font-weight="bold"
-        font-size="${size}" fill="white" stroke="#101722" stroke-width="${size*.25}" paint-order="stroke">${fmt(r.prestige)}</text>`;
-    }
-  }
-  if (selected) {
-    for (const [w,c] of [[5,"#161622"],[2.5,"#fff1bc"]])
-      art+=rect(selected,0,`fill="none" stroke="${c}" stroke-width="${w}" vector-effect="non-scaling-stroke"`);
-  }
-  svg.innerHTML=art;
-}
-
-const pressed=(b,state)=>b.setAttribute("aria-pressed",state);
+__VIEWER__
 for (const k of ["art","prestige","activity"]) {
   const b=document.createElement("button");
   b.textContent=modes[k];
@@ -274,18 +70,6 @@ for (const k of ["art","prestige","activity"]) {
   b.onclick=()=>{overviewMode=k; panes[0].mode.value=k; render();};
   $("modes").append(b);
 }
-const previews=levels.map(l=>{
-  $("story").add(new Option(storyName(l),l.number));
-  const b=document.createElement("button");
-  b.className="story";
-  b.innerHTML=`<div class="heading"><strong>${storyName(l)}</strong>
-    <small>${chip(prestigeColor(l.mean))}Mean ${num(l.mean)}</small></div><div class="mini"></div>`;
-  b.title=`${l.list.length} rooms · Mean prestige ${num(l.mean)} · Open story`;
-  b.onclick=()=>changeFloor(l);
-  $("overview").append(b);
-  layers(b.lastElementChild,l);
-  return b.lastElementChild;
-});
 $("appearance").add(new Option("Prestige-sensitive","prestige"));
 for (const grade of craftsmanship) $("appearance").add(new Option("All "+grade,grade));
 const panes=[0,1].map(side=>{
@@ -307,22 +91,6 @@ const panes=[0,1].map(side=>{
   return {pane,mode,appearance,viewport,stage:viewport.firstElementChild};
 });
 $("appearance").onchange=()=>{panes[0].appearance.value=$("appearance").value; maps();};
-function changeFloor(l) {
-  level=l;
-  selected=null;
-  $("inspector").hidden=true;
-  $("overview").hidden=$("modes").hidden=!!l;
-  $("work").hidden=$("storyTools").hidden=$("camera").hidden=!l;
-  if (l) {
-    $("story").value=l.number;
-    $("prev").disabled=l===levels[0];
-    $("next").disabled=l===levels.at(-1);
-    $("storyStats").textContent=`${l.list.length} rooms · Mean ${num(l.mean)}`;
-    for (const p of panes) layers(p.stage,l);
-    fitting=true;
-  }
-  render();
-}
 function maps() {
   if (level) {
     for (const p of panes) if (!p.pane.hidden) draw(p.stage,level,p.mode.value,p.appearance.value);
@@ -346,25 +114,12 @@ function render() {
   $("keys").innerHTML=keys?keys+openings:hint;
   layout();
 }
-function layout() {
-  if (level) position();
-  maps();
-}
-$("prev").onclick=()=>changeFloor(levels[level.number-2]);
-$("next").onclick=()=>changeFloor(levels[level.number]);
-$("story").onchange=()=>changeFloor(levels[+$("story").value-1]);
-$("back").onclick=()=>changeFloor(null);
 $("compare").onclick=()=>{
   comparing=!comparing;
   if (comparing && panes[0].mode.value===panes[1].mode.value && panes[0].mode.value!=="art")
     panes[1].mode.value="art";
   render();
 };
-$("furniture").onchange=render;
-$("values").onchange=maps;
-$("plus").onclick=()=>zoomBy(1);
-$("minus").onclick=()=>zoomBy(-1);
-$("fit").onclick=()=>{fitting=true; layout();};
 document.onkeydown=e=>{
   if (!level || document.querySelector("dialog[open]") || e.target.matches("select") || e.metaKey || e.altKey || e.ctrlKey) return;
   if (e.key==="Escape") selected?selectRoom(null):changeFloor(null);
@@ -372,131 +127,21 @@ document.onkeydown=e=>{
   if (e.key==="ArrowRight") $("next").click();
 };
 
-// Both panes use one camera in native artwork pixels.
-function position() {
-  const [l,t,r,b]=level.bounds;
-  const w=panes[0].viewport.clientWidth, h=panes[0].viewport.clientHeight;
-  if (fitting) {
-    const fit=Math.min((w-12)/(r-l),(h-12)/(b-t));
-    zoom=fit>=1?Math.min(8,Math.floor(fit)):Math.max(.05,fit);
-    center=[(l+r)/2,(t+b)/2];
-  }
-  pressed($("fit"),fitting);
-  $("minus").disabled=zoom<=1;
-  $("plus").disabled=zoom>=8;
-  $("zoom").textContent=zoom>=1?zoom+"×":Math.round(zoom*100)+"%";
-  center[0]=Math.max(l,Math.min(r,center[0]));
-  center[1]=Math.max(t,Math.min(b,center[1]));
-  for (const {stage,viewport} of panes) {
-    stage.classList.toggle("reduced",zoom<1);
-    const style=stage.style;
-    style.left=Math.round(viewport.clientWidth/2-center[0]*zoom)+"px";
-    style.top=Math.round(viewport.clientHeight/2-center[1]*zoom)+"px";
-    style.width=level.size[0]*zoom+"px";
-    style.height=level.size[1]*zoom+"px";
-  }
-}
-const observer=new ResizeObserver(layout);
-observer.observe(panes[0].viewport);
-observer.observe(previews[0]);
-function zoomBy(direction, x=0, y=0) {
-  const next = Math.max(1,Math.min(8,Math.floor(zoom)+direction));
-  if ((direction<0 && zoom<=1) || next===zoom) return;
-  center = [center[0]+x*(1/zoom-1/next), center[1]+y*(1/zoom-1/next)];
-  fitting = false;
-  zoom = next;
-  layout();
-}
-function gestures(viewport) {
-  viewport.onwheel = e=>{
-    if (e.ctrlKey || !e.deltaY) return;
-    e.preventDefault();
-    const rect = viewport.getBoundingClientRect();
-    zoomBy(-Math.sign(e.deltaY),e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2);
-  };
-  let start;
-  viewport.onpointerdown = e=>{
-    if (e.button!==0) return;
-    viewport.setPointerCapture(e.pointerId);
-    start = {x:e.clientX,y:e.clientY,center:[...center],moved:false};
-  };
-  viewport.onpointermove = e=>{
-    if (!start) return;
-    const dx=e.clientX-start.x, dy=e.clientY-start.y;
-    if (!start.moved && Math.hypot(dx,dy)<4) return;
-    start.moved=true;
-    fitting=false;
-    center = [start.center[0]-dx/zoom,start.center[1]-dy/zoom];
-    position();
-  };
-  viewport.onpointerup = e=>{
-    if (start && !start.moved) {
-      const rect = viewport.firstElementChild.getBoundingClientRect();
-      const x=Math.floor((e.clientX-rect.left)/zoom/data.pitch), y=Math.floor((e.clientY-rect.top)/zoom/data.pitch);
-      const room=level.list.find(r=>x>=r.x && y>=r.y && x<r.x+r.w && y<r.y+r.h);
-      selectRoom(room);
-    }
-    start=null;
-  };
-  viewport.onpointercancel = ()=>{ start=null; };
-}
-
-function table(head,rows) {
-  return "<table><thead><tr>"+head.map(h=>"<th>"+h+"</th>").join("")+"</tr></thead><tbody>"+
-    rows.map(row=>"<tr>"+row.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("")+"</tbody></table>";
-}
-function sample(key) {
-  const s=samples[key];
-  return `<div class="finish"><img src="${s.image}" alt="${key}"><div><small>${families[s.family]||grades[s.grade]}</small>
-    <strong>${s.name}</strong><small>${key}</small></div></div>`;
-}
-function craftCounts(groups,byObject) {
-  return craftsmanship.map(grade=>sum(groups.filter(g=>g.grade===grade).map(g=>byObject?g.kinds.length:1)));
-}
-function furnishings(groups) {
-  if (!groups.length) return "<p>No furnishings</p>";
-  const counts=craftCounts(groups,true);
-  const totals=craftsmanship.map((g,i)=>`${counts[i]} ${g}`).join(" · ");
-  const rows=groups.map(({kinds,grade})=>{
-    const pieces=[...new Set(kinds)].map(kind=>{
-      const n=kinds.filter(k=>k===kind).length;
-      return cap(kind)+(n>1?" ×"+n:"");
-    });
-    return [pieces.join(" + "),cap(grade)];
-  });
-  return `<p>${totals}</p>${table(["Piece or set","Grade"],rows)}`;
-}
-function selectRoom(r,follow=false) {
-  selected=r;
-  if (r && !fitting && (follow || $("inspector").hidden)) center=[pitch*(r.x+r.w/2),pitch*(r.y+r.h/2)];
-  $("inspector").hidden=!r;
-  layout();
-  if (!r) return;
-  $("roomName").textContent=`${storyName(level)} · Room ${r.id}`;
-  const mix=Object.entries(r.mix).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([a,v])=>
-    `<span>${chip(colors.activity[a])}${cap(a)} ${v<.0005?"&lt;0.1%":rate(v)}</span>`).join("");
+function inspect(r) {
   const palette=["Warmth","Lightness","Boldness","Joinery"].map((name,i)=>[name,fmt(r.local[i]),fmt(r.palette[i])]);
   const initial=samples[r.initial];
   const change=r.initial===r.floor?"Floor unchanged":`${initial.family===r.family?"Finish":"Family"} changed from ${initial.name}`;
-  const links=r.links.map(({room,kind})=>{
-    const same=["floor","wall"].filter(k=>room[k]===r[k]);
-    return `<button class="link" data-go="${room.id}"><span>Room ${room.id} · ${kind==="door"?"Door":"Open passage"}<br>
-      <small>Prestige ${num(room.prestige)}</small></span><small>${same.length?"Same "+same.join(" & "):"No match"} ↗</small></button>`;
-  });
-  $("inspection").innerHTML=`<div class="heading"><span>${area(r)} tiles</span><span>${chip(prestigeColor(r.prestige))}Prestige <b>${num(r.prestige)}</b></span></div>
+  $("inspection").innerHTML=`${roomHeading(r)}
     ${sample(r.floor)}${sample(r.wall)}
     <h3>Assigned craftsmanship</h3>${furnishings(r.furnishings)}
-    <h3>Intended activities</h3><div class="mix">${mix||"None"}</div>
+    ${activityMix(r)}
     <h3>Palette</h3>${table(["Preference","Local","Correlated"],palette)}
     <h3>Material choices</h3>
     <p>Boards &nbsp; ${rate(r.boards)} → <b>${rate(r.adjusted)}</b> after continuity<br>
     Boards roll ${rate(r.roll)} · Lining ${rate(r.lining)}</p>
     <p>${change}</p>
-    <h3>Connections</h3>${links.join("")||"None"}`;
-  $("inspector").scrollTop=0;
-  for (const b of $("inspection").querySelectorAll("button")) b.onclick=()=>selectRoom(level.rooms[b.dataset.go],true);
+    ${connections(r)}`;
 }
-$("close").onclick=()=>selectRoom(null);
 
 const usedBy=key=>rooms.filter(r=>r.floor===key||r.wall===key);
 $("materials").onclick=()=>{
@@ -550,6 +195,7 @@ $("summary").onclick=()=>{
   $("report").showModal();
 };
 for (const dialog of document.querySelectorAll("dialog")) dialog.querySelector("button").onclick=()=>dialog.close();
+watchSize();
 changeFloor(null);
 </script>
 </html>

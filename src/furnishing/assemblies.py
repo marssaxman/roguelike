@@ -129,12 +129,20 @@ def _cabinet(state: RoomAccess, bed: Placement, offering: Offering, point: Posit
     return Placement(offering, site) if isinstance(site, Site) else None
 
 
+def requested_cabinets(prestige: float, draw: float) -> int:
+    # Interpolate the cumulative probabilities for zero and at most one cabinet.
+    t = abs(2 * prestige - 1)
+    zero, at_most_one = (.75, .95) if prestige < .5 else (.05, .25)
+    if draw < (1-t) * .30 + t * zero:
+        return 0
+    return 1 if draw < (1-t) * .70 + t * at_most_one else 2
+
+
 def grow_sleeping(floor: FurnishingFloor, room: RoomAnalysis, placed: Sequence[Placement],
-                  bed: Placement, rng: Random) -> list[Placement]:
+                  bed: Placement, rng: Random, prestige: float = .5) -> list[Placement]:
     """A bed always succeeds. Each optional cabinet must also work independently."""
     assert isinstance(bed.site, RectSite) and isinstance(bed.site.pose, BedPose)
-    draw = rng.random()
-    count = 0 if draw < .3 else 1 if draw < .7 else 2
+    count = requested_cabinets(prestige, rng.random())
     members = [bed]
     if count:
         options = list(bed.site.pose.head_neighbors(bed.site.position))
