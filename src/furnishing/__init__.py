@@ -1,6 +1,6 @@
-"""Graph-level activity distribution, physical room furnishing and affordances.
+"""Floor activity and prestige planning, physical room furnishing and affordances.
 
-Use furnish_floor for the ordinary production path, or allocate_activities
+Use furnish_floor for the ordinary production path, or allocate_activities, plan_prestige
 and furnish_assigned_room for separately controlled stages. The observable
 furnish_room interface supports Tower Lab and room-local experimentation.
 """
@@ -11,6 +11,7 @@ from furnishing.model import FurnishingFloor, Kind, Offering, Placement, Site, p
 from furnishing.geometry import BedPose, Pose, RectSite, SizedOffering, occupied_tiles, interaction_tiles
 from furnishing.assemblies import AssemblyKind
 from furnishing.planning import allocate_activities, analyze_exposure, RoomGraph, RoomExposure
+from furnishing.prestige import plan_prestige
 from furnishing.floor import FurnishedFloor, FurnishedRoom, FurnitureAssembly, furnish_floor, furnish_assigned_room, room_seed
 
 __all__ = [
@@ -18,6 +19,6 @@ __all__ = [
     "Kind", "Layout", "Offering", "Placement", "Site", "Pose", "RectSite", "SizedOffering",
     "AssemblyKind", "occupied_tiles", "interaction_tiles",
     "furnish_room", "prepare_floor", "BedPose", "ActivityDemand",
-    "allocate_activities", "analyze_exposure", "RoomGraph", "RoomExposure",
+    "allocate_activities", "plan_prestige", "analyze_exposure", "RoomGraph", "RoomExposure",
     "FurnishedFloor", "FurnishedRoom", "FurnitureAssembly", "furnish_floor", "furnish_assigned_room", "room_seed",
 ]

@@ -34,7 +34,7 @@ class FlightTests(TestCase):
         floor = GameMap(self.engine, BaseMap(tiles, [], []))
         if chair is not None:
             seat = Placement(SizedOffering(1, Kind.CHAIR), Site(1, chair, chair))
-            floor.furnished_rooms = {1: FurnishedRoom(1, (0.,)*8, 42, (seat,), (), None)}
+            floor.furnished_rooms = {1: FurnishedRoom(1, (0.,)*8, .5, 42, (seat,), (), None)}
             floor._derive_terrain_masks()
             floor.household_environment = Environment(
                 (Opportunity(Activity.EAT, Capability.DINE, chair, seat=seat),), {}, {})

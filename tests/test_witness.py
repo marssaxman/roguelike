@@ -41,7 +41,7 @@ class WitnessTests(TestCase):
         base = builder.build()
         base.entry = (1, 1)
         station = Placement(SizedOffering(1, Kind.GUARD_STATION), Site(1, (14, 3), (13, 3)))
-        room = FurnishedRoom(1, (0.,)*8, 42, (station,), (), None)
+        room = FurnishedRoom(1, (0.,)*8, .5, 42, (station,), (), None)
         self.floor = GameMap(self.engine, base, furnished_rooms={1: room})
         self.engine.activate_floor(self.floor)
         self.player.place(2, 3, self.floor)

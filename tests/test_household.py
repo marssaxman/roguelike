@@ -60,7 +60,7 @@ class HouseholdTests(TestCase):
         self.rng = np.random.default_rng(42)
         self.engine = Engine(deepcopy(entity_factories.player), np.random.default_rng(42))
         self.chair = Placement(SizedOffering(1, Kind.CHAIR), Site(1, (3, 3), (3, 3)))
-        self.room = FurnishedRoom(1, (0.,)*8, 42, (self.chair,), (), None)
+        self.room = FurnishedRoom(1, (0.,)*8, .5, 42, (self.chair,), (), None)
         self.floor = self.make_floor()
         self.engine.game_map = self.floor
         self.engine.player.place(1, 1, self.floor)
@@ -189,7 +189,7 @@ class HouseholdTests(TestCase):
 
     def test_cached_approaches_respect_occupancy_speed_and_furniture_origin(self) -> None:
         second = Placement(SizedOffering(2, Kind.CHAIR), Site(1, (3, 4), (3, 4)))
-        self.floor.furnished_rooms[1] = FurnishedRoom(1, (0.,)*8, 42, (self.chair, second), (), None)
+        self.floor.furnished_rooms[1] = FurnishedRoom(1, (0.,)*8, .5, 42, (self.chair, second), (), None)
         self.floor._derive_terrain_masks()
         cached = {p: legal_approaches(self.floor, p) for p in self.floor.furniture_at}
         self.floor.household_environment = Environment(self.opportunities, {}, {}, cached)

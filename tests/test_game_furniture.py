@@ -98,7 +98,7 @@ class GameFurnitureTests(TestCase):
         base.tiles[6,4] = Tile.WALL
         table = Placement(SizedOffering(1,Kind.WORKTABLE,(2,3)),RectSite(1,(3,2),(2,2),Pose(2,3)))
         chair = Placement(SizedOffering(2,Kind.CHAIR),Site(1,(2,2),(2,2)))
-        room = FurnishedRoom(1,(0.,)*8,42,(table,chair),(),None)
+        room = FurnishedRoom(1,(0.,)*8,.5,42,(table,chair),(),None)
         game_map = GameMap(engine,base,furnished_rooms={1:room})
         engine.game_map = game_map
         engine.player.place(2,3,game_map)
@@ -158,11 +158,13 @@ class GameFurnitureTests(TestCase):
         door = next(iter(engine.game_world.tower[0].door_at.values()))
         door.set_open(True)
         explored = engine.game_map.explored.copy()
+        prestige = {r: room.prestige for r, room in engine.game_world.tower[0].furnished_rooms.items()}
         with TemporaryDirectory() as tmp:
             path = Path(tmp)/"roundtrip.sav"
             write_save(engine,path)
             engine = load_game(path)
         self.assertTrue(engine.game_world.tower[0].door_at[door.position].is_open)
+        self.assertEqual(prestige, {r: room.prestige for r, room in engine.game_world.tower[0].furnished_rooms.items()})
         np.testing.assert_array_equal(engine.game_map.explored, explored)
         self.assertTrue(engine.game_map.furniture_at)
         self.assertTrue(all(not engine.game_map.walkable[p] for p in engine.game_map.furniture_at))

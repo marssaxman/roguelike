@@ -30,7 +30,7 @@ class HostilityTests(TestCase):
         self.engine = Engine(deepcopy(entity_factories.player), np.random.default_rng(42))
         self.player = self.engine.player
         self.chair = Placement(SizedOffering(1, Kind.CHAIR), Site(1, (6, 3), (6, 3)))
-        room = FurnishedRoom(1, (0.,)*8, 42, (self.chair,), (), None)
+        room = FurnishedRoom(1, (0.,)*8, .5, 42, (self.chair,), (), None)
         self.floor = GameMap(self.engine, BaseMap(np.full((14, 9), Tile.FLOOR, dtype=object), [], []),
                              furnished_rooms={1: room})
         self.engine.game_map = self.floor

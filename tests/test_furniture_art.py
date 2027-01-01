@@ -35,7 +35,7 @@ class FurnitureArtTests(TestCase):
                             coords = {(anchor[0]+i%entry.width,anchor[1]+i//entry.width) for i in range(len(entry.frames))}
                             self.assertEqual(coords,occupied_tiles(site))
                             if kind is not Kind.CHAIR:
-                                room = FurnishedRoom(1,(0.,)*8,1,(item,),(),None)
+                                room = FurnishedRoom(1,(0.,)*8,.5,1,(item,),(),None)
                                 frames = furniture_frames(BUNDLED,{1:room},{1:FLOOR})
                                 self.assertEqual(list(frames.values()),list(entry.frames))
         self.assertEqual(expected_keys,set(definitions))
@@ -61,7 +61,7 @@ class FurnitureArtTests(TestCase):
         table = Placement(SizedOffering(1,Kind.WORKTABLE,(1,4)),RectSite(1,(4,4),(4,5),Pose(4,1)))
         other = Placement(SizedOffering(2,Kind.DESK),Site(1,(6,6),(6,5)))
         chair = Placement(SizedOffering(3,Kind.CHAIR),Site(1,(6,5),(6,5)))
-        room = FurnishedRoom(1,(0.,)*8,1,(table,other,chair),(FurnitureAssembly(AssemblyKind.DINING_SET,(1,3)),),None)
+        room = FurnishedRoom(1,(0.,)*8,.5,1,(table,other,chair),(FurnitureAssembly(AssemblyKind.DINING_SET,(1,3)),),None)
         self.assertEqual(chair_direction(chair,room,FLOOR),"N")
         self.assertEqual(chair_direction(chair,replace(room,placements=(other,chair),assemblies=()),FLOOR),"S")
         self.assertEqual(chair_direction(chair,replace(room,placements=(chair,),assemblies=()),frozenset({(7,5)})),"E")

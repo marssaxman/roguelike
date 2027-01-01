@@ -281,7 +281,7 @@ class DoorTests(TestCase):
         from furnishing import FurnishedRoom, Kind, Placement, Pose, RectSite, SizedOffering
         table = Placement(SizedOffering(1, Kind.WORKTABLE, (1, 2)),
                           RectSite(1, (6, 3), (1, 3), Pose(1, 2)))
-        self.floor.furnished_rooms = {1: FurnishedRoom(1, (0.,)*8, 42, (table,), (), None)}
+        self.floor.furnished_rooms = {1: FurnishedRoom(1, (0.,)*8, .5, 42, (table,), (), None)}
         self.floor._derive_terrain_masks()
         self.player.place(6, 3)
         self.engine.update_fov()

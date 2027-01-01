@@ -1,4 +1,4 @@
-"""Physical floor generation using independent room-local random streams."""
+"""Plan a floor and furnish it using independent room-local random streams."""
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
@@ -8,7 +8,8 @@ from furnishing.assemblies import FurnitureAssembly
 from furnishing.geometry import RectSite, SizedOffering, size_of
 from furnishing.inventory import InventorySettings, furnish_room
 from furnishing.model import FurnishingFloor, Placement, Site, prepare_floor
-from furnishing.planning import allocate_activities
+from furnishing.planning import RoomGraph, allocate_activities, analyze_exposure
+from furnishing.prestige import plan_prestige
 from generation_seeds import GenerationSeeds, Stream
 
 
@@ -16,6 +17,7 @@ from generation_seeds import GenerationSeeds, Stream
 class FurnishedRoom:
     room_id: int
     intended: ActivityVector
+    prestige: float
     seed: int
     placements: tuple[Placement, ...]
     assemblies: tuple[FurnitureAssembly, ...]
@@ -49,9 +51,10 @@ def physical_placement(item: Placement) -> Placement:
     return Placement(SizedOffering(item.offering.id,item.offering.kind,size_of(item.offering)),physical)
 
 
-def furnish_assigned_room(floor: FurnishingFloor, room_id: int, intended: ActivityVector, seed: int) -> FurnishedRoom:
+def furnish_assigned_room(floor: FurnishingFloor, room_id: int, intended: ActivityVector, seed: int, *,
+                          prestige: float) -> FurnishedRoom:
     layout, terminal = furnish_room(floor, room_id, InventorySettings(intended, seed), retain_decisions=False)
-    return FurnishedRoom(room_id, intended, seed, tuple(map(physical_placement, layout.placements)),
+    return FurnishedRoom(room_id, intended, prestige, seed, tuple(map(physical_placement, layout.placements)),
                          layout.assemblies, terminal.reason)
 
 
@@ -62,16 +65,21 @@ def furnish_floor(analysis: FloorAnalysis | FurnishingFloor, seeds: GenerationSe
     """Furnish a measured floor without evaluating its final affordances or initializing UI.
 
     Each room has its own stable seed and physical identities local to the room.
-    Supply assignments to reuse an already computed plan. The allocation seed
+    Supply assignments to reuse activity intentions when planning prestige. The allocation seed
     and furnishing variant independently vary the plan and room-local draws.
     """
     architecture = prepare_floor(analysis) if isinstance(analysis,FloorAnalysis) else analysis
+    exposure = analyze_exposure(RoomGraph.from_floor(architecture.analysis))
     if assignments is None:
-        assignments = allocate_activities(architecture.analysis,seeds,floor,allocation_seed=allocation_seed)
+        assignments = allocate_activities(exposure, seeds, floor, allocation_seed=allocation_seed)
     if set(assignments)!=set(architecture.analysis.rooms):
         raise ValueError("Activity assignments must cover every room")
     order = tuple(sorted(assignments)) if room_order is None else tuple(room_order)
     if len(order)!=len(assignments) or set(order)!=set(assignments):
         raise ValueError("Room order must contain every room exactly once")
-    rooms = {r:furnish_assigned_room(architecture,r,assignments[r],room_seed(seeds,floor,r,variant=furnishing_variant)) for r in order}
+    prestige = plan_prestige(architecture.analysis, exposure, assignments, seeds, floor)
+    rooms = {}
+    for r in order:
+        seed = room_seed(seeds, floor, r, variant=furnishing_variant)
+        rooms[r] = furnish_assigned_room(architecture, r, assignments[r], seed, prestige=prestige[r])
     return FurnishedFloor(architecture,dict(sorted(rooms.items())))

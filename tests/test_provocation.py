@@ -35,7 +35,7 @@ class ProvocationTests(TestCase):
         self.engine = Engine(deepcopy(entity_factories.player), np.random.default_rng(42))
         self.player = self.engine.player
         chair = Placement(SizedOffering(1, Kind.CHAIR), Site(1, (6, 3), (6, 3)))
-        room = FurnishedRoom(1, (0.,)*8, 42, (chair,), (), None)
+        room = FurnishedRoom(1, (0.,)*8, .5, 42, (chair,), (), None)
         tiles = np.full((14, 9), Tile.FLOOR, dtype=object)
         tiles[2, 2] = Tile.WALL
         self.floor = GameMap(self.engine, BaseMap(tiles, [], []), furnished_rooms={1: room})

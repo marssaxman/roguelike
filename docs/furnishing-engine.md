@@ -2,7 +2,7 @@
 
 New Game builds a ten-story tower from the summit down. Each upper footprint constrains the floor below. The generator links rooms, adds loops and aligns the lower exit with the upper entry. The ground entry is the interior tile beside the exterior door. [Geometry](../src/maze/create.py) · [Connections](../src/maze/connect.py)
 
-Each measured floor gets activity intentions and physical furnishings. The game then places items, encounters and guard stations, installs doors and derives household opportunities. Once all floors exist, the household and security passes cast residents. [Population](living-household.md#population-and-casting)
+Each measured floor gets activity intentions, room prestige and physical furnishings. The game then places items, encounters and guard stations, installs doors and derives household opportunities. Once all floors exist, the household and security passes cast residents. [Population](living-household.md#population-and-casting)
 
 ## Responsibilities and entry points
 
@@ -10,6 +10,7 @@ Each measured floor gets activity intentions and physical furnishings. The game 
 | --- | --- |
 | `floor_analysis.py` | Measure room-owned tiles, openings, routes, landings and wall runs from the architecture |
 | `furnishing/planning.py` | Build the attributed room graph, measure architectural exposure, distribute intended activities |
+| `furnishing/prestige.py` | Plan room prestige from intended use, architecture and neighboring rooms |
 | `furnishing/inventory.py` | Acquire feasible physical offerings, select STOP and coordinate assemblies |
 | `furnishing/spatial.py` | Spatial preferences, contact classes and directed affinities |
 | `catalogue.py`, `placement.py` | Lazy placement partitions, exclusion indices, spatial influences, weighted size and pose selection |
@@ -22,7 +23,7 @@ The floor planner receives areas and connections, arrival and destination room I
 
 ```python
 from floor_analysis import analyze_floor
-from furnishing import allocate_activities, furnish_floor, occupied_tiles
+from furnishing import furnish_floor, occupied_tiles
 from generation_seeds import GenerationSeeds, Stream
 from furnishing.assessment import assess_room
 from maze.create import TOWER_SHAPE, TOWER_STORIES, TOWER_BOX_SIZE, tower
@@ -32,8 +33,8 @@ architecture = tower(TOWER_SHAPE, TOWER_STORIES, TOWER_BOX_SIZE,
                      seeds.rng(Stream.GEOMETRY))
 level = 8
 analysis = analyze_floor(architecture.levels[level - 1])
-intentions = allocate_activities(analysis, seeds, level)
-furnished = furnish_floor(analysis, seeds, level, assignments=intentions)
+furnished = furnish_floor(analysis, seeds, level)
+print(furnished.rooms[1].prestige)
 room = furnished.rooms[1]
 for item in room.placements:
     print(item.offering.id, item.offering.kind, item.site.position,
@@ -42,7 +43,7 @@ realized = assess_room(furnished, 1)
 print(room.intended, realized.capacities)
 ```
 
-`furnish_floor` computes assignments itself when they are omitted. It accepts a measured `FloorAnalysis` or a prepared `FurnishingFloor`, returning a `FurnishedFloor` containing individual `FurnishedRoom` records. `furnish_assigned_room` is useful when the caller already has a local intention vector and seed. `furnish_room` remains the observable local generator for Tower Lab. It accepts eight activity intensities or the first four with the rest zero. For development tools, `furnishing.assessment.assess_activities(floor, room_id, placements)` independently evaluates arbitrary placements.
+`furnish_floor` computes assignments itself when they are omitted. It accepts a measured `FloorAnalysis` or a prepared `FurnishingFloor`, returning a `FurnishedFloor` containing individual `FurnishedRoom` records. `furnish_assigned_room` takes a local intention vector, seed and explicit `prestige=` value. `furnish_room` remains the observable local generator for Tower Lab. It accepts eight activity intensities or the first four with the rest zero. For development tools, `furnishing.assessment.assess_activities(floor, room_id, placements)` independently evaluates arbitrary placements.
 
 At ground level pass `exterior_door=architecture.exterior_door` to `analyze_floor`; the interior arrival approach is reserved. The summit has no upward landing. The existing architectural analysis identifies a farthest room as the graph destination. Production preparation preserves arrival and opening approaches, using a soft lane to the nearest reachable tile in that destination room. Bob's savings are placed on a clear tile in that room.
 
@@ -90,13 +91,17 @@ With `dr = q/C[r]`, `dt = q/C[t]` and cached neighborhood gradient `G = W @ P @ 
 
 The last term accounts for both endpoints changing on the same edge. Only a combined gain above `1e-11` commits the exchange. Skips and rejections consume attempts. On acceptance, each neighbor `k` of `r` gains `W[k,r] × dr × (R[j] - R[i])` in its gradient row. Each neighbor of `t` loses `W[k,t] × dt × (R[j] - R[i])`. Shared neighbors receive both updates. The proposal loop uses scalar operations, sparse neighbor weights and precomputed nonzero relationship differences.
 
+## Room prestige
+
+After activity allocation, `plan_prestige` combines intended activity shares, room area, exposure, story height and a room-local draw from stream 14. Four synchronous rounds blend neighboring values across openings, keeping each local value as an anchor. Open passages carry more weight than doors. Every summit room receives 1.0. The game stores the final value in `game_map.furnished_rooms[room_id].prestige`. Furniture selection and placement currently ignore it.
+
 ## Physical objects and affordances
 
 The unified catalogue includes range, worktable, cupboard, bookcase, desk, chair, bed, cabinet, bathtub, washstand, settee, armchair and chest. The [local furnishing reference](local-furnishing.md) describes the acquisition matrix, sizes, legality, seating and STOP. A room selects offerings before selecting size and pose. `SizedOffering` identifies the physical object and catalogue size; `Site` or `RectSite` records origin and working face, with the rectangular pose and its footprint. Treat `(floor identity, room ID, furnishing ID)` as the physical identity, even for objects spanning multiple tiles. `FurnitureAssembly` stores the acquisition kind and ordered member IDs for generation provenance. Dining and writing groups carry their chairs. A sleeping group carries one or two cabinets beside the head of a bed. Independent cabinets and attached cabinets both provide storage through their working face. Physical evaluation depends only on placed objects. A chair belonging to an assembly can serve another table later.
 
 The room owns one catalogue from the first draw to the last move. Once acquisition stops, [bounded reflow](local-furnishing.md#finishing-the-room) reuses the compiled partitions with live occupancy and preserves the complete inventory. Each accepted move retains usable assembly seats and all eight realized capacities. A protected-route check limits severe detours. The pass takes no random draws.
 
-Final records retain placements, assembly membership, intentions, the room seed and termination reason. Temporary catalogue indices, influence fields and acquisition history belong to the local generation pass. GameMap derives its occupancy index and ordinary movement mask from the physical records.
+Final records retain placements, assembly membership, intentions, prestige, the room seed and termination reason. Temporary catalogue indices, influence fields and acquisition history belong to the local generation pass. GameMap derives its occupancy index and ordinary movement mask from the physical records.
 
 The independent assessment measures accessible positions, activity associations, capacities and saturation scores. The inventory and household AI use `furnishing.activities.room_affordances` to derive these associations from physical access. The inventory remeasures the room between draws to account for induced demand and STOP.
 

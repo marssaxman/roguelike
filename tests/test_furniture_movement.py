@@ -46,7 +46,7 @@ class FurnitureMovementTests(TestCase):
         tiles = np.full((12, 12), Tile.FLOOR, dtype=object)
         for wall in walls:
             tiles[wall] = Tile.WALL
-        room = FurnishedRoom(1, (0.,) * 8, 3, pieces, (), None)
+        room = FurnishedRoom(1, (0.,) * 8, .5, 3, pieces, (), None)
         engine.game_map = GameMap(engine, BaseMap(tiles, [], []), furnished_rooms={1: room})
         engine.player.place(*start, engine.game_map)
         engine.update_fov()

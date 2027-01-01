@@ -49,7 +49,7 @@ def scene(*items: Placement) -> Engine:
     base = builder.build()
     base.entry, base.exit = (26, 9), (30, 22)
     engine = Engine(deepcopy(entity_factories.player), np.random.default_rng(42))
-    rooms = {3: FurnishedRoom(3, (0.,) * 8, 1, items, (), None)} if items else {}
+    rooms = {3: FurnishedRoom(3, (0.,) * 8, .5, 1, items, (), None)} if items else {}
     floor = GameMap(engine, base, furnished_rooms=rooms)
     floor.room_styles = {
         1: RoomStyle(FloorMaterial.WOOD_1, WallMaterial.BRICK_4),
@@ -176,7 +176,7 @@ class SDLGameTests(TestCase):
         engine = Engine(deepcopy(entity_factories.player), np.random.default_rng(2))
         tiles = np.full((5,4),Tile.FLOOR,dtype=object)
         table = Placement(SizedOffering(1,Kind.WORKTABLE,(1,3)),RectSite(1,(1,1),(1,2),Pose(3,1)))
-        room = FurnishedRoom(1,(0.,)*8,1,(table,),(),None)
+        room = FurnishedRoom(1,(0.,)*8,.5,1,(table,),(),None)
         game_map = GameMap(engine,BaseMap(tiles,[],[]),furnished_rooms={1:room})
         self.game._furniture = furniture_frames(BUNDLED,{1:room},{1:frozenset((x,y) for x in range(5) for y in range(4))})
         layout = MapPresentation(MapViewport(2,1,4,2),10,20,16)
