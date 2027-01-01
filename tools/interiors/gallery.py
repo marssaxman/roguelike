@@ -26,34 +26,9 @@ from maze.towermap import TowerMap
 import art
 
 
-def architecture(building: TowerMap, seeds: GenerationSeeds, number: int,
-                 furnished: FurnishedFloor) -> dict[str, Any]:
-    """Paint the shared architecture and describe the rooms for inspection."""
-    styles, goals = decorate(furnished, seeds, number)
-    exterior = building.exterior_door if number == 1 else None
-    image = art.paint(building.levels[number-1], styles, exterior)
-    rooms = {}
-    edges = []
-    for r, room in furnished.architecture.analysis.rooms.items():
-        (x, y), (right, bottom) = room.bounds
-        w, h = right-x+1, bottom-y+1
-        assert w*h == len(room.tiles)  # Tower stories partition the floor into rectangles.
-        prestige = furnished.rooms[r].prestige
-        g = goals[r]
-        rooms[r] = dict(id=r, x=x, y=y, w=w, h=h, prestige=prestige, mix=g.mix,
-                        local=g.local, palette=g.palette, boards=g.boards, adjusted=g.adjusted,
-                        roll=g.boards_roll, lining=g.lining, initial=g.independent_floor(prestige),
-                        **asdict(styles[r]))
-        for o in room.openings:
-            if o.neighbor is not None and r < o.neighbor:
-                edges.append(dict(a=r, b=o.neighbor, kind=o.kind, at=o.position, side=o.side))
-
-    return dict(number=number, rooms=rooms, edges=edges, bounds=image.getbbox(), size=image.size,
-                image=art.png(image))
-
-
-def furniture_view(level: BaseMap, furnished: FurnishedFloor, *, uniforms: bool = False
+def furniture_view(level: BaseMap, furnished: FurnishedFloor
                    ) -> tuple[dict[str, str], dict[int, list[dict[str, Any]]]]:
+    """Render the assigned grades and uniform previews from the same placements."""
     grades = {r: room_craftsmanship(room) for r, room in furnished.rooms.items()}
 
     def furniture_layer(uniform: Craftsmanship | None = None) -> str:
@@ -65,9 +40,9 @@ def furniture_view(level: BaseMap, furnished: FurnishedFloor, *, uniforms: bool 
         return art.png(art.furniture(level, frames))
 
     layers = {"prestige": furniture_layer()}
-    if uniforms:
-        for grade in Craftsmanship:
-            layers[grade.value] = furniture_layer(grade)
+    for grade in Craftsmanship:
+        layers[grade.value] = furniture_layer(grade)
+
     pieces: dict[int, list[dict[str, Any]]] = {}
     for r, record in furnished.rooms.items():
         pieces[r] = []
@@ -82,12 +57,30 @@ def furniture_view(level: BaseMap, furnished: FurnishedFloor, *, uniforms: bool 
 def story(building: TowerMap, seeds: GenerationSeeds, number: int) -> dict[str, Any]:
     level = building.levels[number-1]
     exterior = building.exterior_door if number == 1 else None
-    furnished = furnish_floor(analyze_floor(level, exterior_door=exterior), seeds, number)
-    result = architecture(building, seeds, number, furnished)
-    result["furniture"], pieces = furniture_view(level, furnished, uniforms=True)
-    for r, groups in pieces.items():
-        result["rooms"][r]["furnishings"] = groups
-    return result
+    analysis = analyze_floor(level, exterior_door=exterior)
+    furnished = furnish_floor(analysis, seeds, number)
+    styles, goals = decorate(furnished, seeds, number)
+    image = art.paint(level, styles, exterior)
+    furniture, pieces = furniture_view(level, furnished)
+
+    rooms = {}
+    edges = []
+    for r, room in analysis.rooms.items():
+        (x, y), (right, bottom) = room.bounds
+        w, h = right-x+1, bottom-y+1
+        assert w*h == len(room.tiles)  # Tower stories partition the floor into rectangles.
+        prestige = furnished.rooms[r].prestige
+        g = goals[r]
+        rooms[r] = dict(id=r, x=x, y=y, w=w, h=h, prestige=prestige, mix=g.mix,
+                        local=g.local, palette=g.palette, boards=g.boards, adjusted=g.adjusted,
+                        roll=g.boards_roll, lining=g.lining, initial=g.independent_floor(prestige),
+                        furnishings=pieces[r], **asdict(styles[r]))
+        for o in room.openings:
+            if o.neighbor is not None and r < o.neighbor:
+                edges.append(dict(a=r, b=o.neighbor, kind=o.kind, at=o.position, side=o.side))
+
+    return dict(number=number, rooms=rooms, edges=edges, bounds=image.getbbox(), size=image.size,
+                image=art.png(image), furniture=furniture)
 
 
 def samples() -> dict[str, Any]:
@@ -98,15 +91,16 @@ def samples() -> dict[str, Any]:
 
 def gallery(seeds: GenerationSeeds) -> dict[str, Any]:
     building = tower(TOWER_SHAPE, TOWER_STORIES, TOWER_BOX_SIZE, seeds.rng(Stream.GEOMETRY))
-    return dict(seed=seeds.seed, variant=seeds.decoration_variant, pitch=art.PITCH, samples=samples(),
+    return dict(seed=seeds.seed, variant=seeds.decoration_variant, pitch=art.PITCH,
+                samples=samples(), craftsmanship=list(Craftsmanship),
                 levels=[story(building, seeds, n) for n in range(1, TOWER_STORIES+1)])
 
 
-def write_gallery(path: Path, template: str, data: dict[str, Any]) -> None:
+def write_gallery(path: Path, data: dict[str, Any]) -> None:
     def read(name: str) -> str:
         return Path(__file__).with_name(name).read_text(encoding="utf-8")
 
-    html = read(template).replace("__STYLES__", read("viewer.css")).replace("__VIEWER__", read("viewer.js"))
+    html = read("gallery.html").replace("__STYLES__", read("viewer.css")).replace("__VIEWER__", read("viewer.js"))
     path.write_text(html.replace("__GALLERY__", json.dumps(data, separators=(",", ":"))), encoding="utf-8")
     print(path.resolve().as_uri())
 
@@ -119,7 +113,7 @@ def main() -> None:
     args = parser.parse_args()
     seeds = GenerationSeeds(args.seed, args.decoration_variant)
     path = args.output or Path(f"/tmp/bob-interiors-{seeds.seed}-v{seeds.decoration_variant}.html")
-    write_gallery(path, "gallery.html", gallery(seeds))
+    write_gallery(path, gallery(seeds))
 
 
 if __name__ == "__main__":

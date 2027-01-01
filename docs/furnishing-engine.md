@@ -17,6 +17,7 @@ Each measured floor gets activity intentions, room prestige and physical furnish
 | `geometry.py`, `connectivity.py`, `circulation.py`, `assemblies.py` | Physical legality, room-local bitboards, movement and assembly transactions |
 | `furnishing/pressure.py`, `furnishing/reflow.py` | Rank group moves and preserve capacity, access and protected routes |
 | `furnishing/floor.py` | Stable room streams, final physical furniture and per-room assembly membership |
+| `furnishing/craftsmanship.py` | Derive a craftsmanship grade for each standalone object or assembly from room prestige and identity |
 | `furnishing/activities.py`, `use.py` | Measure physically accessible affordances from completed placements |
 
 The floor planner receives areas and connections, arrival and destination room IDs. It never reads candidate furniture positions, room-internal tile paths or realized activities. The local generator receives room activity intensities and the room's architectural constraints. It is free to stop early. A later evaluation measures opportunities without reference to intentions or acquisition provenance.
@@ -49,7 +50,7 @@ At ground level pass `exterior_door=architecture.exterior_door` to `analyze_floo
 
 ## Intended activities across the floor
 
-The production planner uses condition A from the level-planning experiments. Each room starts with aggregate demand `C[r] = .03 × area[r]` and the same activity mix in the order below. Initial demand is `D[r,a] = C[r] × fraction[a]`. A reciprocal exchange preserves every room total and every floor-wide activity total. These totals describe intentions. The room-local generator decides which physical objects to acquire.
+Each room starts with aggregate demand `C[r] = .03 × area[r]` and the same activity mix in the order below. Initial demand is `D[r,a] = C[r] × fraction[a]`. A reciprocal exchange preserves every room total and every floor-wide activity total. These totals describe intentions. The room-local generator decides which physical objects to acquire.
 
 | Activity | Floor fraction | Exposure preference |
 | --- | ---: | ---: |
@@ -93,7 +94,9 @@ The last term accounts for both endpoints changing on the same edge. Only a comb
 
 ## Room prestige
 
-After activity allocation, `plan_prestige` combines intended activity shares, room area, exposure, story height and a room-local draw from stream 14. Four synchronous rounds blend neighboring values across openings, keeping each local value as an anchor. Open passages carry more weight than doors. Every summit room receives 1.0. The game stores the final value in `game_map.furnished_rooms[room_id].prestige`. Furniture selection and placement currently ignore it.
+After activity allocation, `plan_prestige` combines intended activity shares, room area, exposure, story height and a room-local draw from stream 14. Four synchronous rounds blend neighboring values across openings, keeping each local value as an anchor. Open passages carry more weight than doors. Every summit room receives 1.0. The game stores the final value in `game_map.furnished_rooms[room_id].prestige`.
+
+Prestige guides [room finishes](graphics.md#room-materials) and furniture craftsmanship. Furniture acquisition, size, placement and bedside cabinet requests are independent of prestige.
 
 `furnishing.craftsmanship.room_craftsmanship(room)` maps physical IDs to plain, comfortable or extravagant craftsmanship. It interpolates the grade probabilities from prestige and draws once per standalone object or acquired set, using a private seed derived from the room seed and primary ID. Attached chairs and bedside cabinets share that draw. Independent pieces and guard stations use their own IDs. Grades can be reconstructed from the saved room without advancing any game random stream.
 

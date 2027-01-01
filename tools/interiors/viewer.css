@@ -13,7 +13,7 @@ h1,h2,h3,p {margin:0}
 h1,h2 {font:normal 25px/1.1 Georgia,"Liberation Serif",serif}
 h1 span {color:var(--gold)}
 h3 {font-size:15px; margin:12px 0 5px}
-small,p,.muted,footer {color:var(--muted)}
+small,p,footer {color:var(--muted)}
 small {font-size:12px}
 a,b {color:var(--gold)}
 #seed {padding-left:16px; border-left:1px solid #49525b; font-size:13px}

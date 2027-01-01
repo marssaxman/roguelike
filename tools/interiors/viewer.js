@@ -1,9 +1,8 @@
 const $ = id => document.getElementById(id);
-const {levels,samples,pitch} = data;
+const {levels,samples,pitch,craftsmanship} = data;
 const modes = {art:"Artwork", prestige:"Prestige", activity:"Dominant activity", grade:"Wall construction", family:"Flooring family"};
 const grades = {rough:"Rough stone", dressed:"Dressed stone", paneling:"Wooden paneling", paper:"Decorative wallpaper"};
 const families = {paving:"Stone paving", boards:"Wooden boards"};
-const craftsmanship = ["plain","comfortable","extravagant"];
 const colors = {
   activity:{cooking:"#d37345", eating:"#ecc15a", reading:"#4f9cc4", writing:"#7066ae",
             sleeping:"#375783", bathing:"#5bcdbd", lounging:"#ce6b93", storage:"#888e61"},
@@ -112,6 +111,58 @@ const previews=levels.map(l=>{
   return b.lastElementChild;
 });
 
+for (const k of ["art","prestige","activity"]) {
+  const b=document.createElement("button");
+  b.textContent=modes[k];
+  b.dataset.mode=k;
+  b.onclick=()=>{overviewMode=k; panes[0].mode.value=k; render();};
+  $("modes").append(b);
+}
+$("appearance").add(new Option("Prestige-sensitive","prestige"));
+for (const grade of craftsmanship) $("appearance").add(new Option("All "+grade,grade));
+const panes=[0,1].map(side=>{
+  const pane=document.createElement("section");
+  const label=side?"Right":"Left";
+  pane.innerHTML=`<div class="row switch"><select aria-label="${label} display"></select>
+    <select aria-label="${label} furniture appearance">${$("appearance").innerHTML}</select></div>
+    <div class="viewport"><div class="stage"></div></div>`;
+  document.querySelector("main").append(pane);
+  const [mode,appearance]=pane.querySelectorAll("select"), viewport=pane.querySelector(".viewport");
+  for (const [key,name] of Object.entries(modes)) mode.add(new Option(name,key));
+  mode.value=side?"prestige":"art";
+  mode.onchange=render;
+  appearance.onchange=()=>{
+    if (!side) $("appearance").value=appearance.value;
+    maps();
+  };
+  gestures(viewport);
+  return {pane,mode,appearance,viewport,stage:viewport.firstElementChild};
+});
+$("appearance").onchange=()=>{panes[0].appearance.value=$("appearance").value; maps();};
+
+function maps() {
+  if (level) {
+    for (const p of panes) if (!p.pane.hidden) draw(p.stage,level,p.mode.value,p.appearance.value);
+  } else previews.forEach((stage,i)=>draw(stage,levels[i],overviewMode,$("appearance").value));
+}
+function render() {
+  for (const b of $("modes").children) pressed(b,b.dataset.mode===overviewMode);
+  pressed($("compare"),comparing);
+  panes[1].pane.hidden=!comparing;
+  const active=level?panes.filter(p=>!p.pane.hidden).map(p=>p.mode.value):[overviewMode];
+  $("furniture").disabled=!active.includes("art");
+  $("appearance").hidden=!!level||overviewMode!=="art";
+  $("appearance").disabled=!$("furniture").checked;
+  for (const p of panes) {
+    p.appearance.hidden=p.mode.value!=="art";
+    p.appearance.disabled=!$("furniture").checked;
+  }
+  const keys=[...new Set(active)].map(legend).join("");
+  const hint=level?"Click a room to inspect · Drag to pan · Scroll to zoom":"Select a story to explore its rooms";
+  const openings='<span class="key"><span style="color:#ffd079">▮</span> Door &nbsp;·&nbsp; Gap = open passage</span>';
+  $("keys").innerHTML=keys?keys+openings:hint;
+  layout();
+}
 function changeFloor(l) {
   level=l;
   selected=null;
@@ -132,6 +183,18 @@ function layout() {
   if (level) position();
   maps();
 }
+$("compare").onclick=()=>{
+  comparing=!comparing;
+  if (comparing && panes[0].mode.value===panes[1].mode.value && panes[0].mode.value!=="art")
+    panes[1].mode.value="art";
+  render();
+};
+document.onkeydown=e=>{
+  if (!level || document.querySelector("dialog[open]") || e.target.matches("select") || e.metaKey || e.altKey || e.ctrlKey) return;
+  if (e.key==="Escape") selected?selectRoom(null):changeFloor(null);
+  if (e.key==="ArrowLeft") $("prev").click();
+  if (e.key==="ArrowRight") $("next").click();
+};
 $("prev").onclick=()=>changeFloor(levels[level.number-2]);
 $("next").onclick=()=>changeFloor(levels[level.number]);
 $("story").onchange=()=>changeFloor(levels[+$("story").value-1]);
@@ -164,11 +227,6 @@ function position() {
     style.width=level.size[0]*zoom+"px";
     style.height=level.size[1]*zoom+"px";
   }
-}
-function watchSize() {
-  const observer=new ResizeObserver(layout);
-  observer.observe(panes[0].viewport);
-  observer.observe(previews[0]);
 }
 function zoomBy(direction, x=0, y=0) {
   const next = Math.max(1,Math.min(8,Math.floor(zoom)+direction));
@@ -203,7 +261,7 @@ function gestures(viewport) {
   viewport.onpointerup = e=>{
     if (start && !start.moved) {
       const rect = viewport.firstElementChild.getBoundingClientRect();
-      const x=Math.floor((e.clientX-rect.left)/zoom/data.pitch), y=Math.floor((e.clientY-rect.top)/zoom/data.pitch);
+      const x=Math.floor((e.clientX-rect.left)/zoom/pitch), y=Math.floor((e.clientY-rect.top)/zoom/pitch);
       const room=level.list.find(r=>x>=r.x && y>=r.y && x<r.x+r.w && y<r.y+r.h);
       selectRoom(room);
     }
@@ -268,3 +326,76 @@ function connections(r) {
   });
   return `<h3>Connections</h3>${links.join("")||"None"}`;
 }
+function inspect(r) {
+  const palette=["Warmth","Lightness","Boldness","Joinery"].map((name,i)=>[name,fmt(r.local[i]),fmt(r.palette[i])]);
+  const initial=samples[r.initial];
+  const change=r.initial===r.floor?"Floor unchanged":`${initial.family===r.family?"Finish":"Family"} changed from ${initial.name}`;
+  $("inspection").innerHTML=`${roomHeading(r)}
+    ${sample(r.floor)}${sample(r.wall)}
+    <h3>Assigned craftsmanship</h3>${furnishings(r.furnishings)}
+    ${activityMix(r)}
+    <h3>Palette</h3>${table(["Preference","Local","Correlated"],palette)}
+    <h3>Material choices</h3>
+    <p>Boards &nbsp; ${rate(r.boards)} → <b>${rate(r.adjusted)}</b> after continuity<br>
+    Boards roll ${rate(r.roll)} · Lining ${rate(r.lining)}</p>
+    <p>${change}</p>
+    ${connections(r)}`;
+}
+
+const usedBy=key=>rooms.filter(r=>r.floor===key||r.wall===key);
+$("materials").onclick=()=>{
+  const headings={...families,...grades,rough:"Rough stone walls",dressed:"Dressed stone walls"};
+  let sheet="";
+  for (const [group,label] of Object.entries(headings)) {
+    sheet+=`<h3>${label}</h3>`;
+    for (const [k,s] of Object.entries(samples)) {
+      if ((s.family||s.grade)!==group) continue;
+      const count=usedBy(k).length;
+      sheet+=`<article><img src="${s.image}" alt="${k}"><strong>${s.name}</strong>
+        <small>${k}${s.swap?" · R/B swap":""}</small>
+        <small>Warmth ${fmt(s.warmth)} · Light ${fmt(s.light)}</small>
+        <small><b>${count} room${count===1?"":"s"}</b>Bold ${fmt(s.bold)}${s.family?" · Quality "+fmt(s.quality):""}</small></article>`;
+    }
+  }
+  $("sheet").innerHTML=sheet;
+  $("contact").showModal();
+};
+$("summary").onclick=()=>{
+  const stats=levels.map(l=>{
+    const rs=l.list, boards=rs.filter(r=>r.family==="boards");
+    const distinct=k=>new Set(rs.map(r=>r[k])).size;
+    return [l.number,rs.length,num(l.mean),rate(sum(boards.map(area)),sum(rs.map(area))),
+      ...Object.keys(grades).map(g=>rate(rs.filter(r=>r.grade===g).length,rs.length)),distinct("floor"),distinct("wall")];
+  });
+  const edges=levels.flatMap(l=>l.edges.map(e=>({kind:e.kind,a:l.rooms[e.a],b:l.rooms[e.b]})));
+  const match=(kind,k)=>{
+    const links=edges.filter(e=>e.kind===kind), n=links.filter(e=>e.a[k]===e.b[k]).length;
+    return `${n} / ${links.length} · ${rate(n,links.length)}`;
+  };
+  const row=(label,rs)=>[label,rs.length,num(mean(rs.map(r=>r.prestige)))];
+  const walls=Object.entries(grades).map(([g,name])=>row(chip(colors.grade[g])+name,rooms.filter(r=>r.grade===g)));
+  const floors=Object.entries(samples).filter(([,s])=>s.family).map(([k,s])=>row(chip(colors.family[s.family])+s.name,usedBy(k)));
+  const craftStats=levels.map(l=>{
+    const groups=l.list.flatMap(r=>r.furnishings);
+    const shares=counts=>[sum(counts),...counts.map(n=>rate(n,sum(counts)))];
+    return [l.number,...shares(craftCounts(groups,true)),...shares(craftCounts(groups,false))];
+  });
+  const names=craftsmanship.map(cap);
+  $("metrics").innerHTML=`<p>${rooms.length} rooms · Boards by floor area, wall grades by room count. The last two columns count distinct materials.</p>
+    ${table(["Story","Rooms","Mean prestige","Boards","Rough","Dressed","Paneling","Wallpaper","Floors","Walls"],stats)}
+    <h3>Assigned craftsmanship</h3>
+    <p>Each piece counts as one object. Each set or standalone piece counts as one draw. Appearance overrides leave these shares unchanged.</p>
+    ${table(["Story","Objects",...names,"Draws",...names],craftStats)}
+    <div class="columns"><div><h3>Wall construction</h3>${table(["Grade","Rooms","Mean prestige"],walls)}
+    <h3>Continuity</h3>${table(["Shared across","Matches"],[
+      ["Exact floor · open passages",match("passage","floor")],["Exact floor · doors",match("door","floor")],
+      ["Wall grade · open passages",match("passage","grade")]])}</div>
+    <div><h3>Floor finishes</h3>${table(["Material","Rooms","Mean prestige"],floors)}</div></div>`;
+  $("report").showModal();
+};
+for (const dialog of document.querySelectorAll("dialog")) dialog.querySelector("button").onclick=()=>dialog.close();
+
+const observer=new ResizeObserver(layout);
+observer.observe(panes[0].viewport);
+observer.observe(previews[0]);
+changeFloor(null);
