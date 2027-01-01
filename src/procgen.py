@@ -4,7 +4,7 @@ from typing import Dict, List, Tuple, TYPE_CHECKING
 
 import numpy as np
 
-from art_ids import FloorMaterial, WallMaterial
+from decoration import decorate
 import entity_factories
 from entity import Actor
 from game_map import GameMap
@@ -14,7 +14,6 @@ from furnishing import furnish_floor
 from household.environment import build_environment
 from household.security import add_station, security_prototype
 from maze import basemap
-from map_painter import RoomStyle
 
 if TYPE_CHECKING:
     from engine import Engine
@@ -202,19 +201,6 @@ def populate_lair(
         raise ValueError("No clear floor for Bob's life savings in the summit destination")
     entity_factories.amulet_of_yendor.spawn(dungeon, *cells[int(rng.integers(len(cells)))])
 
-def style_rooms(
-    base_map: basemap.BaseMap,
-    rng: np.random.Generator,
-) -> dict[int, RoomStyle]:
-    floor_materials = tuple(FloorMaterial)
-    wall_materials = tuple(WallMaterial)
-    room_styles = {}
-    for room in sorted(base_map.rooms, key=lambda room: room.id):
-        floor = floor_materials[rng.integers(len(floor_materials))]
-        wall = wall_materials[rng.integers(len(wall_materials))]
-        room_styles[room.id] = RoomStyle(floor, wall)
-    return room_styles
-
 
 def generate_dungeon(
     base_map: basemap.BaseMap,
@@ -228,7 +214,7 @@ def generate_dungeon(
     analysis = analyze_floor(base_map, exterior_door=exterior_door)
     furnished = furnish_floor(analysis, seeds, floor)
     dungeon = GameMap(engine, base_map, furnished_rooms=furnished.rooms)
-    dungeon.room_styles = style_rooms(base_map, seeds.rng(Stream.DECORATION, floor=floor))
+    dungeon.room_styles, _ = decorate(furnished, seeds, floor)
 
     # Get only the non-corridor rooms.
     rooms = sorted((room for room in base_map.rooms if not room.is_corridor()), key=lambda room: room.id)

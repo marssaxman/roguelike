@@ -92,12 +92,20 @@ burglar's half-finished trip.
 | --- | --- |
 | Generator revision, seed and simulation RNG state | Rendering caches and animation clocks |
 | Per-floor geometry, room IDs, connections and stair coordinates | Viewport, pathfinder graphs and current FOV |
-| Intended room activities, room-local furniture identity, dimensions, pose and assembly membership, named materials | Wall and movement masks, furniture occupancy index, atlas frames and texture rectangles |
+| Intended room activities, prestige, room-local furniture identity, dimensions, pose and assembly membership, named materials | Wall and movement masks, furniture occupancy index, atlas frames and texture rectangles |
 | Doors, contents, occupants, facing, learned map and defeated residents | Sprite frames, remembered shading and overlays |
 | Inventory, equipment, XP, actor plans, alerts, one-time events and run outcome | HUD, fonts, window dimensions and active pack |
 | Simulation time, actor readiness and identity, floor suspension times, partial recovery ticks | Equal-time scheduling snapshots and extended-rest automation |
 
 The save stores a version header and a compressed Python snapshot. Writing a sibling temporary file and replacing the destination atomically protects the previous save if writing fails. Continue checks the version, reads the snapshot and restores visibility without revealing new terrain. An unsuccessful load leaves the file intact. Saving a new game can replace it.
+
+## Room materials
+
+After furnishing, the [material planner](../src/decoration.py) uses each room's full intended activity mix and a room-local decoration stream to choose floor and wall families. [Prestige](furnishing-engine.md#room-prestige) guides floor quality, wall construction and pattern intensity. Neighboring palettes influence one another more through open passages than through doors. The planner compensates for the loss of color variation from averaging.
+
+Only open passages encourage continuous flooring. A first pass adjusts the probability of boards using neighboring families and the room's original roll. A second favors exact matches within the chosen family. Both visit rooms in ascending ID order. The game keeps only the resulting `RoomStyle` values in `GameMap.room_styles`.
+
+The [catalogue](../src/materials.py) gives DawnLike artwork provisional construction grades and visual ratings. Within a wall grade the planner matches warmth, lightness and boldness. Floor matching also weighs finish quality. The [interiors gallery](development.md#interiors-gallery) uses the same planner.
 
 ## Art pack contract
 

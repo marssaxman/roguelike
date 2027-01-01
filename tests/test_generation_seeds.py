@@ -50,7 +50,9 @@ class GenerationSeedTests(TestCase):
             return generate_dungeon(scenario("shelves-door"), engine, 2, seeds=seeds)
 
         original, variant = generate(0), generate(1)
+        self.assertEqual(original.room_styles, generate(0).room_styles)
         self.assertNotEqual(original.room_styles, variant.room_styles)
         self.assertEqual(original.furnished_rooms, variant.furnished_rooms)
+        self.assertEqual(original.engine.rng.bit_generator.state, variant.engine.rng.bit_generator.state)
         self.assertEqual(sorted((e.name, e.x, e.y) for e in original.entities),
                          sorted((e.name, e.x, e.y) for e in variant.entities))

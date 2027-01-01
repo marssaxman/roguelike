@@ -68,7 +68,6 @@ class Facing(str, Enum):
     RIGHT = "right"
 
 
-# Material order is part of seeded room generation. Append new materials.
 class FloorMaterial(str, Enum):
     STONE_1 = "stone-1"
     STONE_2 = "stone-2"

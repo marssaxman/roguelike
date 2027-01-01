@@ -1,16 +1,16 @@
-"""Choose finishes for a furnished floor. Only decoration draws vary here."""
+"""Choose room finishes from intended activities, prestige and architectural openings."""
 from dataclasses import dataclass
 
 import numpy as np
 
-from art_ids import WallMaterial
+from art_ids import FloorMaterial, WallMaterial
 from floor_analysis import FloorAnalysis
 from furnishing import FurnishedFloor, FurnishedRoom
 from furnishing.activities import ACTIVITIES
 from furnishing.planning import Array
 from generation_seeds import GenerationSeeds, Stream
 from map_painter import RoomStyle
-from materials import Tone, closest_floor, closest_wall
+from materials import FLOORS, WALLS, Floor, Wall
 
 
 # Contribution per unit share of intended activity to boards and lining respectively.
@@ -32,6 +32,29 @@ FLOOR_BONUS = .12
 DRESSED_STONE_THRESHOLD = .35
 WALLPAPER_THRESHOLD = .55
 
+Tone = tuple[float, float, float]  # Warmth, lightness, boldness.
+
+
+def distance(s: Floor | Wall, tone: Tone, quality_cost: float = 0.) -> float:
+    warmth, light, bold = tone
+    return quality_cost + (s.warmth - warmth)**2 + .8 * (s.light - light)**2 + .55 * (s.bold - bold)**2
+
+
+def closest_wall(grade: str, tone: Tone) -> WallMaterial:
+    return min((k for k, s in WALLS.items() if s.grade == grade),
+               key=lambda k: distance(WALLS[k], tone))
+
+
+def closest_floor(family: str, quality: float, tone: Tone, *, current: FloorMaterial | None = None,
+                  adjacent: tuple[FloorMaterial, ...] = ()) -> FloorMaterial:
+    """Break ties in favor of the current selection, then in catalogue order."""
+    def score(k: FloorMaterial) -> tuple[float, bool]:
+        s = FLOORS[k]
+        cost = distance(s, tone, 2 * (s.quality - quality)**2)
+        return cost - FLOOR_BONUS * adjacent.count(k), k != current
+
+    return min((k for k, s in FLOORS.items() if s.family == family), key=score)
+
 
 @dataclass
 class Preference:
@@ -45,9 +68,16 @@ class Preference:
     wall: WallMaterial
     floor_tone: Tone
 
+    def _family(self, probability: float) -> str:
+        return "boards" if self.boards_roll < probability else "paving"
+
     @property
     def family(self) -> str:
-        return "boards" if self.boards_roll < self.adjusted else "paving"
+        return self._family(self.adjusted)
+
+    def independent_floor(self, prestige: float) -> FloorMaterial:
+        """The inspector can show the choice before either continuity pass."""
+        return closest_floor(self._family(self.boards), prestige, self.floor_tone)
 
 
 def correlated(analysis: FloorAnalysis, ids: list[int], local: Array) -> Array:
@@ -100,6 +130,7 @@ def decorate(
     analysis = furnished.architecture.analysis
     rooms = furnished.rooms
     ids = sorted(rooms)
+    # Four palette coordinates, then the boards, lining and temperature contrast rolls.
     draws = np.array([seeds.rng(Stream.DECORATION, floor=level, key=(1, r)).random(7) for r in ids])
     palettes = correlated(analysis, ids, draws[:, :4])
     goals = {r: preference(rooms[r], draw, palette)
@@ -120,5 +151,5 @@ def decorate(
         adjacent = tuple(floors[n] for n in passages[r])
         if adjacent:
             floors[r] = closest_floor(goals[r].family, rooms[r].prestige, goals[r].floor_tone,
-                                      current=floors[r], adjacent=adjacent, bonus=FLOOR_BONUS)
+                                      current=floors[r], adjacent=adjacent)
     return {r: RoomStyle(floors[r], goals[r].wall) for r in ids}, goals

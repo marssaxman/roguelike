@@ -1,4 +1,4 @@
-"""Provisional visual interpretations of the bundled artwork."""
+"""Provisional finish ratings and construction grades for the bundled DawnLike art."""
 from dataclasses import dataclass
 
 from art_ids import FloorMaterial as F, WallMaterial as W
@@ -68,26 +68,3 @@ WALLS = {
     W.STRIPE_11:    Wall("paneling", .60, .51, .24, "Taupe slats"),
     W.STRIPE_12:    Wall("paper", .35, .36, .63, "Holly stripe"),
 }
-
-Tone = tuple[float, float, float]  # Warmth, lightness, boldness.
-
-
-def distance(s: Floor | Wall, tone: Tone, quality_cost: float = 0.) -> float:
-    warmth, light, bold = tone
-    return quality_cost + (s.warmth - warmth)**2 + .8 * (s.light - light)**2 + .55 * (s.bold - bold)**2
-
-
-def closest_wall(grade: str, tone: Tone) -> W:
-    return min((k for k, s in WALLS.items() if s.grade == grade),
-               key=lambda k: distance(WALLS[k], tone))
-
-
-def closest_floor(family: str, quality: float, tone: Tone, *, current: F | None = None,
-                  adjacent: tuple[F, ...] = (), bonus: float = 0.) -> F:
-    """Break ties in favor of the current selection, then in catalogue order."""
-    def score(k: F) -> tuple[float, bool]:
-        s = FLOORS[k]
-        cost = distance(s, tone, 2 * (s.quality - quality)**2)
-        return cost - bonus * adjacent.count(k), k != current
-
-    return min((k for k, s in FLOORS.items() if s.family == family), key=score)

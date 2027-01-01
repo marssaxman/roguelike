@@ -10,16 +10,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from art_ids import FloorMaterial, WallMaterial
 from art_pack import BUNDLED
+from decoration import decorate
 from floor_analysis import analyze_floor
 from furnishing import furnish_floor
 from furniture_art import furniture_frames
 from generation_seeds import GenerationSeeds, Stream, nonnegative_int, parse_seed
+from materials import FLOORS, WALLS, Floor, Wall
 from maze.create import TOWER_BOX_SIZE, TOWER_SHAPE, TOWER_STORIES, tower
 from maze.towermap import TowerMap
 
 import art
-from decorate import decorate
-from materials import FLOORS, WALLS, Floor, Wall, closest_floor
 
 
 def story(building: TowerMap, seeds: GenerationSeeds, number: int) -> dict[str, Any]:
@@ -39,11 +39,9 @@ def story(building: TowerMap, seeds: GenerationSeeds, number: int) -> dict[str, 
         assert w*h == len(room.tiles)  # Tower stories partition the floor into rectangles.
         prestige = furnished.rooms[r].prestige
         g = goals[r]
-        # The inspector compares the finish with the independent choice before either pass.
-        original = "boards" if g.boards_roll < g.boards else "paving"
         rooms[r] = dict(id=r, x=x, y=y, w=w, h=h, prestige=prestige, mix=g.mix,
                         local=g.local, palette=g.palette, boards=g.boards, adjusted=g.adjusted,
-                        roll=g.boards_roll, lining=g.lining, initial=closest_floor(original, prestige, g.floor_tone),
+                        roll=g.boards_roll, lining=g.lining, initial=g.independent_floor(prestige),
                         **asdict(styles[r]))
         for o in room.openings:
             if o.neighbor is not None and r < o.neighbor:
@@ -70,7 +68,7 @@ def main() -> None:
     args = parser.parse_args()
     seeds = GenerationSeeds(args.seed, args.decoration_variant)
     path = args.output or Path(f"/tmp/bob-interiors-{seeds.seed}-v{seeds.decoration_variant}.html")
-    template = Path(__file__).with_name("review.html").read_text(encoding="utf-8")
+    template = Path(__file__).with_name("gallery.html").read_text(encoding="utf-8")
     data = json.dumps(gallery(seeds), separators=(",", ":"))
     path.write_text(template.replace("__GALLERY__", data), encoding="utf-8")
     print(path.resolve().as_uri())
