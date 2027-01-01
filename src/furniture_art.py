@@ -3,6 +3,7 @@ from collections.abc import Mapping
 
 from art_pack import ArtPack, Frame
 from furnishing import FurnishedRoom, Kind, Placement, RectSite, interaction_tiles, occupied_tiles
+from furnishing.craftsmanship import Craftsmanship, room_craftsmanship
 from furnishing.geometry import size_of
 from maze.basemap import Position
 
@@ -53,22 +54,34 @@ def pose_key(item: Placement, chair_front: str = "N") -> str:
     return f"{kind.value}:{direction_to(site.position, site.working_face)}"
 
 
+def room_frames(pack: ArtPack, room: FurnishedRoom, tiles: frozenset[Position],
+                grades: Mapping[int, Craftsmanship]) -> dict[Position, Frame]:
+    """Fit each object's graded pose to its occupied tiles in row-major order."""
+    frames: dict[Position, Frame] = {}
+    occupied = frozenset(point for item in room.placements for point in occupied_tiles(item.site))
+    clear = tiles - occupied
+    for item in room.placements:
+        front = chair_direction(item, room, clear) if item.offering.kind is Kind.CHAIR else "N"
+        key = pose_key(item, front)
+        pose = pack.furniture_pose(key)
+        sources = pose.frames[grades[item.offering.id]]
+        if pose.width < 1 or pose.height < 1 or len(sources) != pose.width * pose.height:
+            raise ValueError(f"Invalid dimensions for furniture art {key}")
+        x, y = item.site.position
+        cells = [(x+i % pose.width, y+i // pose.width) for i in range(len(sources))]
+        if set(cells) != occupied_tiles(item.site) or any(cell in frames for cell in cells):
+            raise ValueError(f"Furniture art {key} does not match object footprint at {(x, y)}")
+        frames.update(zip(cells, sources))
+    return frames
+
+
 def furniture_frames(pack: ArtPack, rooms: Mapping[int, FurnishedRoom],
                      room_tiles: Mapping[int, frozenset[Position]]) -> dict[Position, Frame]:
-    """Map every occupied cell to its own source frame, independently of the viewport."""
+    """Build the floor's frame cache independently of the viewport."""
     frames: dict[Position, Frame] = {}
     for room_id, room in rooms.items():
-        occupied = frozenset(point for item in room.placements for point in occupied_tiles(item.site))
-        clear = room_tiles[room_id] - occupied
-        for item in room.placements:
-            front = chair_direction(item, room, clear) if item.offering.kind is Kind.CHAIR else "N"
-            key = pose_key(item, front)
-            pose = pack.furniture_pose(key)
-            if pose.width < 1 or pose.height < 1 or len(pose.frames) != pose.width * pose.height:
-                raise ValueError(f"Invalid dimensions for furniture art {key}")
-            x, y = item.site.position
-            cells = [(x+i % pose.width, y+i // pose.width) for i in range(len(pose.frames))]
-            if set(cells) != occupied_tiles(item.site) or any(cell in frames for cell in cells):
-                raise ValueError(f"Furniture art {key} does not match object footprint at {(x, y)}")
-            frames.update(zip(cells, pose.frames))
+        art = room_frames(pack, room, room_tiles[room_id], room_craftsmanship(room))
+        if frames.keys() & art.keys():
+            raise ValueError(f"Furniture in room {room_id} overlaps another room")
+        frames.update(art)
     return frames

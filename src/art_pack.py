@@ -13,6 +13,7 @@ from numpy.typing import NDArray
 from PIL import Image
 
 from art_ids import Facing, FloorMaterial, Neighbors, SpriteId, WallMaterial
+from furnishing.craftsmanship import Craftsmanship
 
 
 @dataclass(frozen=True)
@@ -66,31 +67,30 @@ def _warn_missing(pack: str, key: str, fallback: str) -> None:
 class FurniturePose:
     width: int
     height: int
-    frames: tuple[Frame, ...]
-
-
-_FURNITURE_SHEET = Sheet("furniture/tower-furniture.png", 16, 9)
+    frames: Mapping[Craftsmanship, tuple[Frame, ...]]
 
 
 @cache
 def bundled_furniture() -> Mapping[str, FurniturePose]:
-    """Read the supplied row-major atlas poses once for all bundled art users."""
+    """Resolve each row-major pose in every bank of the bundled sheet once."""
     source = Path("assets/furniture/poses.json")
     data = json.loads(source.read_text())
-    if data["tile_size"] != _FURNITURE_SHEET.cell_px or data["image"] != "tower-furniture.png":
+    sheet = Sheet("furniture/" + data["image"], data["columns"], data["rows"], data["tile_size"])
+    if sheet.cell_px != BUNDLED.cell_px:
         raise ValueError(f"{source}: incompatible furniture atlas metadata")
+    offsets = {grade: data["grade_row_offsets"][grade.value] for grade in Craftsmanship}
     poses = {}
     for key, pose in data["poses"].items():
         width, height = pose["width"], pose["height"]
         cells = pose["cells"]
         if width < 1 or height < 1 or len(cells) != width * height:
             raise ValueError(f"{source}: invalid dimensions for {key}")
-        frames = []
-        for column, row in cells:
-            if not 0 <= column < _FURNITURE_SHEET.columns or not 0 <= row < _FURNITURE_SHEET.rows:
+        frames = {}
+        for grade, offset in offsets.items():
+            if any(not (0 <= col < sheet.columns and 0 <= row < sheet.rows - offset) for col, row in cells):
                 raise ValueError(f"{source}: invalid atlas cell for {key}")
-            frames.append(Frame(_FURNITURE_SHEET, row * _FURNITURE_SHEET.columns + column))
-        poses[key] = FurniturePose(width, height, tuple(frames))
+            frames[grade] = tuple(Frame(sheet, (row + offset) * sheet.columns + col) for col, row in cells)
+        poses[key] = FurniturePose(width, height, frames)
     return poses
 
 

@@ -50,8 +50,8 @@ label.row {cursor:pointer; gap:6px}
 #work,main,section {display:flex; flex:1; min-width:0; min-height:0}
 section {flex-direction:column}
 section+section {border-left:1px solid #49515b}
-.switch {justify-content:center; padding:7px; background:#171e26; border-bottom:1px solid var(--line)}
-.switch select {min-width:185px}
+.switch {justify-content:center; flex-wrap:nowrap; padding:7px; background:#171e26; border-bottom:1px solid var(--line)}
+.switch select {min-width:0; width:185px}
 .viewport {flex:1; position:relative; overflow:hidden; cursor:grab; touch-action:none; user-select:none}
 .viewport:active {cursor:grabbing}
 .stage {position:absolute; pointer-events:none}
@@ -82,6 +82,7 @@ th,td {padding:4px 7px; border-bottom:1px solid var(--line); text-align:right}
 th {font-weight:500; color:var(--muted)}
 th:first-child,td:first-child {text-align:left}
 #inspection th,#inspection td {padding:3px 1px; font-size:12px}
+#inspection td:first-child {white-space:normal}
 #sheet {display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px}
 #sheet article {padding:11px; border-radius:7px; background:var(--bg)}
 #sheet img {display:block; width:160px; height:96px; margin:0 auto 9px}
@@ -131,9 +132,11 @@ th:first-child,td:first-child {text-align:left}
       <button id="next" aria-label="Next story">›</button>
     </div>
     <button id="compare" aria-pressed="false">Side by side</button>
+    <small id="storyStats"></small>
   </div>
   <div id="visibility" class="row">
     <label class="row"><input id="furniture" type="checkbox" checked>Furniture</label>
+    <select id="appearance" aria-label="Furniture appearance"></select>
     <label class="row"><input id="values" type="checkbox">Prestige values</label>
   </div>
   <div class="group" id="camera" hidden>
@@ -168,6 +171,7 @@ const {levels,samples,pitch} = data;
 const modes = {art:"Artwork", prestige:"Prestige", activity:"Dominant activity", grade:"Wall construction", family:"Flooring family"};
 const grades = {rough:"Rough stone", dressed:"Dressed stone", paneling:"Wooden paneling", paper:"Decorative wallpaper"};
 const families = {paving:"Stone paving", boards:"Wooden boards"};
+const craftsmanship = ["plain","comfortable","extravagant"];
 const colors = {
   activity:{cooking:"#d37345", eating:"#ecc15a", reading:"#4f9cc4", writing:"#7066ae",
             sleeping:"#375783", bathing:"#5bcdbd", lounging:"#ce6b93", storage:"#888e61"},
@@ -220,13 +224,17 @@ function legend(mode) {
 }
 
 function layers(stage,l) {
-  stage.innerHTML=`<img alt="Architecture" src="${l.image}"><img alt="Furniture" src="${l.furniture}">
+  stage.innerHTML=`<img alt="Architecture" src="${l.image}"><img alt="Furniture">
     <svg viewBox="0 0 ${l.size[0]/pitch} ${l.size[1]/pitch}" aria-hidden="true"></svg>`;
 }
-function draw(stage,l,mode) {
+function draw(stage,l,mode,appearance) {
   const [map,furniture,svg]=stage.children;
   map.hidden=mode!=="art";
   furniture.hidden=map.hidden||!$("furniture").checked;
+  if (!furniture.hidden && furniture.dataset.appearance!==appearance) {
+    furniture.src=l.furniture[appearance];
+    furniture.dataset.appearance=appearance;
+  }
   const rect=(r,d,attrs)=>`<rect x="${r.x-d}" y="${r.y-d}" width="${r.w+2*d}" height="${r.h+2*d}" ${attrs}/>`;
   const fill=r=>mode==="prestige"?prestigeColor(r.prestige):colors[mode][r[mode]];
   let art="";
@@ -278,18 +286,27 @@ const previews=levels.map(l=>{
   layers(b.lastElementChild,l);
   return b.lastElementChild;
 });
+$("appearance").add(new Option("Prestige-sensitive","prestige"));
+for (const grade of craftsmanship) $("appearance").add(new Option("All "+grade,grade));
 const panes=[0,1].map(side=>{
   const pane=document.createElement("section");
-  pane.innerHTML=`<div class="row switch"><select aria-label="${side?"Right":"Left"} display"></select><small></small></div>
+  const label=side?"Right":"Left";
+  pane.innerHTML=`<div class="row switch"><select aria-label="${label} display"></select>
+    <select aria-label="${label} furniture appearance">${$("appearance").innerHTML}</select></div>
     <div class="viewport"><div class="stage"></div></div>`;
   document.querySelector("main").append(pane);
-  const mode=pane.querySelector("select"), viewport=pane.querySelector(".viewport");
+  const [mode,appearance]=pane.querySelectorAll("select"), viewport=pane.querySelector(".viewport");
   for (const [key,name] of Object.entries(modes)) mode.add(new Option(name,key));
   mode.value=side?"prestige":"art";
   mode.onchange=render;
+  appearance.onchange=()=>{
+    if (!side) $("appearance").value=appearance.value;
+    maps();
+  };
   gestures(viewport);
-  return {pane,mode,viewport,stage:viewport.firstElementChild,caption:pane.querySelector("small")};
+  return {pane,mode,appearance,viewport,stage:viewport.firstElementChild};
 });
+$("appearance").onchange=()=>{panes[0].appearance.value=$("appearance").value; maps();};
 function changeFloor(l) {
   level=l;
   selected=null;
@@ -300,18 +317,16 @@ function changeFloor(l) {
     $("story").value=l.number;
     $("prev").disabled=l===levels[0];
     $("next").disabled=l===levels.at(-1);
-    for (const p of panes) {
-      layers(p.stage,l);
-      p.caption.textContent=`${l.list.length} rooms · Mean ${num(l.mean)}`;
-    }
+    $("storyStats").textContent=`${l.list.length} rooms · Mean ${num(l.mean)}`;
+    for (const p of panes) layers(p.stage,l);
     fitting=true;
   }
   render();
 }
 function maps() {
   if (level) {
-    for (const p of panes) if (!p.pane.hidden) draw(p.stage,level,p.mode.value);
-  } else previews.forEach((stage,i)=>draw(stage,levels[i],overviewMode));
+    for (const p of panes) if (!p.pane.hidden) draw(p.stage,level,p.mode.value,p.appearance.value);
+  } else previews.forEach((stage,i)=>draw(stage,levels[i],overviewMode,$("appearance").value));
 }
 function render() {
   for (const b of $("modes").children) pressed(b,b.dataset.mode===overviewMode);
@@ -319,6 +334,12 @@ function render() {
   panes[1].pane.hidden=!comparing;
   const active=level?panes.filter(p=>!p.pane.hidden).map(p=>p.mode.value):[overviewMode];
   $("furniture").disabled=!active.includes("art");
+  $("appearance").hidden=!!level||overviewMode!=="art";
+  $("appearance").disabled=!$("furniture").checked;
+  for (const p of panes) {
+    p.appearance.hidden=p.mode.value!=="art";
+    p.appearance.disabled=!$("furniture").checked;
+  }
   const keys=[...new Set(active)].map(legend).join("");
   const hint=level?"Click a room to inspect · Drag to pan · Scroll to zoom":"Select a story to explore its rooms";
   const openings='<span class="key"><span style="color:#ffd079">▮</span> Door &nbsp;·&nbsp; Gap = open passage</span>';
@@ -335,11 +356,12 @@ $("story").onchange=()=>changeFloor(levels[+$("story").value-1]);
 $("back").onclick=()=>changeFloor(null);
 $("compare").onclick=()=>{
   comparing=!comparing;
-  if (comparing && panes[0].mode.value===panes[1].mode.value)
-    panes[1].mode.value=panes[0].mode.value==="art"?"prestige":"art";
+  if (comparing && panes[0].mode.value===panes[1].mode.value && panes[0].mode.value!=="art")
+    panes[1].mode.value="art";
   render();
 };
-$("furniture").onchange=$("values").onchange=maps;
+$("furniture").onchange=render;
+$("values").onchange=maps;
 $("plus").onclick=()=>zoomBy(1);
 $("minus").onclick=()=>zoomBy(-1);
 $("fit").onclick=()=>{fitting=true; layout();};
@@ -428,6 +450,22 @@ function sample(key) {
   return `<div class="finish"><img src="${s.image}" alt="${key}"><div><small>${families[s.family]||grades[s.grade]}</small>
     <strong>${s.name}</strong><small>${key}</small></div></div>`;
 }
+function craftCounts(groups,byObject) {
+  return craftsmanship.map(grade=>sum(groups.filter(g=>g.grade===grade).map(g=>byObject?g.kinds.length:1)));
+}
+function furnishings(groups) {
+  if (!groups.length) return "<p>No furnishings</p>";
+  const counts=craftCounts(groups,true);
+  const totals=craftsmanship.map((g,i)=>`${counts[i]} ${g}`).join(" · ");
+  const rows=groups.map(({kinds,grade})=>{
+    const pieces=[...new Set(kinds)].map(kind=>{
+      const n=kinds.filter(k=>k===kind).length;
+      return cap(kind)+(n>1?" ×"+n:"");
+    });
+    return [pieces.join(" + "),cap(grade)];
+  });
+  return `<p>${totals}</p>${table(["Piece or set","Grade"],rows)}`;
+}
 function selectRoom(r,follow=false) {
   selected=r;
   if (r && !fitting && (follow || $("inspector").hidden)) center=[pitch*(r.x+r.w/2),pitch*(r.y+r.h/2)];
@@ -447,6 +485,7 @@ function selectRoom(r,follow=false) {
   });
   $("inspection").innerHTML=`<div class="heading"><span>${area(r)} tiles</span><span>${chip(prestigeColor(r.prestige))}Prestige <b>${num(r.prestige)}</b></span></div>
     ${sample(r.floor)}${sample(r.wall)}
+    <h3>Assigned craftsmanship</h3>${furnishings(r.furnishings)}
     <h3>Intended activities</h3><div class="mix">${mix||"None"}</div>
     <h3>Palette</h3>${table(["Preference","Local","Correlated"],palette)}
     <h3>Material choices</h3>
@@ -492,8 +531,17 @@ $("summary").onclick=()=>{
   const row=(label,rs)=>[label,rs.length,num(mean(rs.map(r=>r.prestige)))];
   const walls=Object.entries(grades).map(([g,name])=>row(chip(colors.grade[g])+name,rooms.filter(r=>r.grade===g)));
   const floors=Object.entries(samples).filter(([,s])=>s.family).map(([k,s])=>row(chip(colors.family[s.family])+s.name,usedBy(k)));
+  const craftStats=levels.map(l=>{
+    const groups=l.list.flatMap(r=>r.furnishings);
+    const shares=counts=>[sum(counts),...counts.map(n=>rate(n,sum(counts)))];
+    return [l.number,...shares(craftCounts(groups,true)),...shares(craftCounts(groups,false))];
+  });
+  const names=craftsmanship.map(cap);
   $("metrics").innerHTML=`<p>${rooms.length} rooms · Boards by floor area, wall grades by room count. The last two columns count distinct materials.</p>
     ${table(["Story","Rooms","Mean prestige","Boards","Rough","Dressed","Paneling","Wallpaper","Floors","Walls"],stats)}
+    <h3>Assigned craftsmanship</h3>
+    <p>Each piece counts as one object. Each set or standalone piece counts as one draw. Appearance overrides leave these shares unchanged.</p>
+    ${table(["Story","Objects",...names,"Draws",...names],craftStats)}
     <div class="columns"><div><h3>Wall construction</h3>${table(["Grade","Rooms","Mean prestige"],walls)}
     <h3>Continuity</h3>${table(["Shared across","Matches"],[
       ["Exact floor · open passages",match("passage","floor")],["Exact floor · doors",match("door","floor")],

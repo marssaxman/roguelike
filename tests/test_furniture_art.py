@@ -1,13 +1,17 @@
 """The supplied atlas covers every physical pose and faces seats correctly."""
 from dataclasses import replace
+import json
+from pathlib import Path
 from unittest import TestCase
 
+import numpy as np
 from PIL import Image
 
 from art_pack import BUNDLED, bundled_furniture, load_atlas
 from furnishing import FurnishedRoom, FurnitureAssembly, AssemblyKind, Kind, Placement, RectSite, Site, SizedOffering, occupied_tiles
+from furnishing.craftsmanship import Craftsmanship, room_craftsmanship
 from furnishing.geometry import poses_for, sizes_for
-from furniture_art import chair_direction, furniture_frames, pose_key
+from furniture_art import DIRECTIONS, chair_direction, furniture_frames, pose_key, room_frames
 
 FLOOR = frozenset((x,y) for x in range(20) for y in range(20))
 
@@ -17,6 +21,9 @@ class FurnitureArtTests(TestCase):
         expected_keys: set[str] = set()
         anchor = (3,4)
         definitions = bundled_furniture()
+        metadata = json.loads(Path("assets/furniture/poses.json").read_text())
+        self.assertEqual(len(definitions), 94)
+        self.assertEqual(metadata["grade_row_offsets"], {"plain": 9, "comfortable": 0, "extravagant": 18})
         for kind in Kind:
             for size in sizes_for(kind):
                 offering = SizedOffering(1,kind,size)
@@ -27,24 +34,28 @@ class FurnitureArtTests(TestCase):
                                    for dx,dy in ((0,-1),(1,0),(0,1),(-1,0))])
                     for site in sites:
                         item = Placement(offering,site)
-                        fronts = ("N","E","S","W") if kind is Kind.CHAIR else ("N",)
-                        for front in fronts:
+                        room = FurnishedRoom(1,(0.,)*8,.5,1,(item,),(),None)
+                        for front, dx, dy in DIRECTIONS if kind is Kind.CHAIR else DIRECTIONS[:1]:
                             key = pose_key(item,front)
                             expected_keys.add(key)
                             entry = definitions[key]
-                            coords = {(anchor[0]+i%entry.width,anchor[1]+i//entry.width) for i in range(len(entry.frames))}
-                            self.assertEqual(coords,occupied_tiles(site))
-                            if kind is not Kind.CHAIR:
-                                room = FurnishedRoom(1,(0.,)*8,.5,1,(item,),(),None)
-                                frames = furniture_frames(BUNDLED,{1:room},{1:FLOOR})
-                                self.assertEqual(list(frames.values()),list(entry.frames))
+                            tiles = frozenset({anchor,(anchor[0]+dx,anchor[1]+dy)}) if kind is Kind.CHAIR else FLOOR
+                            coords = sorted(occupied_tiles(site), key=lambda p: (p[1],p[0]))
+                            for grade in Craftsmanship:
+                                frames = room_frames(BUNDLED,room,tiles,{1:grade})
+                                self.assertEqual(list(frames),coords)
+                                offset = metadata["grade_row_offsets"][grade.value]
+                                cells = [(y+offset)*16+x for x,y in metadata["poses"][key]["cells"]]
+                                self.assertEqual([f.cell for f in frames.values()],cells)
+                            actual = furniture_frames(BUNDLED,{1:room},{1:tiles})
+                            self.assertEqual(tuple(actual.values()),entry.frames[room_craftsmanship(room)[1]])
         self.assertEqual(expected_keys,set(definitions))
         self.assertIs(definitions,bundled_furniture())
-        first = next(iter(definitions.values())).frames[0].sheet
+        first = next(iter(definitions.values())).frames[Craftsmanship.PLAIN][0].sheet
         with Image.open("assets/furniture/tower-furniture.png") as image:
             self.assertEqual(image.mode,"RGBA")
-            self.assertEqual(image.size,(256,144))
-            self.assertEqual(load_atlas(first).shape,(144,256,4))
+            self.assertEqual(image.size,(256,432))
+            np.testing.assert_array_equal(load_atlas(first),np.asarray(image))
 
     def test_direction_conventions_and_atlas_fallback(self) -> None:
         from furnishing import BedPose, Pose

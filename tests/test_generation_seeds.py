@@ -6,6 +6,7 @@ import numpy as np
 
 from engine import Engine
 import entity_factories
+from furnishing.craftsmanship import room_craftsmanship
 from game_map import GameMap
 from generation_seeds import GenerationSeeds, Stream, parse_seed
 from maze.create import level
@@ -53,6 +54,8 @@ class GenerationSeedTests(TestCase):
         self.assertEqual(original.room_styles, generate(0).room_styles)
         self.assertNotEqual(original.room_styles, variant.room_styles)
         self.assertEqual(original.furnished_rooms, variant.furnished_rooms)
+        for r, room in original.furnished_rooms.items():
+            self.assertEqual(room_craftsmanship(room), room_craftsmanship(variant.furnished_rooms[r]))
         self.assertEqual(original.engine.rng.bit_generator.state, variant.engine.rng.bit_generator.state)
         self.assertEqual(sorted((e.name, e.x, e.y) for e in original.entities),
                          sorted((e.name, e.x, e.y) for e in variant.entities))

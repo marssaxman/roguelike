@@ -35,7 +35,9 @@ Run from the project root and open the printed file URL. The standalone HTML sho
 venv/bin/python tools/interiors/gallery.py --seed 42 --decoration-variant 0
 ```
 
-Select a story and use **Side by side** to compare artwork with prestige, intended activity, wall construction or flooring family. Drag to pan and scroll to zoom. Click a room to inspect its material choices and follow connections. **Contact sheet** shows the available finishes and **Tower statistics** summarizes their use.
+Select a story and use **Side by side** to compare artwork with prestige, intended activity, wall construction or flooring family. For a furniture comparison, select **Artwork** in both panes and choose a different appearance in each. Drag to pan and scroll to zoom. Click a room to inspect its assignments and follow connections. **Contact sheet** shows the available finishes.
+
+The gallery shows ordinary furnishing before guard stations are added. **Tower statistics** counts individual objects and independent craftsmanship draws separately. Uniform appearance overrides leave the inspector and statistics on the actual assignments.
 
 ## Inspect a household
 

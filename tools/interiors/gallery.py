@@ -13,7 +13,9 @@ from art_pack import BUNDLED
 from decoration import decorate
 from floor_analysis import analyze_floor
 from furnishing import furnish_floor
-from furniture_art import furniture_frames
+from furnishing.assemblies import groups_for
+from furnishing.craftsmanship import Craftsmanship, room_craftsmanship
+from furniture_art import room_frames
 from generation_seeds import GenerationSeeds, Stream, nonnegative_int, parse_seed
 from materials import FLOORS, WALLS, Floor, Wall
 from maze.create import TOWER_BOX_SIZE, TOWER_SHAPE, TOWER_STORIES, tower
@@ -28,8 +30,19 @@ def story(building: TowerMap, seeds: GenerationSeeds, number: int) -> dict[str, 
     analysis = analyze_floor(level, exterior_door=exterior)
     furnished = furnish_floor(analysis, seeds, number)
     styles, goals = decorate(furnished, seeds, number)
-    frames = furniture_frames(BUNDLED, furnished.rooms, {r: a.tiles for r, a in analysis.rooms.items()})
     image = art.paint(level, styles, exterior)
+    grades = {r: room_craftsmanship(room) for r, room in furnished.rooms.items()}
+
+    def furniture_layer(uniform: Craftsmanship | None = None) -> str:
+        frames = {}
+        for r, room in furnished.rooms.items():
+            appearance = grades[r] if uniform is None else dict.fromkeys(grades[r], uniform)
+            frames.update(room_frames(BUNDLED, room, analysis.rooms[r].tiles, appearance))
+        return art.png(art.furniture(level, frames))
+
+    layers = {"prestige": furniture_layer()}
+    for grade in Craftsmanship:
+        layers[grade.value] = furniture_layer(grade)
 
     rooms = {}
     edges = []
@@ -37,18 +50,22 @@ def story(building: TowerMap, seeds: GenerationSeeds, number: int) -> dict[str, 
         (x, y), (right, bottom) = room.bounds
         w, h = right-x+1, bottom-y+1
         assert w*h == len(room.tiles)  # Tower stories partition the floor into rectangles.
-        prestige = furnished.rooms[r].prestige
+        record = furnished.rooms[r]
+        prestige = record.prestige
+        furnishings = [dict(grade=grades[r][group[0].offering.id],
+                            kinds=[item.offering.kind for item in group])
+                       for group in groups_for(record.placements, record.assemblies)]
         g = goals[r]
         rooms[r] = dict(id=r, x=x, y=y, w=w, h=h, prestige=prestige, mix=g.mix,
                         local=g.local, palette=g.palette, boards=g.boards, adjusted=g.adjusted,
                         roll=g.boards_roll, lining=g.lining, initial=g.independent_floor(prestige),
-                        **asdict(styles[r]))
+                        furnishings=furnishings, **asdict(styles[r]))
         for o in room.openings:
             if o.neighbor is not None and r < o.neighbor:
                 edges.append(dict(a=r, b=o.neighbor, kind=o.kind, at=o.position, side=o.side))
 
     return dict(number=number, rooms=rooms, edges=edges, bounds=image.getbbox(), size=image.size,
-                image=art.png(image), furniture=art.png(art.furniture(level, frames)))
+                image=art.png(image), furniture=layers)
 
 
 def gallery(seeds: GenerationSeeds) -> dict[str, Any]:

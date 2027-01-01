@@ -124,9 +124,9 @@ The renderer uses the pack's cell pitch and anchor independently of the display 
 
 ## Furniture atlas
 
-The supplied assets in assets/furniture contain a 256×144 RGBA sheet (16 columns, nine rows, 16 pixels per source cell) and poses.json. The art pack reads the row-major cell definitions once, with no color key. Other art packs can supply poses and fall back to the bundled furniture atlas.
+`assets/furniture/tower-furniture.png` is a 256×432 RGBA sheet of 16×16 cells. All three banks share the 94 row-major poses in `poses.json`. The art pack adds the bank's `grade_row_offsets` value to each source row, starting comfortable at row 0, plain at 9 and extravagant at 18. The sheet uses its native alpha channel. Other art packs can supply poses and fall back to the bundled furniture atlas.
 
 Furniture art derives keys from physical placements. Worktables, bathtubs and chests use oriented dimensions. Beds use their headboard direction. Bookcases and settees use the front, opposite their physical back. One-cell fixtures use the working face. Chairs in assemblies face the adjacent cell of their associated surface. Independent chairs prefer appropriate adjacent surfaces, then clear cardinal room neighbors in stable north/east/south/west order.
 
-SDL caches a cell-to-frame map for the displayed floor. Every cell uses the same map transform, nearest-neighbor scaling and tint as terrain and is drawn after terrain, before entities. Individual cells of an object can be lit, remembered or unexplored. The viewport clips them independently, including when the anchor is outside the view. Furniture renders no sprites for unseen information and consumes no random draws.
+SDL resolves [craftsmanship](furnishing-engine.md#room-prestige) when caching the displayed floor's cell-to-frame map. Every cell of an object uses the same bank. Guard stations use desk poses. Furniture draws after terrain and before entities, with the same map transform, nearest-neighbor scaling and tint as terrain. Individual cells can be lit, remembered or unexplored. The viewport clips them independently, including when the anchor is outside the view.
 
