@@ -1,153 +1,124 @@
-"""Disposable base finishes experiment. Inputs are fixed before styling begins."""
-from dataclasses import dataclass, replace
-from math import log2
+"""Choose finishes for a furnished floor. Only decoration draws vary here."""
+from dataclasses import dataclass
 
 import numpy as np
 
-from art_ids import FloorMaterial
+from art_ids import WallMaterial
 from floor_analysis import FloorAnalysis
-from furnishing.activities import ACTIVITIES, ActivityVector
+from furnishing import FurnishedFloor, FurnishedRoom
+from furnishing.activities import ACTIVITIES
 from furnishing.planning import Array
 from generation_seeds import GenerationSeeds, Stream
-from materials import FLOORS, Finish, closest
-from maze.create import TOWER_STORIES
+from map_painter import RoomStyle
+from materials import Tone, closest_floor, closest_wall
 
-# Each column is a separate, additive pull per unit share of intended activity.
-# Washability is useful at any price. Private rooms can be quite plain or extravagant.
-#                formality  boards  lining
+
+# Contribution per unit share of intended activity to boards and lining respectively.
 PULL = {
-    "cooking":     (-.20,   -.45,   -.29),
-    "eating":      ( .03,    .02,    .05),
-    "reading":     ( .04,    .15,    .12),
-    "writing":     ( .02,    .14,    .06),
-    "sleeping":    ( .00,    .18,    .12),
-    "bathing":     ( .00,   -.46,   -.24),
-    "lounging":    ( .22,    .09,    .14),
-    "storage":     (-.23,   -.05,   -.19),
+    "cooking":  (-.45, -.29),
+    "eating":   ( .02,  .05),
+    "reading":  ( .15,  .12),
+    "writing":  ( .14,  .06),
+    "sleeping": ( .18,  .12),
+    "bathing":  (-.46, -.24),
+    "lounging": ( .09,  .14),
+    "storage":  (-.05, -.19),
 }
 WEIGHT = {"passage": 1., "door": .24}
 ROUNDS = 4
-FORMALITY_STRENGTH = .43
 PALETTE_STRENGTH = 1.4
-
-FLOOR_BONUS = .12
 FAMILY_STRENGTH = .45
-# Local chance SD → (original swatch ratings, structural walls).
-PAIRS = {.24: ("A", "B"), .15: ("C", "D")}
+FLOOR_BONUS = .12
+DRESSED_STONE_THRESHOLD = .35
+WALLPAPER_THRESHOLD = .55
 
 
-@dataclass(frozen=True)
-class Draw:
+@dataclass
+class Preference:
     mix: dict[str, float]
-    terms: dict[str, float]
-    normal: float
-    palette: tuple[float, ...]  # warmth, lightness, boldness, joinery
-    boards_roll: float
-    lining_roll: float
-    contrast: bool
-
-
-@dataclass(frozen=True)
-class Scheme:
-    chance: float
-    local: float
-    formality: float
-    palette: tuple[float, ...]
+    local: list[float]
+    palette: list[float]
     boards: float
+    adjusted: float
+    boards_roll: float
     lining: float
-    wall: Finish
-    floor: Finish
+    wall: WallMaterial
+    floor_tone: Tone
+
+    @property
+    def family(self) -> str:
+        return "boards" if self.boards_roll < self.adjusted else "paving"
+
+
+def correlated(analysis: FloorAnalysis, ids: list[int], local: Array) -> Array:
+    """Relax the identity to find each original palette's share in each room."""
+    index = {r: i for i, r in enumerate(ids)}
+    neighbors = np.zeros((len(ids), len(ids)))
+    for i, r in enumerate(ids):
+        for o in analysis.rooms[r].openings:
+            if o.neighbor is not None:
+                neighbors[i, index[o.neighbor]] += PALETTE_STRENGTH * WEIGHT[o.kind]
+    anchor = np.eye(len(ids))
+    divisor = 1 + neighbors.sum(axis=1, keepdims=True)
+    shares = anchor
+    for _ in range(ROUNDS):
+        shares = (anchor + neighbors @ shares) / divisor
+    # Averaging independent centered draws shrinks SD by the row's L2 norm.
+    spread = np.linalg.norm(shares, axis=1, keepdims=True)
+    palette: Array = .5 + (shares @ (local - .5)) / spread
+    return palette.clip(0, 1)
 
 
 def clamp(x: float) -> float:
     return min(1., max(0., x))
 
 
-def draw_room(seeds: GenerationSeeds, level: int, room: int, intended: ActivityVector,
-              area: int, exposure: float) -> Draw:
-    rng = seeds.rng(Stream.DECORATION, floor=level, key=(1, room))
-    mix = {a: v/sum(intended) for a, v in zip(ACTIVITIES, intended)}
-    terms = dict(base=.48, activity=sum(v*PULL[a][0] for a, v in mix.items()),
-                 area=.055*log2(area/42), exposure=.14*(exposure-.25),
-                 height=.11*((level-1)/(TOWER_STORIES-1)-.5))
-    return Draw(mix, terms, float(rng.standard_normal()), tuple(rng.random(4).tolist()),
-                rng.random(), rng.random(), rng.random() < .22)
-
-
-def connections(analysis: FloorAnalysis, ids: tuple[int, ...]) -> Array:
-    index = {r: i for i, r in enumerate(ids)}
-    weights = np.zeros((len(ids), len(ids)))
-    for r in ids:
-        for o in analysis.rooms[r].openings:
-            if o.neighbor is not None:
-                weights[index[r], index[o.neighbor]] += WEIGHT[o.kind]
-    return weights
-
-
-def influence(weights: Array, strength: float) -> Array:
-    """Relax the identity. Each row then gives all local draws' shares at that room."""
-    anchor = np.eye(len(weights))
-    neighbors = strength * weights
-    divisor = 1 + neighbors.sum(axis=1, keepdims=True)
-    shares = anchor
-    for _ in range(ROUNDS):
-        shares = (anchor + neighbors @ shares) / divisor
-    return shares
-
-
-def correlated(analysis: FloorAnalysis, draws: dict[int, Draw]) -> dict[float, dict[int, Scheme]]:
-    """Share one palette field. Recompute local and final formality for each noise level."""
-    ids = tuple(draws)
-    weights = connections(analysis, ids)
-    smoothing = influence(weights, FORMALITY_STRENGTH)
-    shares = influence(weights, PALETTE_STRENGTH)
-    # For independent centered draws, averaging reduces SD by the row's L2 norm.
-    # Restore the spread of the palette so busy junctions don't all fade to grey.
-    colors = np.array([draws[r].palette for r in ids]) - .5
-    palette = (.5 + (shares @ colors) / np.linalg.norm(shares, axis=1, keepdims=True)).clip(0, 1)
-    plans = {}
-    for sd in PAIRS:
-        chance = [draws[r].normal * sd for r in ids]
-        local = [clamp(sum((*draws[r].terms.values(), chance[i]))) for i, r in enumerate(ids)]
-        final = smoothing @ local
-        plans[sd] = {r: scheme(draws[r], chance[i], local[i], clamp(float(final[i])), tuple(palette[i].tolist()))
-                     for i, r in enumerate(ids)}
-    return plans
-
-
-def scheme(draw: Draw, chance: float, local: float, f: float, palette: tuple[float, ...]) -> Scheme:
+def preference(room: FurnishedRoom, draws: list[float], palette: list[float]) -> Preference:
+    boards_roll, lining_roll, contrast = draws[4:]
     warmth, light, bold, joinery = palette
-    # Family probabilities can lean strongly either way without excluding exceptions.
-    boards = .49 + .60*(joinery-.5) + sum(v*PULL[a][1] for a, v in draw.mix.items())
-    lining = .42 + .49*(joinery-.5) + .68*(f-.5) + sum(v*PULL[a][2] for a, v in draw.mix.items())
+    prestige = room.prestige
+    demand = sum(room.intended)
+    mix = {a: v/demand if demand else 0. for a, v in zip(ACTIVITIES, room.intended)}
+    boards = .49 + .60*(joinery-.5) + sum(v*PULL[a][0] for a, v in mix.items())
+    lining = .42 + .49*(joinery-.5) + .68*(prestige-.5) + sum(v*PULL[a][1] for a, v in mix.items())
     boards = min(.97, max(.03, boards))
     lining = min(.97, max(.03, lining))
-    wall = Finish("lining" if draw.lining_roll < lining else "masonry",
-                  f, warmth, clamp(light+.09), clamp(.22+.68*bold+.34*(f-.5)))
-    # Usually echo the wall in a darker key. Sometimes reverse its temperature.
-    floor = Finish("boards" if draw.boards_roll < boards else "paving",
-                   f, 1-warmth if draw.contrast else warmth, clamp(light-.09),
-                   clamp(.10+.65*bold+.28*(f-.5)))
-    return Scheme(chance, local, f, palette, boards, lining, wall, floor)
+
+    if lining_roll < lining:
+        grade = "paneling" if prestige < WALLPAPER_THRESHOLD else "paper"
+    else:
+        grade = "rough" if prestige < DRESSED_STONE_THRESHOLD else "dressed"
+    wall = closest_wall(grade, (warmth, clamp(light+.09), clamp(.22+.68*bold+.34*(prestige-.5))))
+    tone = (1-warmth if contrast < .22 else warmth, clamp(light-.09), clamp(.10+.65*bold+.28*(prestige-.5)))
+    return Preference(mix, draws[:4], palette, boards, boards, boards_roll, lining, wall, tone)
 
 
-def flooring(passages: dict[int, tuple[int, ...]], draws: dict[int, Draw],
-             targets: dict[int, Scheme]) -> dict[int, FloorMaterial]:
-    """First adjust families, then exact floors. Both passes see earlier choices immediately."""
-    goals = {r: t.floor for r, t in targets.items()}
-    for r in sorted(goals):
+def decorate(
+    furnished: FurnishedFloor, seeds: GenerationSeeds, level: int,
+) -> tuple[dict[int, RoomStyle], dict[int, Preference]]:
+    """Choose the floor and wall for each room and return the preferences behind them."""
+    analysis = furnished.architecture.analysis
+    rooms = furnished.rooms
+    ids = sorted(rooms)
+    draws = np.array([seeds.rng(Stream.DECORATION, floor=level, key=(1, r)).random(7) for r in ids])
+    palettes = correlated(analysis, ids, draws[:, :4])
+    goals = {r: preference(rooms[r], draw, palette)
+             for r, draw, palette in zip(ids, draws.tolist(), palettes.tolist())}
+    passages = {r: tuple(o.neighbor for o in analysis.rooms[r].openings
+                         if o.kind == "passage" and o.neighbor is not None) for r in ids}
+
+    # Both passes see earlier updates in ascending room ID order. Reuse the original roll.
+    for r in ids:
         neighbors = passages[r]
-        if not neighbors:
-            continue
-        pressure = sum(1 if goals[n].family == "boards" else -1 for n in neighbors) / len(neighbors)
-        p = targets[r].boards
-        adjusted = p + FAMILY_STRENGTH * min(p, 1-p) * pressure
-        family = "boards" if draws[r].boards_roll < adjusted else "paving"
-        goals[r] = replace(goals[r], family=family)
+        if neighbors:
+            pressure = sum(1 if goals[n].family == "boards" else -1 for n in neighbors) / len(neighbors)
+            p = goals[r].boards
+            goals[r].adjusted = p + FAMILY_STRENGTH * min(p, 1-p) * pressure
 
-    floors = {r: closest(goal, FLOORS) for r, goal in goals.items()}
-    for r in sorted(floors):
+    floors = {r: closest_floor(g.family, rooms[r].prestige, g.floor_tone) for r, g in goals.items()}
+    for r in ids:
         adjacent = tuple(floors[n] for n in passages[r])
         if adjacent:
-            floors[r] = closest(goals[r], FLOORS, current=floors[r], adjacent=adjacent, bonus=FLOOR_BONUS)
-    return floors
+            floors[r] = closest_floor(goals[r].family, rooms[r].prestige, goals[r].floor_tone,
+                                      current=floors[r], adjacent=adjacent, bonus=FLOOR_BONUS)
+    return {r: RoomStyle(floors[r], goals[r].wall) for r in ids}, goals
