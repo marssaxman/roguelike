@@ -24,24 +24,27 @@ def _frame_pixels(frame: Frame) -> NDArray[np.uint8]:
 
 class GraphicsTests(TestCase):
     def test_floor_ornament_requires_a_unique_interior_center(self) -> None:
-        style = RoomStyle(FloorMaterial.NORTH_BY_BOB, WallMaterial.BRICK_1)
-        material = BUNDLED.floor(style.floor)
         for width, height, expected in (
             (5, 3, [(3, 2)]), (4, 3, []), (5, 4, []), (1, 5, []), (5, 1, []), (1, 1, []),
         ):
-            with self.subTest(width=width, height=height):
-                level = rectangular_floor(width, height).build()
-                terrain = paint_terrain(level, {1: style})
-                ornaments = []
-                for point in level.rooms[0].tiles():
-                    tile = terrain[point].base
-                    if material.frame(tile.neighbors, center=tile.center) != material.frame(tile.neighbors):
-                        ornaments.append(point)
-                self.assertEqual(ornaments, expected)
+            level = rectangular_floor(width, height).build()
+            for finish in (FloorMaterial.NORTH_BY_BOB, FloorMaterial.STAR_OF_BOB):
+                with self.subTest(finish=finish, width=width, height=height):
+                    material = BUNDLED.floor(finish)
+                    terrain = paint_terrain(level, {1: RoomStyle(finish, WallMaterial.BRICK_1)})
+                    ornaments = []
+                    for point in level.rooms[0].tiles():
+                        tile = terrain[point].base
+                        if material.frame(tile.neighbors, center=tile.center) != material.frame(tile.neighbors):
+                            ornaments.append(point)
+                    self.assertEqual(ornaments, expected)
 
     def test_material_sheets_preserve_png_transparency(self) -> None:
         # Opaque orange boards and green stripes also occur in the palette.
-        for material in (BUNDLED.floor(FloorMaterial.WOOD_2), BUNDLED.wall(WallMaterial.STRIPE_6)):
+        for material in (
+            BUNDLED.floor(FloorMaterial.WOOD_2), BUNDLED.wall(WallMaterial.STRIPE_6),
+            BUNDLED.floor(FloorMaterial.NORTH_BY_BOB), BUNDLED.floor(FloorMaterial.STAR_OF_BOB),
+        ):
             sheet = material.sheet
             with self.subTest(sheet=sheet.filename), Image.open(f"assets/{sheet.filename}") as source:
                 np.testing.assert_array_equal(load_atlas(sheet), np.asarray(source.convert("RGBA")))

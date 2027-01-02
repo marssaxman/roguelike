@@ -86,6 +86,12 @@ class FloorMaterial(str, Enum):
     HARLEQUIN = "harlequin"
     KINGFISHER = "kingfisher"
     MEANDER = "meander"
+    PEGGED_ELM = "pegged-elm"
+    HONEY_ASH = "honey-ash"
+    CHESTNUT_CHEVRON = "chestnut-chevron"
+    WALNUT_BASKET = "walnut-basket"
+    COURT_LATTICE = "court-lattice"
+    STAR_OF_BOB = "star-of-bob"
     NORTH_BY_BOB = "north-by-bob"
 
 

@@ -42,6 +42,12 @@ FLOORS = {
     F.HARLEQUIN:    Floor("paving", .65, .40, .60, .46, "Harlequin"),
     F.KINGFISHER:   Floor("paving", .65, .13, .46, .70, "Kingfisher"),
     F.MEANDER:      Floor("paving", .82, .61, .72, .57, "Meander"),
+    F.PEGGED_ELM:       Floor("boards", .22, .43, .34, .24, "Pegged elm"),
+    F.HONEY_ASH:        Floor("boards", .42, .71, .62, .32, "Honey ash"),
+    F.CHESTNUT_CHEVRON: Floor("boards", .57, .80, .41, .49, "Chestnut chevron"),
+    F.WALNUT_BASKET:    Floor("boards", .63, .58, .36, .53, "Walnut basket"),
+    F.COURT_LATTICE:    Floor("boards", .81, .58, .56, .51, "Court lattice"),
+    F.STAR_OF_BOB:      Floor("boards", .97, .76, .35, .65, "Star of Bob"),
     F.NORTH_BY_BOB: Floor("paving", .96, .29, .61, .59, "North by Bob"),
 }
 WALLS = {

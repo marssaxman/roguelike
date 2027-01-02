@@ -223,11 +223,12 @@ _SPRITES = {
 # Use the PNGs' palette transparency. Orange boards and green stripes are opaque.
 _FLOOR = Sheet("DawnLike/Objects/Floor.png", 21, 39)
 _STONEWORK = Sheet("bob-stonework.png", 21, 6)
+_WOODWORK = Sheet("bob-woodwork.png", 21, 6)
 _WALL = Sheet("DawnLike/Objects/Wall.png", 20, 51)
 # Source-cell offsets indexed by the Neighbors mask.
 _FLOOR_OFFSETS = (5, 3, 25, 0, 45, 24, 42, 21, 27, 2, 26, 1, 44, 23, 43, 22)
 # Only the isolated tile moved, one column left of its DawnLike position.
-_STONEWORK_OFFSETS = (4, *_FLOOR_OFFSETS[1:])
+_BOB_FLOOR_OFFSETS = (4, *_FLOOR_OFFSETS[1:])
 _WALL_OFFSETS = (21, 20, 1, 0, 20, 20, 40, 23, 1, 2, 1, 4, 42, 25, 44, 24)
 
 
@@ -235,8 +236,8 @@ def _floor(cell: int, *, swap_red_blue: bool = False) -> Material:
     return Material(_FLOOR, cell, _FLOOR_OFFSETS, swap_red_blue=swap_red_blue)
 
 
-def _stonework(cell: int, *, center_ornament: int | None = None) -> Material:
-    return Material(_STONEWORK, cell, _STONEWORK_OFFSETS, center_ornament=center_ornament)
+def _bob_floor(sheet: Sheet, cell: int, *, center_ornament: int | None = None) -> Material:
+    return Material(sheet, cell, _BOB_FLOOR_OFFSETS, center_ornament=center_ornament)
 
 
 def _wall(cell: int, *, swap_red_blue: bool = False) -> Material:
@@ -256,12 +257,18 @@ _FLOORS = {
     FloorMaterial.WOOD_2: _floor(385),
     FloorMaterial.WOOD_3: _floor(448),
     FloorMaterial.WOOD_4: _floor(511),
-    FloorMaterial.BUTTONSTONE: _stonework(0),
-    FloorMaterial.HERRINGBONE: _stonework(7),
-    FloorMaterial.HARLEQUIN: _stonework(14),
-    FloorMaterial.KINGFISHER: _stonework(63),
-    FloorMaterial.MEANDER: _stonework(70),
-    FloorMaterial.NORTH_BY_BOB: _stonework(77, center_ornament=48),
+    FloorMaterial.BUTTONSTONE: _bob_floor(_STONEWORK, 0),
+    FloorMaterial.HERRINGBONE: _bob_floor(_STONEWORK, 7),
+    FloorMaterial.HARLEQUIN: _bob_floor(_STONEWORK, 14),
+    FloorMaterial.KINGFISHER: _bob_floor(_STONEWORK, 63),
+    FloorMaterial.MEANDER: _bob_floor(_STONEWORK, 70),
+    FloorMaterial.PEGGED_ELM: _bob_floor(_WOODWORK, 0),
+    FloorMaterial.HONEY_ASH: _bob_floor(_WOODWORK, 7),
+    FloorMaterial.CHESTNUT_CHEVRON: _bob_floor(_WOODWORK, 14),
+    FloorMaterial.WALNUT_BASKET: _bob_floor(_WOODWORK, 63),
+    FloorMaterial.COURT_LATTICE: _bob_floor(_WOODWORK, 70),
+    FloorMaterial.STAR_OF_BOB: _bob_floor(_WOODWORK, 77, center_ornament=48),
+    FloorMaterial.NORTH_BY_BOB: _bob_floor(_STONEWORK, 77, center_ornament=48),
 }
 
 _WALLS = {
