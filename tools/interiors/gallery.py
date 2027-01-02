@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from art_ids import FloorMaterial, WallMaterial
 from art_pack import BUNDLED
+from carpets import plan_carpets
 from decoration import decorate
 from floor_analysis import analyze_floor
 from furnishing import FurnishedFloor, furnish_floor
@@ -60,7 +61,8 @@ def story(building: TowerMap, seeds: GenerationSeeds, number: int) -> dict[str, 
     analysis = analyze_floor(level, exterior_door=exterior)
     furnished = furnish_floor(analysis, seeds, number)
     styles, goals = decorate(furnished, seeds, number)
-    image = art.paint(level, styles, exterior)
+    rugs = plan_carpets(furnished, goals, seeds, number)
+    image = art.paint(level, styles, exterior, rugs)
     furniture, pieces = furniture_view(level, furnished)
 
     rooms = {}

@@ -14,7 +14,7 @@ from tcod.sdl.render import BlendMode, LogicalPresentation, Renderer, RendererFl
 from tcod.tileset import Tileset
 
 from art_ids import FloorMaterial, SpriteId
-from art_pack import ArtPack, BUNDLED, COOZ, Frame, Sheet, load_atlas
+from art_pack import ArtPack, BUNDLED, COOZ, Frame, Sheet, carpet_frames, load_atlas
 import color
 from game_map import GameMap, MapViewport
 from entity import Actor
@@ -97,6 +97,7 @@ class SDLGame:
         self._reaction_marker: Texture | None = None
         self._floor: GameMap | None = None
         self._terrain: Terrain = {}
+        self._carpets: dict[tuple[int, int], Frame] = {}
         self._furniture: dict[tuple[int, int], Frame] = {}
         self._map: MapPresentation | None = None
         self._output_size = (0, 0)
@@ -189,6 +190,9 @@ class SDLGame:
                 self._draw_material(cell.base, pixel_x, pixel_y, tint, 0 if cell.right is not None else None)
                 if cell.right is not None:
                     self._draw_material(cell.right, pixel_x, pixel_y, tint, 1)
+                carpet = self._carpets.get((x, y))
+                if carpet is not None:
+                    self._draw_source(carpet, pixel_x, pixel_y, tint)
                 door = game_map.door_at.get((x, y))
                 if door is not None:
                     sprite_id = door.parent.appearance.sprite
@@ -365,6 +369,7 @@ class SDLGame:
         game_map = handler.engine.game_map
         if game_map is not self._floor:
             self._terrain = paint_terrain(game_map.base_map, game_map.room_styles)
+            self._carpets = carpet_frames(game_map.rugs)
             self._furniture = furniture_frames(self._pack, game_map.furnished_rooms,
                                                {room.id: room.tiles() for room in game_map.base_map.rooms})
             self._floor = game_map

@@ -10,6 +10,7 @@ from tcod.event import KeyDown, KeySym, Modifier, Scancode
 
 from actions import PickupAction, WaitAction
 from art_ids import Facing
+from carpets import Rect, Rug
 from engine import RunOutcome
 import entity_factories
 from input_handlers import LevelUpEventHandler, PopupMessage
@@ -26,6 +27,7 @@ class SaveGameTests(TestCase):
 
     def test_current_snapshot_round_trip(self) -> None:
         engine = small_run()
+        engine.game_map.rugs = (Rug(Rect(2, 2, 4, 4), 3),)
         player = engine.player
         entity_factories.dagger.spawn(engine.game_map, player.x, player.y)
         self.assertTrue(engine.perform_player_action(PickupAction(player)))
@@ -41,6 +43,7 @@ class SaveGameTests(TestCase):
             decode.assert_not_called()
 
         loaded = load_game(self.path)
+        self.assertEqual(loaded.game_map.rugs, engine.game_map.rugs)
         self.assertEqual(loaded.time, engine.time)
         self.assertEqual(loaded.rng.random(), engine.rng.random())
         self.assertIs(loaded.player.gamemap, loaded.game_map)

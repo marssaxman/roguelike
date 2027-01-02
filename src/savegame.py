@@ -13,7 +13,7 @@ from engine import Engine
 
 
 SAVE_FILENAME = "savegame.sav"
-SAVE_VERSION = 8
+SAVE_VERSION = 9
 _MAGIC = b"BOBSAVE\0"
 _HEADER = Struct(">8sH")
 

@@ -4,6 +4,7 @@ from typing import Dict, List, Tuple, TYPE_CHECKING
 
 import numpy as np
 
+from carpets import plan_carpets
 from decoration import decorate
 import entity_factories
 from entity import Actor
@@ -214,7 +215,7 @@ def generate_dungeon(
     analysis = analyze_floor(base_map, exterior_door=exterior_door)
     furnished = furnish_floor(analysis, seeds, floor)
     dungeon = GameMap(engine, base_map, furnished_rooms=furnished.rooms)
-    dungeon.room_styles, _ = decorate(furnished, seeds, floor)
+    dungeon.room_styles, preferences = decorate(furnished, seeds, floor)
 
     # Get only the non-corridor rooms.
     rooms = sorted((room for room in base_map.rooms if not room.is_corridor()), key=lambda room: room.id)
@@ -225,6 +226,7 @@ def generate_dungeon(
     if base_map.exit is not None:
         add_station(dungeon, furnished, seeds.rng(Stream.SECURITY, floor=floor))
         dungeon.household_environment = build_environment(dungeon, furnished)
+    dungeon.rugs = plan_carpets(furnished, preferences, seeds, floor)
 
     from doors import install_doors
     install_doors(dungeon)

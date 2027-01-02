@@ -92,7 +92,7 @@ burglar's half-finished trip.
 | --- | --- |
 | Generator revision, seed and simulation RNG state | Rendering caches and animation clocks |
 | Per-floor geometry, room IDs, connections and stair coordinates | Viewport, pathfinder graphs and current FOV |
-| Intended room activities, prestige, room-local furniture identity, dimensions, pose and assembly membership, named materials | Wall and movement masks, furniture occupancy index, atlas frames and texture rectangles |
+| Intended room activities, prestige, room-local furniture identity, dimensions, pose and assembly membership, named materials, rug rectangles and styles | Wall and movement masks, furniture occupancy index, atlas frames and texture rectangles |
 | Doors, contents, occupants, facing, learned map and defeated residents | Sprite frames, remembered shading and overlays |
 | Inventory, equipment, XP, actor plans, alerts, one-time events and run outcome | HUD, fonts, window dimensions and active pack |
 | Simulation time, actor readiness and identity, floor suspension times, partial recovery ticks | Equal-time scheduling snapshots and extended-rest automation |
@@ -106,6 +106,8 @@ After furnishing, the [material planner](../src/decoration.py) uses each room's 
 Only open passages encourage continuous flooring. A first pass adjusts the probability of boards using neighboring families and the room's original roll. A second favors exact matches within the chosen family. Both visit rooms in ascending ID order. The game keeps only the resulting `RoomStyle` values in `GameMap.room_styles`.
 
 The [catalogue](../src/materials.py) gives DawnLike artwork provisional construction grades and visual ratings. Within a wall grade the planner matches warmth, lightness and boldness. Floor matching also weighs finish quality. The [interiors gallery](development.md#interiors-gallery) uses the same planner.
+
+The [carpet planner](../src/carpets.py) uses the same activity mix and a separate decoration stream keyed by `(2, room_id)`. It tries one inset room rug, then falls back to local rugs around furniture groups. The game and gallery draw rugs over the finished floor and beneath fixtures and furniture, using the native alpha of `assets/bob-carpets.png`. Rugs have no effect on play.
 
 ## Art pack contract
 

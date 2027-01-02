@@ -6,7 +6,8 @@ from io import BytesIO
 from PIL import Image
 
 from art_ids import FloorMaterial, Neighbors, SpriteId, WallMaterial
-from art_pack import BUNDLED, Frame, Material, Sheet, load_atlas
+from art_pack import BUNDLED, Frame, Material, Sheet, carpet_frames, load_atlas
+from carpets import Rug
 from map_painter import MaterialTile, RoomStyle, paint_terrain
 from maze.basemap import BaseMap, Position
 
@@ -73,9 +74,11 @@ def pixel(position: Position) -> Position:
     return x*PITCH, y*PITCH
 
 
-def paint(level: BaseMap, styles: dict[int, RoomStyle], exterior: Position | None) -> Image.Image:
+def paint(level: BaseMap, styles: dict[int, RoomStyle], exterior: Position | None,
+          rugs: tuple[Rug, ...]) -> Image.Image:
     """Composite on black as SDL does. Only the void outside the castle is clear."""
     image = Image.new("RGBA", pixel(level.shape))
+    carpets = carpet_frames(rugs)
     for point, cell in paint_terrain(level, styles).items():
         x, y = pixel(point)
         image.paste("black", (x, y, x+PITCH, y+PITCH))
@@ -85,6 +88,8 @@ def paint(level: BaseMap, styles: dict[int, RoomStyle], exterior: Position | Non
             half = PITCH // 2
             image.alpha_composite(tile(cell.base), (x, y), (0, 0, half, PITCH))
             image.alpha_composite(tile(cell.right), (x+half, y), (half, 0, PITCH, PITCH))
+        if point in carpets:
+            image.alpha_composite(source(carpets[point]), (x, y))
         if cell.door:
             image.alpha_composite(source(BUNDLED.sprite(cell.door).frames[0]), (x, y))
     for location, sprite in ((level.exit, SpriteId.STAIRS_UP),

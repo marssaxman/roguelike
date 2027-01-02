@@ -9,7 +9,8 @@ from tcod.tileset import Tileset
 
 import graphics
 from art_ids import Facing, FloorMaterial, SpriteId, WallMaterial
-from art_pack import BUNDLED, COOZ, ODDBALL, Frame, Sheet, load_atlas, load_font
+from art_pack import BUNDLED, COOZ, ODDBALL, Frame, Sheet, carpet_frames, load_atlas, load_font
+from carpets import Rect, Rug
 from components.appearance import Appearance
 from map_painter import RoomStyle, paint_terrain
 from test_furnishing_geometry import rectangular_floor
@@ -23,6 +24,16 @@ def _frame_pixels(frame: Frame) -> NDArray[np.uint8]:
 
 
 class GraphicsTests(TestCase):
+    def test_rug_borders_and_unique_center_ornaments(self) -> None:
+        for style, start in enumerate((0, 4, 8, 36, 40, 44)):
+            frames = carpet_frames((Rug(Rect(2, 3, 6, 5), style),))
+            center = 15 if style in (3, 5) else 13
+            for y, offsets in enumerate(((0, 1, 1, 1, 2), (12, 13, center, 13, 14), (24, 25, 25, 25, 26)), 3):
+                self.assertEqual([frames[x, y].cell - start for x in range(2, 7)], list(offsets))
+            for even in (Rect(2, 3, 5, 5), Rect(2, 3, 6, 6)):
+                frames = carpet_frames((Rug(even, style),))
+                self.assertNotIn(start + 15, [f.cell for f in frames.values()])
+
     def test_floor_ornament_requires_a_unique_interior_center(self) -> None:
         for width, height, expected in (
             (5, 3, [(3, 2)]), (4, 3, []), (5, 4, []), (1, 5, []), (5, 1, []), (1, 1, []),

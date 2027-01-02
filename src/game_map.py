@@ -14,6 +14,7 @@ import graphics
 
 if TYPE_CHECKING:
     from art_pack import ArtPack
+    from carpets import Rug
     from engine import Engine
     from entity import Entity
     from map_painter import RoomStyle
@@ -63,6 +64,7 @@ class GameMap:
         for entity in entities:
             self.add_entity(entity)
         self.room_styles: dict[int, RoomStyle] = {}
+        self.rugs: tuple[Rug, ...] = ()
         self.furnished_rooms = furnished_rooms if furnished_rooms is not None else {}
         self._derive_terrain_masks()
         self.visible: NDArray[np.bool_] = np.full(shape, fill_value=False, order="F")

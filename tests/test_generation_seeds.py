@@ -44,15 +44,19 @@ class GenerationSeedTests(TestCase):
             if stream is not Stream.DECORATION:
                 self.assertEqual(GenerationSeeds(42, 3).rng(stream, floor=2).random(), expected)
 
-    def test_decoration_variant_changes_only_materials(self) -> None:
+    def test_decoration_variant_changes_only_finishes_and_rugs(self) -> None:
         def generate(variant: int) -> GameMap:
-            seeds = GenerationSeeds(78, variant)
+            seeds = GenerationSeeds(42, variant)
             engine = Engine(deepcopy(entity_factories.player), seeds.rng(Stream.SIMULATION))
             return generate_dungeon(scenario("shelves-door"), engine, 2, seeds=seeds)
 
-        original, variant = generate(0), generate(1)
-        self.assertEqual(original.room_styles, generate(0).room_styles)
+        original, repeat, variant = generate(0), generate(0), generate(1)
+        self.assertEqual(original.room_styles, repeat.room_styles)
+        self.assertEqual(original.rugs, repeat.rugs)
         self.assertNotEqual(original.room_styles, variant.room_styles)
+        self.assertNotEqual(original.rugs, variant.rugs)
+        np.testing.assert_array_equal(original.walkable, variant.walkable)
+        np.testing.assert_array_equal(original.transparent, variant.transparent)
         self.assertEqual(original.furnished_rooms, variant.furnished_rooms)
         for r, room in original.furnished_rooms.items():
             self.assertEqual(room_craftsmanship(room), room_craftsmanship(variant.furnished_rooms[r]))

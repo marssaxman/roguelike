@@ -6,6 +6,7 @@ from functools import cache
 import json
 import logging
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import tcod
@@ -14,6 +15,10 @@ from PIL import Image
 
 from art_ids import Facing, FloorMaterial, Neighbors, SpriteId, WallMaterial
 from furnishing.craftsmanship import Craftsmanship
+from maze.basemap import Position
+
+if TYPE_CHECKING:
+    from carpets import Rug
 
 
 @dataclass(frozen=True)
@@ -30,6 +35,33 @@ class Frame:
     sheet: Sheet
     cell: int
     flip_x: bool = False
+
+
+_CARPETS = Sheet("bob-carpets.png", 12, 6)
+# First cell and presence of a center ornament, in room style draw order.
+_CARPET_BLOCKS = (
+    (0, False),   # Barley Stripe
+    (4, False),   # Woad Twill
+    (8, False),   # Fritillaries
+    (36, True),   # Damson Rose
+    (40, False),  # Procession
+    (44, True),   # Bob's Best
+)
+
+
+def carpet_frames(rugs: tuple["Rug", ...]) -> dict[Position, Frame]:
+    """Stretch each block's borders and field across one rug at native pitch."""
+    frames = {}
+    for rug in rugs:
+        first, ornament = _CARPET_BLOCKS[rug.style]
+        box = rug.rect
+        for x, y in box.tiles():
+            col = 0 if x == box.left else 2 if x == box.right else 1
+            row = 0 if y == box.top else 2 if y == box.bottom else 1
+            if ornament and 2*x == box.left + box.right and 2*y == box.top + box.bottom:
+                col = 3
+            frames[x, y] = Frame(_CARPETS, first + row * _CARPETS.columns + col)
+    return frames
 
 
 @dataclass(frozen=True)

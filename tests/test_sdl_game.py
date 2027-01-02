@@ -14,6 +14,7 @@ import entity_factories
 import graphics
 from art_ids import Facing, FloorMaterial, SpriteId, WallMaterial
 from art_pack import BUNDLED, Frame, Sheet, load_atlas
+from carpets import Rect, Rug
 from input_handlers import (
     AreaRangedAttackHandler, AttackTargetingHandler, CharacterScreenEventHandler, EventHandler, GameOverEventHandler, HistoryViewer,
     InventoryHandler, LevelUpEventHandler, LookHandler, MainGameEventHandler, SingleRangedAttackHandler,
@@ -169,6 +170,32 @@ class SDLGameTests(TestCase):
             floor.visible[x, y] = True
             self.game.draw(handler, self.console)
             self.assertFalse(np.array_equal(remembered, self.renderer.read_pixels(rect=rect, format="RGB")))
+
+    def test_rug_alpha_and_terrain_memory(self) -> None:
+        engine = scene()
+        floor = engine.game_map
+        floor.rugs = (Rug(Rect(28, 24, 30, 26), 0),)
+        handler = MainGameEventHandler(engine)
+        floor.visible[:] = True
+        self.game.draw(handler, self.console)
+        layout = self.layout(self.game)
+        corner = layout.cell_rect(28, 24)
+        lit = self.renderer.read_pixels(rect=corner, format="RGB")
+        bare = self.renderer.read_pixels(rect=layout.cell_rect(31, 24), format="RGB")
+        source = load_atlas(Sheet("bob-carpets.png", 12, 6))[:16, :16]
+        opaque = source[:, :, 3] == 255
+        self.assertTrue(opaque.any() and not opaque.all())
+        np.testing.assert_array_equal(lit[opaque], source[:, :, :3][opaque])
+        np.testing.assert_array_equal(lit[~opaque], bare[~opaque])
+
+        floor.visible[28, 24] = False
+        floor.explored[28, 24] = True
+        self.game.draw(handler, self.console)
+        remembered = self.renderer.read_pixels(rect=corner, format="RGB")
+        np.testing.assert_allclose(remembered, lit.astype(int) * (95, 95, 127) // 255, atol=1)
+        floor.explored[28, 24] = False
+        self.game.draw(handler, self.console)
+        self.assertFalse(self.renderer.read_pixels(rect=corner, format="RGB").any())
 
     def test_furniture_cells_render_independently_at_viewport_edge(self) -> None:
         from furniture_art import furniture_frames
