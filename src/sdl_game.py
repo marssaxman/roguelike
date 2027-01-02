@@ -165,7 +165,7 @@ class SDLGame:
         else:
             material = self._pack.wall(tile.material)
         self._draw_source(
-            material.frame(tile.neighbors), x, y, tint,
+            material.frame(tile.neighbors, center=tile.center), x, y, tint,
             swap_red_blue=material.swap_red_blue, half=half,
         )
 

@@ -81,6 +81,12 @@ class FloorMaterial(str, Enum):
     WOOD_2 = "wood-2"
     WOOD_3 = "wood-3"
     WOOD_4 = "wood-4"
+    BUTTONSTONE = "buttonstone"
+    HERRINGBONE = "herringbone"
+    HARLEQUIN = "harlequin"
+    KINGFISHER = "kingfisher"
+    MEANDER = "meander"
+    NORTH_BY_BOB = "north-by-bob"
 
 
 class WallMaterial(str, Enum):
@@ -119,3 +125,4 @@ class Neighbors(IntFlag):
     EAST = 2
     NORTH = 4
     WEST = 8
+    ALL = SOUTH | EAST | NORTH | WEST

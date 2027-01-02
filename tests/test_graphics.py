@@ -11,6 +11,8 @@ import graphics
 from art_ids import Facing, FloorMaterial, SpriteId, WallMaterial
 from art_pack import BUNDLED, COOZ, ODDBALL, Frame, Sheet, load_atlas, load_font
 from components.appearance import Appearance
+from map_painter import RoomStyle, paint_terrain
+from test_furnishing_geometry import rectangular_floor
 
 
 def _frame_pixels(frame: Frame) -> NDArray[np.uint8]:
@@ -21,6 +23,22 @@ def _frame_pixels(frame: Frame) -> NDArray[np.uint8]:
 
 
 class GraphicsTests(TestCase):
+    def test_floor_ornament_requires_a_unique_interior_center(self) -> None:
+        style = RoomStyle(FloorMaterial.NORTH_BY_BOB, WallMaterial.BRICK_1)
+        material = BUNDLED.floor(style.floor)
+        for width, height, expected in (
+            (5, 3, [(3, 2)]), (4, 3, []), (5, 4, []), (1, 5, []), (5, 1, []), (1, 1, []),
+        ):
+            with self.subTest(width=width, height=height):
+                level = rectangular_floor(width, height).build()
+                terrain = paint_terrain(level, {1: style})
+                ornaments = []
+                for point in level.rooms[0].tiles():
+                    tile = terrain[point].base
+                    if material.frame(tile.neighbors, center=tile.center) != material.frame(tile.neighbors):
+                        ornaments.append(point)
+                self.assertEqual(ornaments, expected)
+
     def test_material_sheets_preserve_png_transparency(self) -> None:
         # Opaque orange boards and green stripes also occur in the palette.
         for material in (BUNDLED.floor(FloorMaterial.WOOD_2), BUNDLED.wall(WallMaterial.STRIPE_6)):

@@ -37,7 +37,7 @@ def material_for(key: FloorMaterial | WallMaterial) -> Material:
 
 def tile(cell: MaterialTile) -> Image.Image:
     material = material_for(cell.material)
-    return source(material.frame(cell.neighbors), material.swap_red_blue)
+    return source(material.frame(cell.neighbors, center=cell.center), material.swap_red_blue)
 
 
 def sample(key: FloorMaterial | WallMaterial) -> Image.Image:
@@ -58,7 +58,7 @@ def sample(key: FloorMaterial | WallMaterial) -> Image.Image:
                     mask |= Neighbors.WEST
                 if x < 4:
                     mask |= Neighbors.EAST
-            image.alpha_composite(tile(MaterialTile(key, mask)), (x*PITCH, y*PITCH))
+            image.alpha_composite(tile(MaterialTile(key, mask, center=(x, y) == (2, 1))), (x*PITCH, y*PITCH))
     return image
 
 

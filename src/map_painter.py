@@ -20,6 +20,7 @@ class RoomStyle:
 class MaterialTile:
     material: FloorMaterial | WallMaterial
     neighbors: Neighbors
+    center: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,9 +61,15 @@ def _paint_floors(base_map: BaseMap, terrain: Terrain, styles: dict[int, RoomSty
     room_grid = np.zeros(base_map.shape, dtype=np.intp)
     for room in base_map.rooms:
         material = styles[room.id].floor
-        for x, y in room.tiles():
+        tiles = room.tiles()
+        if not tiles:
+            continue
+        xs, ys = zip(*tiles)
+        # A half-tile midpoint won't match any square in an even dimension.
+        center = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        for x, y in tiles:
             neighbors = _neighbors(base_map.tiles, x, y, wall=False)
-            terrain[x, y] = TerrainCell(MaterialTile(material, neighbors))
+            terrain[x, y] = TerrainCell(MaterialTile(material, neighbors, center=(x, y) == center))
             room_grid[x, y] = room.id
     return room_grid
 

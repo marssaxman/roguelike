@@ -1,4 +1,4 @@
-"""Provisional finish ratings and construction grades for the bundled DawnLike art."""
+"""Provisional finish ratings and construction grades for the bundled art."""
 from dataclasses import dataclass
 
 from art_ids import FloorMaterial as F, WallMaterial as W
@@ -37,6 +37,12 @@ FLOORS = {
     F.WOOD_2:       Floor("boards", .65, .98, .55, .76, "Amber varnish"),
     F.WOOD_3:       Floor("boards", .16, .71, .42, .22, "Weathered oak"),
     F.WOOD_4:       Floor("boards", .83, .91, .38, .87, "Cherry with indigo seams"),
+    F.BUTTONSTONE:  Floor("paving", .50, .59, .63, .36, "Buttonstone"),
+    F.HERRINGBONE:  Floor("paving", .50, .82, .50, .53, "Herringbone"),
+    F.HARLEQUIN:    Floor("paving", .65, .40, .60, .46, "Harlequin"),
+    F.KINGFISHER:   Floor("paving", .65, .13, .46, .70, "Kingfisher"),
+    F.MEANDER:      Floor("paving", .82, .61, .72, .57, "Meander"),
+    F.NORTH_BY_BOB: Floor("paving", .96, .29, .61, .59, "North by Bob"),
 }
 WALLS = {
     W.BRICK_1:      Wall("dressed", .06, .88, .63, "Ice blue ashlar"),
